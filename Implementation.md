@@ -4,7 +4,6 @@
 **Target Venue:** ICPE 2027 (primary) · Middleware 2027 (secondary)  
 **Team:** Inferia Engineering  
 **Timeline:** 7 months to submission-ready paper  
-
 ---
 
 ## Table of Contents
