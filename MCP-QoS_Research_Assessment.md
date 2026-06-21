@@ -264,3 +264,78 @@ The repo already contains the seed of the right answer: `FULL RESEARCH-GROUNDED 
 | MCP 2026-07-28 stateless spec release candidate | blog.modelcontextprotocol.io/posts/2026-07-28-release-candidate/ |
 | Commercial MCP gateways (Bifrost, Tyk, Kong, Cloudflare Portals, MintMCP, TrueFoundry, Pomerium) | vendor docs / mintmcp.com / pomerium.com / tyk.io |
 | Parekh & Gallager, GPS/WFQ delay bounds | IEEE/ACM ToN, 1993 |
+
+---
+
+# ADDENDUM — Deep Research Round 2 (Pre-Implementation Novelty Hunt)
+
+> Date: 2026-06-21 (second pass). Purpose: before implementation, find *genuinely uncontested* novelty.
+> Honest result: the agent-infrastructure QoS space **exploded in early–mid 2026**. Most attractive "novel" mechanisms now have papers. This addendum records what is **dead**, what **survives**, and the **three directions worth building**, each with the prior art it must beat. Verified against live sources.
+
+## R2.1 — The decisive new competitor: HiveMind (arXiv 2604.17111, Apr 2026)
+
+Verified abstract: *"a transparent HTTP proxy that applies five OS-inspired scheduling primitives — admission control, rate-limit tracking, AIMD backpressure with circuit breaking, token budget management, and priority queuing … zero modifications to existing agent code … evaluation across seven scenarios (5–50 concurrent agents) shows uncoordinated agents fail at 72–100% rates … HiveMind reduces failures to 0–18% … adds under 3ms of proxy overhead."* Motivating incident: *"3 of 11 parallel agents died from connection resets and HTTP 502 — a 27% failure rate."*
+
+**This is the LLM-API-layer twin of the MCP-QoS proxy.** Same transparent-proxy design, same `<3ms` overhead, same 5–50-agent regime, even a near-identical motivating-incident shape to the (uncited) "20 of 22" claim. Implication:
+
+- The **proxy mechanism contribution is now fully scooped** (at the API layer). Do not claim a "transparent QoS proxy with admission/backpressure/priority/retry" as novel.
+- **But** HiveMind: (a) **never mentions MCP**, (b) treats requests to one provider as **fungible** (per-key token budgets) — it cannot read a typed tool call, (c) defines **no formal SLOs and no session model**, (d) **does not characterize MCP servers**. That is the residual gap.
+
+## R2.2 — What deep research KILLED (do not claim as novel)
+
+| Candidate (from Round 1 brainstorm) | Killed by | Verdict |
+|---|---|---|
+| Transparent QoS proxy (admission/backpressure/priority/retry, <3ms) | HiveMind 2604.17111 | **Scooped** (API layer) |
+| Global retry-storm / metastable coordination | HiveMind ("transparent retry = most critical primitive"); mcp-backpressure (GitHub); Formal Metastable Failures 2510.03551 | **Scooped / known** |
+| Online agent call-graph / critical-path scheduling | From-Agent-Loops→Structured-Graphs 2604.11378; Astraea 2512.14142; HexAGenT 2605.16637 | **Scooped** |
+| Semantic coalescing / dedup of identical tool calls | Cortex/Asteria 2509.17360; ToolFusion (GitHub) | **Scooped** |
+| Reliability compounding (session success = p^n) | **Lusser's law** (1950s); ReliabilityBench 2601.06112; "Science of AI Agent Reliability" 2602.16666 | **Known** |
+| Idempotency-aware retry/admission | AWS Builders' Library, Temporal, many 2026 blogs + HiveMind transparent retry | **Known engineering** |
+| Cost-from-arguments prediction (alone) | Speculative Tool Execution 2603.18897; Sherlock 2511.00330 | **Partly occupied** |
+
+**Lesson (same trap as the original docs):** generating "novel ideas" optimistically reproduces the overclaiming failure. Every idea must be searched first. Six of seven died.
+
+## R2.3 — What SURVIVES: three directions worth building
+
+Surviving novelty lives only where MCP is **structurally different** from HiveMind's homogeneous LLM-API layer and from the GPU layer. Three directions survive, ranked by defensibility.
+
+### N1 — Cross-layer QoS attribution: *"Where should agent QoS actually live?"* (STRONGEST — genuinely unowned)
+Every layer now has its own scheduler: **GPU** (Justitia, DynamoLLM), **LLM-API** (HiveMind, PROSERVE, Scheduling-the-Unschedulable), **MCP routing** (NetMCP). **Nobody has measured the *relative* end-to-end SLO contribution of enforcing QoS at the MCP-tool layer vs the API layer vs simply scaling out.** A controlled cross-layer testbed that answers *"given a fixed budget, which layer's scheduler buys the most end-to-end SLO attainment, and when does the bottleneck sit at the tool backend where none of these reach?"* is a **measurement contribution that cannot be scooped without building the same cross-layer rig.**
+- **Prior art to beat:** HiveMind (API layer only), Justitia (GPU only) — neither compares layers.
+- **Why it's the headline:** it reframes the project from "yet another proxy" (dead) into the question the field has *not* asked. Hard to scoop, high reviewer interest.
+
+### N2 — Payload-semantic, effect- & backend-aware MCP scheduling (MODERATE-STRONG — MCP-specific mechanism)
+HiveMind schedules **opaque** API calls by per-key token budget. An MCP call is **typed JSON-RPC**: the proxy can read `tool name`, `method`, and arguments-against-schema *before* scheduling. Exploit three things HiveMind structurally cannot:
+1. **Per-tool cost heterogeneity** — predict execution cost class from arguments (`LIMIT 10` vs full scan) and schedule on it.
+2. **Side-effect class** — `read_file` is idempotent/deferrable/coalescable; `write_db`/`send_email` is not. Make admission/retry/coalesce decisions **effect-safe**.
+3. **Shared downstream backend as the *real* contended resource** — 40 agents through 12 MCP instances may still hit **one Postgres**. Schedule to protect the *backend*, not just the protocol — invisible to a homogeneous-endpoint proxy.
+- **Prior art to beat:** ToolFusion/Cortex (read payloads for *caching*, not *scheduling*); Speculative Tool Execution 2603.18897 (reads payloads for *speculation*); HiveMind (opaque). **Delta = using payload semantics + effect class to drive a QoS scheduler that protects the shared backend.** Cite all three; the scheduling use is the novel sliver.
+
+### N3 — Backend-contention migration under the stateless spec (STRONG — timely, unowned)
+The 2026-07-28 stateless spec makes MCP horizontally scalable behind round-robin LBs. Hypothesis: **scale-out doesn't remove contention, it *relocates* it from the MCP server to the shared tool backend.** Model + measure where the bottleneck moves as you scale instances over a fixed backend. **No one has measured this** (the spec is weeks old). Natural-experiment novelty.
+- **Pairs with N1** as the "when does scale-out beat scheduling, and where does the bottleneck go?" result.
+
+### N4 — Joint latency×success **enforceable** session SLO (KEEP, but honestly downgraded)
+The success-compounding math is **Lusser's law (known)**. The only novel sliver: an **enforceable, joint latency-and-success SLO at the proxy** that uses N2's effect-awareness (retry idempotent failures to lift success p, without inflating effectful-call latency). Present as a *modeling* contribution built on known math, **not** as a novel insight about compounding.
+
+## R2.4 — Revised novelty stance for the paper
+
+> The mechanism war is lost — HiveMind/Justitia/PROSERVE own the schedulers. **Compete on the questions they didn't ask:** (1) *where* should agent QoS live (cross-layer attribution, N1); (2) what can a scheduler do *only because MCP calls are typed and effectful* (N2); (3) where does contention go when MCP scales out statelessly (N3). The proxy is the **instrument**, not the contribution. This is a measurement-and-model paper with a sharp, unowned research question — exactly the PIVOT direction, now hardened against the 2026 explosion.
+
+## R2.5 — New verified sources (Round 2)
+
+| Work | ID / URL | Relevance |
+|---|---|---|
+| HiveMind: OS-Inspired Scheduling for Concurrent LLM Agent Workloads | arXiv:2604.17111 | **Critical** — API-layer twin of the proxy; scoops the mechanism |
+| From Agent Loops to Structured Graphs (scheduler-theoretic) | arXiv:2604.11378 | Scoops online agent-DAG/critical-path scheduling |
+| Astraea: State-Aware Scheduling Engine for LLM Agents | arXiv:2512.14142 | Agent execution scheduling |
+| HexAGenT: Workflow- & Heterogeneity-Aware Agentic Serving | arXiv:2605.16637 | Workflow-aware agent serving |
+| Cortex/Asteria: Semantic cross-region caching for agentic tool access | arXiv:2509.17360 | Scoops semantic coalescing/caching |
+| ToolFusion: semantic caching + single-flight coalescing for agent tools | github.com/HetanshWaghela/ToolFusion | Scoops coalescing (engineering) |
+| Speculative Tool Execution (pattern-aware) | arXiv:2603.18897 | Partly occupies cost-from-args prediction |
+| Sherlock: Reliable & Efficient Agentic Workflow Execution | arXiv:2511.00330 | Cost-aware verifier selection |
+| ReliabilityBench: LLM Agent Reliability under stress | arXiv:2601.06112 | Reliability compounding already studied |
+| Towards a Science of AI Agent Reliability | arXiv:2602.16666 | Reliability framing exists |
+| Formal Analysis of Metastable Failures in Software Systems | arXiv:2510.03551 | Metastability formalized generally |
+| mcp-backpressure (FastMCP backpressure/concurrency middleware) | github.com/nulone/mcp-backpressure | MCP backpressure already implemented |
+| Lusser's law (series reliability = product of p_i) | reliability engineering, 1950s | Session-success compounding is not novel |
