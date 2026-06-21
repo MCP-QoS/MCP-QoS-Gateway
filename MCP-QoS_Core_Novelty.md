@@ -10,7 +10,9 @@
 
 A focused search was run *specifically to kill CN1 and CN2*. Outcome:
 
-- **CN1 SURVIVES (still ★★★★★).** The entire inference-serving SLO literature (SCORPIO, Niyama/QoServe, PolyServe, SLOs-Serve, "A Tale of Two Scales") stays *inside the inference layer*. No work does cross-layer *agent-stack* attribution. **Caveat:** scope CN1 tightly to *cross-layer placement (MCP-tool vs API vs scale-out) with the shared tool backend* — the generic "schedule vs scale" question is already studied inside inference serving.
+> **EPISTEMIC STATUS (important).** "Did not find a scooping paper" ≠ "no scooping paper exists." None of the claims below are *proven* novel — they *appear open based on the MCP, agent-serving, and inference-serving literature reviewed to date*. This was reinforced when a later search found the **Rutgers paper (arXiv 2511.07426)** that the first scoop pass missed. Treat every "appears open" as conditional and re-check before submission.
+
+- **CN1 APPEARS OPEN (~70–80% confidence).** The inference-serving SLO literature (SCORPIO, Niyama/QoServe, PolyServe, SLOs-Serve, "A Tale of Two Scales") stays *inside the inference layer*; no reviewed work does cross-layer *agent-stack* attribution. **Caveat:** scope CN1 tightly to *cross-layer placement (MCP-tool vs API vs scale-out) with the shared tool backend* — the generic "schedule vs scale" question is already studied inside inference serving. **Not** claimed as "proven novel."
 - **CN2 DOWNGRADED ★★★★ → ★★★.** Its building blocks are now occupied: (a) MCP **tool annotations** (`read-only/destructive/idempotent/open-world`) are a **standard protocol feature since 2025-03-26** — reading effect class is not novel; (b) **MCPProxy** already reads them at the proxy layer (routing/security); (c) **Atomix** (2602.14849) already does effect-aware contention isolation (for *correctness*); (d) **CONCUR** (2601.22705) does shared-resource admission control; (e) **Semantic Scheduling** (2506.12204) does cost-from-content. **Surviving sliver:** effect+cost+backend-aware scheduling for the *latency-SLO objective specifically* (distinct from correctness/security/routing/KV-cache uses) — defensible but now a *supporting mechanism*, not a co-headline.
 
 **Bottom line:** CN1 is the single strong, scoop-resistant headline. CN2/CN3/CN4/CN5 are MCP-specific supporting substance.
@@ -100,7 +102,7 @@ That is the entire defensible novelty surface. Two strong, scoop-resistant claim
 
 | Removed claim | Killed by |
 |---|---|
-| First MCP characterization / degradation curves | TM Dev Lab + digitalapplied (industry, but published) → rescue only as "first *peer-reviewed mixed-tier*" |
+| First MCP characterization / degradation curves | **Rutgers: "Network and Systems Performance Characterization of MCP-Enabled LLM Agents" (arXiv:2511.07426)** — academic measurement of MCP token/cost/latency/success; **kills even the "first peer-reviewed" rescue**. Also TM Dev Lab + digitalapplied (industry). Only the *multi-agent shared-server contention / P99-vs-N / decomposition* sliver remains, and it is supporting (CN5), not a headline |
 | Transparent QoS proxy, no server mod | HiveMind 2604.17111 + commercial gateways |
 | WFQ + Parekh–Gallager at tool layer | Justitia 2510.17015 |
 | Formal SLO model for agents | AgentSLA 2511.02885 (only *session-composition* sliver survives, folded into CN2/CN5) |
@@ -124,5 +126,8 @@ That is the entire defensible novelty surface. Two strong, scoop-resistant claim
 | A Tale of Two Scales (horizontal vs vertical) | arXiv:2407.14843 | CN1 | scheduling-vs-scaling *within inference*, not cross-layer agent stack |
 | Niyama/QoServe, PolyServe, SLOs-Serve, SCORPIO | various | CN1 | multi-SLO serving *within inference*, no cross-layer attribution |
 | MCP tool annotations (read-only/destructive/idempotent/open-world) | MCP spec 2025-03-26 | CN2 | makes "effect class" a *standard protocol field*, not a derived novelty |
+| **Rutgers: Network & Systems Perf. Characterization of MCP-Enabled LLM Agents** | arXiv:2511.07426 | CN5 / characterization | academic MCP perf measurement (token/cost/latency/success); single-agent overhead, *not* multi-agent shared-server contention |
+| QWin: Enforcing Tail Latency SLO at Shared Storage Backend | arXiv:2106.09206 | CN2 / CN3 | "protect a shared backend's tail SLO" is known in storage systems (pre-agents) |
+| A Measurement Study of MCP Ecosystem | arXiv:2509.25292 | characterization | ecosystem crawl, not performance under load |
 
-**Revised verdict after scoop-check:** the project has **one** strong scoop-resistant headline (**CN1**) and a set of MCP-specific supporting claims (CN2 ★★★, CN3, CN4, CN5). Build CN1 first; position CN2 carefully against the four works above or drop it to a design detail.
+**Revised verdict after scoop-check (hedged):** the project *appears* to have **one** likely-open headline (**CN1**, ~70–80%) and a set of MCP-specific supporting claims (CN2 ★★★ ~60–70%, CN3 ~70–80%, CN4, CN5). The broad "first characterization" framing is **dead** (Rutgers 2511.07426). Build CN1 first; position CN2 carefully against the works above or demote it to a design detail. **Re-run this scoop-check immediately before submission — it is a snapshot, not a proof of novelty.**
