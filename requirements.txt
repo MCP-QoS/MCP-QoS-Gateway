@@ -1,0 +1,5 @@
+# Core runtime for the Phase 0 / early Phase 1 vertical slice.
+# Heavier deps (redis, asyncpg, prometheus-client, simpy, ortools) are added per-phase.
+fastapi>=0.111
+uvicorn[standard]>=0.30
+httpx>=0.27

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Results / artifacts
+results/
+*.csv
+*.parquet
+*.jsonl
+paper/figures/*.png
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
