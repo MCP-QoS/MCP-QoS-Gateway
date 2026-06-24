@@ -34,7 +34,23 @@ Run the E1 degradation sweep (server + proxy running):
 make e1                   # N = 1,5,10,25,50 -> results/e1_n*.csv + table (F1)
 ```
 
-## Full stack (Phase 1+)
+## Phase 1: real contended backends (the degradation cliff)
+The reference server routes `db_query_*`/`write_record` to a **bounded Postgres pool**
+and `slow_api` to a **rate-limited API stub**. Bounded pool/concurrency is what creates
+real queueing under load (the asyncio.sleep slice could not).
+```bash
+make pg                    # start + seed Postgres on :5433 (Docker)
+make api                   # terminal A: rate-limited API stub (:8002)
+make server                # terminal B: reference server (uses Postgres + stub)
+make proxy                 # terminal C: proxy (:8000)
+# db-heavy sweep -> real P99 cliff once N exceeds the pool size:
+for n in 1 4 8 16 32 64; do make load N=$$n TIER=batch CALLS=10; done
+make pg-down               # stop Postgres when done
+```
+Observed locally (pool=8): p99 climbs 12 ms (N=1) → 265 ms (N=32) → **1451 ms (N=64)** —
+the queue-dominated cliff once concurrency crosses pool capacity (RQ1/CN5).
+
+## Full stack (alternative)
 ```bash
 docker compose up         # proxy + server + redis + postgres + prometheus + grafana
 ```

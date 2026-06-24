@@ -5,7 +5,23 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 clean
+.PHONY: venv server proxy load smoke e1 pg pg-down api clean
+
+# --- Phase 1 shared backends ------------------------------------------------
+# Start + seed a bounded Postgres (host port 5433 to avoid local 5432 clashes).
+pg:
+	docker rm -f mcpqos-pg 2>/dev/null || true
+	docker run -d --name mcpqos-pg -e POSTGRES_PASSWORD=mcpqos -e POSTGRES_DB=mcpqos -p 5433:5432 postgres:16-alpine
+	@for i in $$(seq 1 30); do docker exec mcpqos-pg pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
+	docker exec -i mcpqos-pg psql -U postgres -d mcpqos < backends/postgres/schema.sql
+	@echo "postgres ready on 5433 (DATABASE_URL=postgresql://postgres:mcpqos@127.0.0.1:5433/mcpqos)"
+
+pg-down:
+	docker rm -f mcpqos-pg 2>/dev/null || true
+
+# Rate-limited API stub (bounded concurrency = real contention).
+api:
+	API_CONCURRENCY=8 $(BIN)/uvicorn backends.api_stub.server:app --host 127.0.0.1 --port 8002
 
 venv:
 	$(PY) -m venv $(VENV)
@@ -13,8 +29,13 @@ venv:
 	$(BIN)/pip install -q -r requirements.txt
 	@echo "venv ready: source $(BIN)/activate"
 
+# Reference server. With backends running (make pg / make api) it uses real Postgres +
+# the API stub; otherwise it falls back to simulated latency.
+DATABASE_URL ?= postgresql://postgres:mcpqos@127.0.0.1:5433/mcpqos
+PG_POOL_MAX ?= 8
 server:
-	$(BIN)/uvicorn mcp_servers.reference_server:app --host 127.0.0.1 --port 8001
+	DATABASE_URL=$(DATABASE_URL) PG_POOL_MAX=$(PG_POOL_MAX) API_STUB_URL=http://127.0.0.1:8002/call \
+		$(BIN)/uvicorn mcp_servers.reference_server:app --host 127.0.0.1 --port 8001
 
 proxy:
 	$(BIN)/uvicorn dataplane.proxy:app --host 127.0.0.1 --port 8000
