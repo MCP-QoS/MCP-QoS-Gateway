@@ -50,6 +50,20 @@ make pg-down               # stop Postgres when done
 Observed locally (pool=8): p99 climbs 12 ms (N=1) → 265 ms (N=32) → **1451 ms (N=64)** —
 the queue-dominated cliff once concurrency crosses pool capacity (RQ1/CN5).
 
+## Phase 2: scheduling protects interactive SLO under the cliff
+The proxy now has a real scheduler (true virtual-time **WFQ** + **per-backend admission**,
+CN2), toggled by `QOS_ENABLED`. Run the same mixed-tier load against baseline (FIFO) vs QoS:
+```bash
+make pg && make api &        # backends
+QOS_ENABLED=0 make proxy     # baseline, then run:
+python -m experiments.e4_qos_compare --interactive 8 --batch 28 --background 28 --calls 12 --label baseline
+QOS_ENABLED=1 make proxy     # qos, then run the same command with --label qos
+```
+Observed locally (pool=8, 64 agents): interactive **p99 2049 → 209 ms** (≈10×), batch
+**69.9% FAIL → 99.4% PASS**; background absorbs the delay. Proxy overhead p99 **0.33 ms**
+(Gate G2 ✓). Interactive still misses the strict 99% target (90.6%) — closed by
+cost-weighted WFQ + adaptive throttle (Phase 3/4).
+
 ## Full stack (alternative)
 ```bash
 docker compose up         # proxy + server + redis + postgres + prometheus + grafana
@@ -68,7 +82,7 @@ scripts/     smoke_test.py (Gate G0)
 ```
 
 ## Roadmap (gates)
-G0 stateless round-trip ✓ target now · G1 reproduce known characterization ·
-G2 proxy overhead <5ms · G3 queueing-model error ≤ target · **G4 controller ≥ best
-static** · G5 simulator within error · G6 MPC beats static under shift · G7 submission.
-See the plan's §11 / §15.
+G0 stateless round-trip ✓ · G1 reproduce known characterization (real cliff shown;
+multi-impl pending) · G2 proxy overhead <5ms ✓ (0.33ms) · G3 queueing-model error ≤ target ·
+**G4 controller ≥ best static** · G5 simulator within error · G6 MPC beats static under
+shift · G7 submission. See the plan's §11 / §15.

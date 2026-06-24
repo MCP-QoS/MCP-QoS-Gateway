@@ -1,0 +1,105 @@
+"""
+WFQ (virtual-time) + per-backend admission scheduler (CN2) — Phase 2.
+
+This is the data-plane mechanism that an opaque API-layer proxy structurally cannot
+provide: because the classifier reads the typed JSON-RPC call, the scheduler knows
+*which shared backend* each request hits and admits at most that backend's capacity,
+ordering the waiting queue by **virtual-time fair queuing** (per-tier weights) so
+latency-sensitive (interactive) requests jump ahead of batch/background under contention.
+
+Two coupled ideas:
+  * Backend-aware admission (CN2/CN3): one gate per backend_id, capacity ~ the real
+    backend's concurrency (Postgres pool size, API-stub concurrency). The proxy caps
+    in-flight forwards so the shared backend is not driven past its knee.
+  * Virtual-time WFQ (SFQ): waiters are released in increasing virtual-finish-tag order.
+    Higher-weight tiers accrue smaller tag increments -> served sooner -> bounded delay
+    relative to an idealized fair share (the Parekh-Gallager intuition; not claimed novel).
+
+In-process / single-proxy by design (asyncio). Multi-proxy distribution via Redis is a
+Phase-4/scale concern; the algorithm is identical.
+"""
+from __future__ import annotations
+
+import asyncio
+import heapq
+import itertools
+import os
+
+# Per-tier WFQ weights (plan: interactive 8 / batch 5 / background 1).
+WEIGHTS = {"interactive": 8.0, "batch": 5.0, "background": 1.0}
+
+# Per-backend admission capacity (match the real backends: PG pool, API-stub C).
+_DEFAULT_CAP = {"postgres": 8, "external_api": 8, "fs": 64, "unknown": 32}
+
+
+def _capacity_for(backend_id: str) -> int:
+    env = os.environ.get(f"QOS_CAP_{backend_id.upper()}")
+    if env:
+        return int(env)
+    return _DEFAULT_CAP.get(backend_id, 32)
+
+
+class _BackendGate:
+    """Admission gate for one shared backend: capacity slots + WFQ-ordered wait queue."""
+
+    def __init__(self, capacity: int) -> None:
+        self.capacity = capacity
+        self.in_flight = 0
+        self._waiters: list[tuple[float, int, asyncio.Future]] = []  # (vfinish, seq, fut) heap
+        self._vtime = 0.0
+        self._last_finish: dict[str, float] = {t: 0.0 for t in WEIGHTS}
+        self._seq = itertools.count()
+        self._lock = asyncio.Lock()
+
+    def _tag(self, tier: str) -> float:
+        w = WEIGHTS.get(tier, 1.0)
+        start = max(self._vtime, self._last_finish.get(tier, 0.0))
+        finish = start + 1.0 / w
+        self._last_finish[tier] = finish
+        return finish
+
+    async def acquire(self, tier: str) -> float:
+        """Return queue-wait seconds (0 if admitted immediately)."""
+        loop = asyncio.get_event_loop()
+        async with self._lock:
+            tag = self._tag(tier)
+            if self.in_flight < self.capacity:
+                self.in_flight += 1
+                self._vtime = max(self._vtime, tag)
+                return 0.0
+            fut: asyncio.Future = loop.create_future()
+            heapq.heappush(self._waiters, (tag, next(self._seq), fut))
+        t0 = loop.time()
+        await fut  # released to us when a slot is handed over (slot count unchanged)
+        return loop.time() - t0
+
+    async def release(self) -> None:
+        async with self._lock:
+            if self._waiters:
+                tag, _, fut = heapq.heappop(self._waiters)
+                self._vtime = max(self._vtime, tag)
+                if not fut.done():
+                    fut.set_result(None)  # hand the slot directly to the highest-priority waiter
+                return
+            self.in_flight = max(0, self.in_flight - 1)
+
+
+class WFQAdmission:
+    """Holds one gate per backend_id."""
+
+    def __init__(self) -> None:
+        self._gates: dict[str, _BackendGate] = {}
+        self._lock = asyncio.Lock()
+
+    async def _gate(self, backend_id: str) -> _BackendGate:
+        async with self._lock:
+            g = self._gates.get(backend_id)
+            if g is None:
+                g = _BackendGate(_capacity_for(backend_id))
+                self._gates[backend_id] = g
+            return g
+
+    async def acquire(self, backend_id: str, tier: str) -> tuple[_BackendGate, float]:
+        g = await self._gate(backend_id)
+        wait_s = await g.acquire(tier)
+        return g, wait_s
