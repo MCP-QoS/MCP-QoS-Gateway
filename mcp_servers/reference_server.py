@@ -33,6 +33,7 @@ import asyncio
 import os
 import random
 import time
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 import httpx
@@ -61,13 +62,12 @@ PG_POOL_MAX = int(os.environ.get("PG_POOL_MAX", "10"))
 API_STUB_URL = os.environ.get("API_STUB_URL")
 LATENCY_MULTIPLIER = float(os.environ.get("MCP_LATENCY_MULTIPLIER", "1.0"))
 
-app = FastAPI(title="reference-mcp-server", version="0.2.0")
 _pool = None
 _http: httpx.AsyncClient | None = None
 
 
-@app.on_event("startup")
-async def _startup() -> None:
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global _pool, _http
     _http = httpx.AsyncClient(timeout=httpx.Timeout(30.0),
                               limits=httpx.Limits(max_connections=512))
@@ -79,14 +79,16 @@ async def _startup() -> None:
         except Exception as e:  # noqa: BLE001
             print(f"[reference_server] Postgres unavailable, using simulated DB latency: {e}")
             _pool = None
+    try:
+        yield
+    finally:
+        if _http is not None:
+            await _http.aclose()
+        if _pool is not None:
+            await _pool.close()
 
 
-@app.on_event("shutdown")
-async def _shutdown() -> None:
-    if _http is not None:
-        await _http.aclose()
-    if _pool is not None:
-        await _pool.close()
+app = FastAPI(title="reference-mcp-server", version="0.2.0", lifespan=lifespan)
 
 
 @app.get("/healthz")
