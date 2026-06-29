@@ -5,7 +5,7 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 pg pg-down api clean
+.PHONY: venv server proxy load smoke e1 pg pg-down pg-local pg-local-down api clean
 
 # --- Phase 1 shared backends ------------------------------------------------
 # Start + seed a bounded Postgres (host port 5433 to avoid local 5432 clashes).
@@ -18,6 +18,27 @@ pg:
 
 pg-down:
 	docker rm -f mcpqos-pg 2>/dev/null || true
+
+# Docker-free alternative: spin a throwaway Postgres cluster under .localpg on :5433 using
+# an already-installed server (no daemon needed). Trust auth; the current OS user is the
+# superuser, so point the reference server at it with:
+#   make server DATABASE_URL=postgresql://$(USER)@127.0.0.1:5433/mcpqos
+# Override PGBIN if your install lives elsewhere. Tear down with `make pg-local-down`.
+PGBIN ?= /Library/PostgreSQL/18/bin
+LOCALPG := .localpg
+pg-local:
+	@test -d $(LOCALPG) || $(PGBIN)/initdb -A trust -U $(USER) -D $(LOCALPG) >/dev/null
+	@$(PGBIN)/pg_ctl -D $(LOCALPG) -l $(LOCALPG)/server.log \
+		-o "-p 5433 -k /tmp -c listen_addresses=127.0.0.1" start 2>/dev/null || true
+	@for i in $$(seq 1 30); do $(PGBIN)/pg_isready -h 127.0.0.1 -p 5433 >/dev/null 2>&1 && break; sleep 1; done
+	@$(PGBIN)/createdb -h 127.0.0.1 -p 5433 mcpqos 2>/dev/null || true
+	@$(PGBIN)/psql -q -h 127.0.0.1 -p 5433 -d mcpqos -f backends/postgres/schema.sql
+	@echo "local postgres ready on 5433 (DATABASE_URL=postgresql://$(USER)@127.0.0.1:5433/mcpqos)"
+
+pg-local-down:
+	@$(PGBIN)/pg_ctl -D $(LOCALPG) stop -m fast 2>/dev/null || true
+	@rm -rf $(LOCALPG)
+	@echo "local postgres stopped and $(LOCALPG) removed"
 
 # Rate-limited API stub (bounded concurrency = real contention).
 api:
