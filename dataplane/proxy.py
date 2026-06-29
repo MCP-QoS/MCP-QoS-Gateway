@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import os
 import time
+from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Request
@@ -38,26 +39,27 @@ MCP_SERVER_URL = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp")
 QOS_ENABLED = os.environ.get("QOS_ENABLED", "0") == "1"
 TOKEN_BUCKET_ENABLED = os.environ.get("TOKEN_BUCKET_ENABLED", "0") == "1"
 
-app = FastAPI(title="mcp-qos-proxy", version="0.2.0")
 _client: httpx.AsyncClient | None = None
 _trace: TraceWriter | None = None
 _sched = WFQAdmission()
 _bucket = TokenBucket()
 
 
-@app.on_event("startup")
-async def _startup() -> None:
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global _client, _trace
     _client = httpx.AsyncClient(timeout=httpx.Timeout(30.0), limits=httpx.Limits(max_connections=512))
     _trace = TraceWriter()
+    try:
+        yield
+    finally:
+        if _client is not None:
+            await _client.aclose()
+        if _trace is not None:
+            _trace.close()
 
 
-@app.on_event("shutdown")
-async def _shutdown() -> None:
-    if _client is not None:
-        await _client.aclose()
-    if _trace is not None:
-        _trace.close()
+app = FastAPI(title="mcp-qos-proxy", version="0.2.0", lifespan=lifespan)
 
 
 @app.get("/healthz")
