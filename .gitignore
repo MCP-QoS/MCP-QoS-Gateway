@@ -13,6 +13,9 @@ results/
 *.jsonl
 paper/figures/*.png
 
+# Throwaway local Postgres cluster (make pg-local)
+.localpg/
+
 # Editor / OS
 .DS_Store
 .idea/
