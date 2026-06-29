@@ -52,17 +52,51 @@ the queue-dominated cliff once concurrency crosses pool capacity (RQ1/CN5).
 
 ## Phase 2: scheduling protects interactive SLO under the cliff
 The proxy now has a real scheduler (true virtual-time **WFQ** + **per-backend admission**,
-CN2), toggled by `QOS_ENABLED`. Run the same mixed-tier load against baseline (FIFO) vs QoS:
+CN2), toggled by `QOS_ENABLED`. The backend can be Docker (`make pg`) or **Docker-free**
+(`make pg-local`, a throwaway local cluster on :5433). Reproduce the mixed-tier baseline (FIFO)
+vs QoS comparison with the **multi-process load generator** (`--multiprocess`, one OS process per
+agent — see the measurement note below):
 ```bash
-make pg && make api &        # backends
-QOS_ENABLED=0 make proxy     # baseline, then run:
-python -m experiments.e4_qos_compare --interactive 8 --batch 28 --background 28 --calls 12 --label baseline
-QOS_ENABLED=1 make proxy     # qos, then run the same command with --label qos
+make pg-local && make api &                                          # backends (no Docker)
+make server DATABASE_URL=postgresql://$USER@127.0.0.1:5433/mcpqos    # server -> local cluster
+QOS_ENABLED=0 MCP_TRACE_PATH=results/trace_baseline.jsonl make proxy # baseline, then:
+python -m experiments.e4_qos_compare --interactive 8 --batch 28 --background 28 --calls 12 --multiprocess --label baseline
+QOS_ENABLED=1 MCP_TRACE_PATH=results/trace_qos.jsonl make proxy      # qos, then re-run with --label qos
+python -m analysis.e4_compare                                        # regenerates both tables from saved CSVs
+make pg-local-down                                                   # stop the throwaway cluster
 ```
-Observed locally (pool=8, 64 agents): interactive **p99 2049 → 209 ms** (≈10×), batch
-**69.9% FAIL → 99.4% PASS**; background absorbs the delay. Proxy overhead p99 **0.33 ms**
-(Gate G2 ✓). Interactive still misses the strict 99% target (90.6%) — closed by
-cost-weighted WFQ + adaptive throttle (Phase 3/4).
+Each run writes `results/e4_<label>.csv` (+ `.meta.json`); `analysis.e4_compare` regenerates the
+tables below from those files, so the numbers are reproducible, not hand-typed.
+
+**Result — client-side end-to-end latency (the agent-visible metric; pool=8, 64 agents):**
+
+| tier | base p99 | qos p99 | base SLO | qos SLO |
+|---|--:|--:|---|---|
+| interactive | 295 ms | **32 ms** | 90.6% FAIL | **100.0% PASS** |
+| batch | 458 ms | 106 ms | 99.1% PASS | 100.0% PASS |
+| background | 507 ms | 289 ms | best-effort | best-effort |
+
+WFQ + backend-aware admission cut interactive **p99 295→32 ms (≈9×)** and lift compliance
+**90.6% FAIL → 100% PASS**; batch stays within SLO; background absorbs the delay. The proxy-side
+decomposition confirms the source (interactive queue ≈ 0, total p99 **285→26 ms**), and the
+client-side p99 (32 ms) now tracks the proxy-side total (26 ms) — the load generator is no longer
+the bottleneck. Proxy overhead p99 **0.35 ms** (Gate G2 ✓, single-agent idle).
+
+| tier | base total p99 (proxy) | qos total p99 (proxy) | qos queue p99 |
+|---|--:|--:|--:|
+| interactive | 285 ms | **26 ms** | 9 ms |
+| batch | 453 ms | 102 ms | 63 ms |
+| background | 480 ms | 288 ms | 190 ms |
+
+> **Measurement note (why one process per agent).** An earlier harness ran all 64 agents in a
+> single asyncio event loop. Under load the *client* became event-loop-bound before the proxy did,
+> so client-side latency was dominated by load-generator contention common to both modes and the
+> QoS gain vanished end-to-end (single-loop: interactive p99 ~770→~875 ms, no improvement) even
+> though the proxy-side gain was real. The multi-process generator (one OS process per agent, each
+> with its own event loop + sockets) removes that artifact and matches real deployments where each
+> client (IDE, desktop app, worker, CI) is a separate process. Drop `--multiprocess` to see the
+> masked single-loop result. Harder regimes (higher contention) are where cost-weighted WFQ +
+> adaptive throttle (Phase 3/4) matter next.
 
 ## Full stack (alternative)
 ```bash
@@ -73,16 +107,16 @@ docker compose up         # proxy + server + redis + postgres + prometheus + gra
 ```
 dataplane/   request path: proxy, classifier, decomposer (+ scheduler stubs)
 mcp_servers/ stateless reference MCP server(s)
-load_generator/ async load gen + tier profiles
+load_generator/ tier profiles + async runner (E1) + multi-process runner (mp_runner.py)
 control/     control plane: estimator, queueing model, QPC/MPC, optimizer (Phases 3-4)
 simulator/   calibrated discrete-event twin (Phase 5)
-analysis/    figure/table generation from traces
+analysis/    figure/table generation from traces (plot_degradation, e4_compare)
 deploy/      Dockerfile, compose, k8s/helm (added per phase)
 scripts/     smoke_test.py (Gate G0)
 ```
 
 ## Roadmap (gates)
 G0 stateless round-trip ✓ · G1 reproduce known characterization (real cliff shown;
-multi-impl pending) · G2 proxy overhead <5ms ✓ (0.33ms) · G3 queueing-model error ≤ target ·
+multi-impl pending) · G2 proxy overhead <5ms ✓ (0.35ms) · G3 queueing-model error ≤ target ·
 **G4 controller ≥ best static** · G5 simulator within error · G6 MPC beats static under
 shift · G7 submission. See the plan's §11 / §15.
