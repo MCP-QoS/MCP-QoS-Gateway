@@ -98,6 +98,18 @@ the bottleneck. Proxy overhead p99 **0.35 ms** (Gate G2 ✓, single-agent idle).
 > masked single-loop result. Harder regimes (higher contention) are where cost-weighted WFQ +
 > adaptive throttle (Phase 3/4) matter next.
 
+## Phase 3: queueing model predicts the cliff (Gate G3)
+A closed queueing-network model (`control/qnetwork_model.py`, load-dependent MVA) predicts
+per-call latency R(N) and locates the **contention-migration knee** N*=c·(1+Z/S) (CN3).
+Validate it against the real backend in one command:
+```bash
+make e6        # local Postgres + server + E6 saturating-regime sweep, then teardown
+```
+Observed (pool c=4, think=0): predicted vs measured R(N) within **MAPE 7.4%**, knee at
+N*=4 — **Gate G3 PASS**. Honest limitation: in the *under-saturated + cache-warming*
+regime (large think time, fast query) real service time S drops under load, so the
+constant-S model overpredicts — i.e. the model holds when the backend is the bottleneck.
+
 ## Full stack (alternative)
 ```bash
 docker compose up         # proxy + server + redis + postgres + prometheus + grafana
@@ -117,6 +129,6 @@ scripts/     smoke_test.py (Gate G0)
 
 ## Roadmap (gates)
 G0 stateless round-trip ✓ · G1 reproduce known characterization (real cliff shown;
-multi-impl pending) · G2 proxy overhead <5ms ✓ (0.35ms) · G3 queueing-model error ≤ target ·
-**G4 controller ≥ best static** · G5 simulator within error · G6 MPC beats static under
+multi-impl pending) · G2 proxy overhead <5ms ✓ (0.35ms) · G3 queueing-model error ≤ target ✓ (MAPE 7.4%) ·
+**G4 controller ≥ best static** (next) · G5 simulator within error · G6 MPC beats static under
 shift · G7 submission. See the plan's §11 / §15.

@@ -5,7 +5,11 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 pg pg-down pg-local pg-local-down api clean
+.PHONY: venv server proxy load smoke e1 e6 pg pg-down pg-local pg-local-down api clean
+
+# Phase 3 / Gate G3: validate the queueing model (C-B) end-to-end (local PG, saturating regime).
+e6:
+	bash scripts/validate_model.sh
 
 # --- Phase 1 shared backends ------------------------------------------------
 # Start + seed a bounded Postgres (host port 5433 to avoid local 5432 clashes).
