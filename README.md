@@ -3,6 +3,8 @@
 Research code for the MSc thesis *"Where Should Agent QoS Live? A Cross-Layer QoS
 Placement Controller for Model Context Protocol Tool Serving under Multi-Agent Load."*
 
+> **Full documentation:** see [`docs/`](docs/README.md) — overview, architecture, data plane,
+> control plane, backends/workload, experiments & gates, theory, configuration, roadmap, glossary.
 > **Design & rationale:** see [`MCP-QoS_Implementation_Plan.md`](MCP-QoS_Implementation_Plan.md)
 > (contributions, honest novelty position, formal models, experiments, gates).
 > **Status:** Phases 0–4 complete (Gates G0/G2/G3 PASS, G4 PASS). Runnable stack: reference
