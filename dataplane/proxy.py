@@ -1,48 +1,59 @@
 """
-MCP-QoS proxy (data-plane) — Phase 2 (WFQ + backend-aware admission wired in).
+MCP-QoS proxy (data-plane) — Phase 4 (runtime-controllable enforcement).
 
 Transparent JSON-RPC proxy in front of unmodified stateless MCP servers. Two modes,
-selected by QOS_ENABLED, so the evaluation can A/B the *same* workload:
+so the evaluation can A/B the *same* workload:
 
-    QOS_ENABLED=0  (baseline)  -> pass-through FIFO: classify + measure + forward
-    QOS_ENABLED=1  (qos)       -> classify -> [token bucket] -> WFQ + per-backend
+    qos_enabled=0  (baseline)  -> pass-through FIFO: classify + measure + forward
+    qos_enabled=1  (qos)       -> classify -> [token bucket] -> WFQ + per-backend
                                   admission (CN2) -> forward -> release
 
-The control plane (Phase 4) decides *whether* to enable QoS and how to set weights /
-capacities; the data plane only enforces. Per-component timings (incl. real WFQ queue
-wait) are recorded for the decomposition (CN5) and the estimator (C-D).
+Phase 4 makes the enforcement configuration RUNTIME-MUTABLE: the QoS Placement
+Controller (control/qpc_controller.py) reads a rolling telemetry window from
+GET /control/state and actuates {qos_enabled, WFQ weights, per-backend admission
+capacities} through POST /control/config every control interval. The data plane only
+enforces; the placement decision lives in the control plane.
+
+Per-component timings (incl. real WFQ queue wait) are recorded for the decomposition
+(CN5) and the estimator (C-D).
 
 Run:
     uvicorn dataplane.proxy:app --host 0.0.0.0 --port 8000
-Env:
-    MCP_SERVER_URL         target MCP server (default http://127.0.0.1:8001/mcp)
+Env (initial values; the controller can change the first two at runtime):
     QOS_ENABLED            0|1 (default 0)
     TOKEN_BUCKET_ENABLED   0|1 (default 0)
+    MCP_SERVER_URL         target MCP server (default http://127.0.0.1:8001/mcp)
     MCP_TRACE_PATH         trace output (default results/proxy_trace.jsonl)
 """
 from __future__ import annotations
 
 import os
 import time
+from collections import deque
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from dataplane import classifier
+from dataplane import classifier, scheduler
 from dataplane.decomposer import Sample, TraceWriter
 from dataplane.scheduler import WFQAdmission
 from dataplane.token_bucket import TokenBucket
 
 MCP_SERVER_URL = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp")
-QOS_ENABLED = os.environ.get("QOS_ENABLED", "0") == "1"
 TOKEN_BUCKET_ENABLED = os.environ.get("TOKEN_BUCKET_ENABLED", "0") == "1"
 
+_qos_enabled = os.environ.get("QOS_ENABLED", "0") == "1"
 _client: httpx.AsyncClient | None = None
 _trace: TraceWriter | None = None
 _sched = WFQAdmission()
 _bucket = TokenBucket()
+
+# Rolling telemetry window for the control plane: (wall_ts_s, tier, backend_id,
+# total_ms, queue_ms, exec_ms, server_exec_ms, ok). deque append is O(1)/thread-safe
+# under the GIL; /control/state aggregates the last `window_s` seconds on demand.
+_window: deque[tuple] = deque(maxlen=50_000)
 
 
 @asynccontextmanager
@@ -59,13 +70,85 @@ async def lifespan(app: FastAPI):
             _trace.close()
 
 
-app = FastAPI(title="mcp-qos-proxy", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="mcp-qos-proxy", version="0.4.0", lifespan=lifespan)
 
 
 @app.get("/healthz")
 async def healthz() -> dict:
     return {"status": "ok", "target": MCP_SERVER_URL,
-            "qos_enabled": QOS_ENABLED, "token_bucket": TOKEN_BUCKET_ENABLED}
+            "qos_enabled": _qos_enabled, "token_bucket": TOKEN_BUCKET_ENABLED}
+
+
+def _quantile(sorted_xs: list[float], q: float) -> float:
+    if not sorted_xs:
+        return 0.0
+    idx = min(len(sorted_xs) - 1, int(round(q * (len(sorted_xs) - 1))))
+    return sorted_xs[idx]
+
+
+@app.get("/control/state")
+async def control_state(window_s: float = 5.0) -> dict:
+    """Telemetry for the QPC: current config + aggregates over the last window_s seconds."""
+    cutoff = time.time() - window_s
+    rows = [r for r in list(_window) if r[0] >= cutoff]
+
+    per_tier: dict[str, dict] = {}
+    per_backend: dict[str, dict] = {}
+    mix: dict[str, dict[str, int]] = {}  # tier -> backend -> count
+    for _, tier, backend, total, queue, execm, server, ok in rows:
+        per_tier.setdefault(tier, {"total": [], "queue": [], "ok": 0, "n": 0})
+        per_backend.setdefault(backend, {"server": [], "exec": [], "queue": [], "n": 0})
+        t, b = per_tier[tier], per_backend[backend]
+        t["total"].append(total); t["queue"].append(queue); t["n"] += 1; t["ok"] += int(ok)
+        b["server"].append(server); b["exec"].append(execm); b["queue"].append(queue); b["n"] += 1
+        mix.setdefault(tier, {}).setdefault(backend, 0)
+        mix[tier][backend] += 1
+
+    tiers_out = {}
+    for tier, t in per_tier.items():
+        xs = sorted(t["total"])
+        tiers_out[tier] = {
+            "n": t["n"], "rate_rps": round(t["n"] / window_s, 3),
+            "ok_frac": round(t["ok"] / t["n"], 4) if t["n"] else 1.0,
+            "mean_ms": round(sum(t["total"]) / t["n"], 3) if t["n"] else 0.0,
+            "p50_ms": round(_quantile(xs, 0.50), 3), "p95_ms": round(_quantile(xs, 0.95), 3),
+            "p99_ms": round(_quantile(xs, 0.99), 3),
+            "mean_queue_ms": round(sum(t["queue"]) / t["n"], 3) if t["n"] else 0.0,
+        }
+    backends_out = {}
+    for backend, b in per_backend.items():
+        xs = sorted(b["server"])
+        backends_out[backend] = {
+            "n": b["n"], "rate_rps": round(b["n"] / window_s, 3),
+            "mean_server_ms": round(sum(b["server"]) / b["n"], 3) if b["n"] else 0.0,
+            "p10_server_ms": round(_quantile(xs, 0.10), 3),
+            "min_server_ms": round(xs[0], 3) if xs else 0.0,
+            "mean_exec_ms": round(sum(b["exec"]) / b["n"], 3) if b["n"] else 0.0,
+            "mean_queue_ms": round(sum(b["queue"]) / b["n"], 3) if b["n"] else 0.0,
+        }
+    return {
+        "config": {"qos_enabled": _qos_enabled, "weights": dict(scheduler.WEIGHTS),
+                   "gates": _sched.snapshot()},
+        "window_s": window_s, "per_tier": tiers_out, "per_backend": backends_out,
+        "mix": mix,
+    }
+
+
+@app.post("/control/config")
+async def control_config(request: Request) -> dict:
+    """QPC actuator endpoint: set any of {qos_enabled, weights, caps} atomically enough
+    for a control loop (each field applies immediately; requests in flight are unaffected)."""
+    global _qos_enabled
+    body = await request.json()
+    if "qos_enabled" in body:
+        _qos_enabled = bool(body["qos_enabled"])
+    if "weights" in body:
+        scheduler.set_weights({k: float(v) for k, v in body["weights"].items()})
+    if "caps" in body:
+        for backend_id, cap in body["caps"].items():
+            await _sched.set_capacity(backend_id, int(cap))
+    return {"applied": True, "qos_enabled": _qos_enabled,
+            "weights": dict(scheduler.WEIGHTS), "gates": _sched.snapshot()}
 
 
 @app.post("/mcp")
@@ -79,7 +162,7 @@ async def proxy(request: Request) -> JSONResponse:
 
     queue_ms = 0.0
     gate = None
-    if QOS_ENABLED:
+    if _qos_enabled:
         if TOKEN_BUCKET_ENABLED:
             # Policing: if over rate, the WFQ wait below still applies; we just record it.
             await _bucket.allow(cls.tier, cls.tier)
@@ -111,6 +194,9 @@ async def proxy(request: Request) -> JSONResponse:
     total_ms = (t_completed - t_received) / 1e6
     # Proxy overhead = everything not the forwarded call and not WFQ queueing.
     proxy_overhead_ms = total_ms - exec_ms - queue_ms
+
+    _window.append((time.time(), cls.tier, cls.backend_id,
+                    total_ms, queue_ms, exec_ms, server_exec_ms, ok))
 
     assert _trace is not None
     _trace.write(Sample(

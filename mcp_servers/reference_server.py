@@ -24,6 +24,12 @@ Run:
 Env:
     DATABASE_URL     e.g. postgresql://postgres:mcpqos@127.0.0.1:5432/mcpqos
     PG_POOL_MAX      bounded connection pool size (default 10)  <- the contention knob
+    DB_COMPLEX_FACTOR  how many times db_query_complex scans the docs table in one
+                     statement (default 1). Real per-call work knob: modern Postgres on
+                     fast hardware aggregates 50k rows in ~5ms, which makes the pool
+                     impossible to saturate before the proxy event loop; raising the
+                     factor restores a realistic heavy-analytics service time without
+                     touching the schema or faking latency with sleeps.
     API_STUB_URL     e.g. http://127.0.0.1:8002/call
     MCP_LATENCY_MULTIPLIER  multiply simulated fallbacks (default 1.0)
 """
@@ -59,6 +65,7 @@ TOOLS: dict[str, Tool] = {
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
 PG_POOL_MAX = int(os.environ.get("PG_POOL_MAX", "10"))
+DB_COMPLEX_FACTOR = max(1, int(os.environ.get("DB_COMPLEX_FACTOR", "1")))
 API_STUB_URL = os.environ.get("API_STUB_URL")
 LATENCY_MULTIPLIER = float(os.environ.get("MCP_LATENCY_MULTIPLIER", "1.0"))
 
@@ -151,8 +158,12 @@ async def _execute(name: str, args: dict) -> str:
                 topic = f"topic_{random.randint(0, 199)}"
                 await conn.fetchval("SELECT count(*) FROM docs WHERE topic = $1", topic)
             elif name == "db_query_complex":
+                # generate_series cross join repeats the full-table aggregation
+                # DB_COMPLEX_FACTOR times inside ONE statement: real CPU/buffer work
+                # scaling the service time S without schema changes or sleeps.
                 await conn.fetch(
-                    "SELECT topic, avg(score) AS s FROM docs GROUP BY topic ORDER BY s DESC LIMIT 20")
+                    "SELECT topic, avg(score) AS s FROM docs, generate_series(1, $1) g "
+                    "GROUP BY topic ORDER BY s DESC LIMIT 20", DB_COMPLEX_FACTOR)
             else:  # write_record (effectful)
                 await conn.execute(
                     "INSERT INTO events (agent_id, payload) VALUES ($1, $2)",

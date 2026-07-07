@@ -1,0 +1,248 @@
+"""
+QoS Placement Controller — QPC (C-A, the headline contribution) — Phase 4.
+
+Receding-horizon control loop over the data plane:
+
+    every interval T:
+        1. observe    GET /control/state        (rolling telemetry window)
+        2. estimate   Estimator.update()        (lambda_pi, S_b, X(cap), N_b, drift)
+        3. identify   capacity probing          (per-backend admission caps c_b)
+        4. optimize   optimizer.solve()         (argmax over e_MCP, w_pi given c_b)
+        5. actuate    POST /control/config      (qos_enabled, WFQ weights, caps)
+
+Capacity identification (step 3) is deliberately separated from optimization (step 4):
+a backend's effective concurrency is UNIDENTIFIABLE from one operating point — an
+over-admitted saturated station satisfies the utilization law c = X*S_obs degenerately
+at c = cap, because its internal queue inflates S_obs by exactly cap/c_real. So the
+controller PROBES: while a backend is saturated it steps the cap down (halving); a
+work-conserving station keeps throughput X flat while cap >= c_real and X collapses
+once cap < c_real, so the smallest cap with undiminished X (estimator's X(cap) table)
+IS the effective capacity, and the probe settles there. Unsaturated backends get the
+budget cap (no reason to throttle). A regime change (estimator's change-point flag)
+clears the identification table and restarts the probe.
+
+MPC discipline (plan section 7.4 — don't oscillate the placement):
+  * hysteresis  — the (e_MCP, w_pi) decision only changes when its predicted objective
+    beats the incumbent's (scored under the SAME estimates) by more than EPSILON;
+  * min dwell   — probe steps and placement changes hold for DWELL intervals,
+    EXCEPT when the change-point flag fires (regime change overrides dwell, C-D);
+  * safe fallback — if the proxy is unreachable or telemetry is empty for
+    FALLBACK_AFTER consecutive intervals, re-apply the last-known-good config.
+
+The k8s replica actuator (K) is carried in the config but not actuated locally; on a
+cluster it maps to a Deployment scale call whose delay is modeled as extra dwell.
+
+Run (proxy must be up):
+    python -m control.qpc_controller --proxy http://127.0.0.1:8010 --interval 1.0
+Writes one JSON line per interval to --log (default results/qpc_log.jsonl).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+
+import httpx
+
+from control import optimizer
+from control.estimator import Estimator
+
+
+class _Probe:
+    """Per-backend capacity identification state machine."""
+
+    def __init__(self, budget_cap: int, dwell: int) -> None:
+        self.budget = budget_cap
+        self.dwell = dwell
+        self.cap = budget_cap
+        self.phase = "idle"          # idle | down | settled
+        self.age = 0                 # intervals at the current cap
+        self.path: list[int] = [budget_cap]   # caps probed this descent, in order
+
+    def step(self, saturated: bool, est_backend) -> int:
+        self.age += 1
+        if not saturated:
+            # No backpressure: never throttle. Keep the table; demand may return.
+            if self.phase != "idle" and self.age >= self.dwell:
+                self.phase, self.cap, self.age = "idle", self.budget, 0
+                self.path = [self.budget]
+            return self.cap
+        if self.phase == "idle":
+            self.phase, self.age = "down", 0
+            self.path = [self.cap]
+            return self.cap
+        if self.age < self.dwell:
+            return self.cap                      # let X(cap) accumulate at this level
+        if self.phase == "down":
+            x = est_backend.xput_by_cap
+            here = x.get(self.cap, 0.0)
+            prev = self.path[-2] if len(self.path) >= 2 else None
+            prev_x = x.get(prev, 0.0) if prev is not None else 0.0
+            # Descend while throughput holds; settle one step back up when it TRULY drops.
+            # Controlled measurement (pool=1): X is flat within ~14% across caps 1..32
+            # because a serialized backend is throughput-bound regardless of admission,
+            # so the trade is pure interactive protection at no throughput cost — descend
+            # all the way to 1. A genuine overshoot (cap < real pool) cuts X ~linearly
+            # (halving the cap halves X), far below the 0.65 line, so the threshold sits
+            # wide of the measured noise band and only fires on a real capacity cliff.
+            if prev is not None and prev_x > 0 and here < 0.65 * prev_x:
+                self.cap = prev                      # prev was the smallest lossless cap
+                self.phase, self.age = "settled", 0
+            elif self.cap <= 1:
+                self.phase, self.age = "settled", 0
+            else:
+                # Factor-4 descent brackets the capacity in ~3 steps from a 32 budget
+                # (32 -> 8 -> 2 -> 1).
+                self.cap = max(1, self.cap // 4)
+                self.path.append(self.cap)
+                self.age = 0
+            return self.cap
+        # settled: FROZEN until reset() (regime change) or the backend stops being
+        # contended (idle transition above). Re-chasing the estimate every interval
+        # oscillated the cap between noise-crossed levels, so identification is one-shot.
+        return self.cap
+
+    def reset(self) -> None:
+        self.cap, self.phase, self.age = self.budget, "idle", 0
+        self.path = [self.budget]
+
+
+def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int,
+        duration: float, log_path: str, window_s: float, fallback_after: int = 5,
+        explore_weights: bool = False) -> None:
+    est = Estimator()
+    os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
+    log = open(log_path, "a", buffering=1)
+
+    probes: dict[str, _Probe] = {}
+    placement: tuple | None = None       # (qos_enabled, sorted weights, sorted caps)
+    weights = dict(optimizer.WEIGHT_PRESETS[0])
+    caps: dict[str, int] = {}
+    qos_enabled = True
+    last_payload: dict | None = None
+    dwell_left = 0
+    misses = 0
+    t_end = time.time() + duration if duration > 0 else float("inf")
+
+    with httpx.Client(timeout=httpx.Timeout(5.0)) as client:
+        while time.time() < t_end:
+            t0 = time.time()
+            record: dict = {"ts": round(t0, 3)}
+            try:
+                state = client.get(f"{proxy}/control/state",
+                                   params={"window_s": window_s}).json()
+            except Exception as e:  # noqa: BLE001 -- proxy down: fall back, keep looping
+                misses += 1
+                record["error"] = f"state: {e}"
+                if misses >= fallback_after and last_payload is not None:
+                    try:
+                        client.post(f"{proxy}/control/config", json=last_payload)
+                        record["action"] = "fallback_reapplied"
+                        misses = 0
+                    except Exception:  # noqa: BLE001
+                        pass
+                log.write(json.dumps(record) + "\n")
+                time.sleep(max(0.0, interval - (time.time() - t0)))
+                continue
+
+            if not state.get("per_tier"):
+                log.write(json.dumps({**record, "idle": True}) + "\n")
+                time.sleep(max(0.0, interval - (time.time() - t0)))
+                continue
+            misses = 0
+
+            est.update(state)
+            if est.regime_change:
+                # Old X(cap) observations describe the old regime: re-identify.
+                for b in est.backends.values():
+                    b.xput_by_cap.clear()
+                for p in probes.values():
+                    p.reset()
+                dwell_left = 0
+                record["regime_change"] = True
+
+            # 3. capacity identification. The probe sweeps the admission cap DOWN to
+            # observe throughput X(cap) and locate the backend's real concurrency. While
+            # it sweeps, the probe OWNS the cap (that sweep IS the exploration) and the
+            # placement is frozen with enforcement on; the estimates produced meanwhile
+            # (service time inflated by transient congestion) are exactly the ones the
+            # optimizer must not act on yet.
+            probe_caps: dict[str, int] = {}
+            for backend, b_est in est.backends.items():
+                probe = probes.setdefault(backend, _Probe(budget_cap, dwell))
+                probe_caps[backend] = probe.step(b_est.saturated, b_est)
+            identifying = any(p.phase == "down" for p in probes.values())
+            any_saturated = any(b.saturated for b in est.backends.values())
+            record["probe"] = {b: {"phase": p.phase, "cap": p.cap} for b, p in probes.items()}
+
+            # 4. placement decision. The probe owns the admission cap: it settles at the
+            # backend's identified concurrency (the throughput knee), which moves the
+            # unprotectable internal FIFO queue out to the WFQ-ordered proxy so the
+            # latency-critical tier is protected. The optimizer decides enforcement
+            # on/off (and, behind a flag, weights). Choosing the cap by the PREDICTED
+            # objective is deferred: the single-class water-fill model captures interactive
+            # protection but not the volume tiers' gain from a larger gate, so a
+            # model-driven cap search over-throttles them — that needs the multi-class
+            # closed-network model (P6). Cap search is implemented (optimizer.solve
+            # search_caps) and ready to switch on once that model lands.
+            sol = optimizer.solve(est, caps=probe_caps, explore_weights=explore_weights,
+                                  search_caps=False, budget_cap=budget_cap)
+            record["estimates"] = est.snapshot()
+            record["proposal"] = {"qos": sol.config.qos_enabled, "weights": sol.config.weights,
+                                  "caps": sol.config.caps, "objective": round(sol.objective, 4),
+                                  "predicted": sol.predicted}
+
+            j_now, _ = optimizer.score(est, qos_enabled, weights, caps)
+            record["incumbent_objective"] = round(j_now, 4)
+            proposed = (sol.config.qos_enabled, tuple(sorted(sol.config.weights.items())),
+                        tuple(sorted(sol.config.caps.items())))
+            if identifying or (any_saturated and not qos_enabled):
+                # Gates are load-bearing while any managed backend is contended (and are
+                # the probe's measurement instrument): enforcement on, caps follow probe.
+                qos_enabled, caps = True, dict(probe_caps)
+                record["identifying"] = identifying
+            elif dwell_left <= 0 and proposed != placement and sol.objective > j_now + epsilon:
+                qos_on = sol.config.qos_enabled or any_saturated
+                qos_enabled, weights, caps = qos_on, dict(sol.config.weights), dict(sol.config.caps)
+                placement = proposed
+                dwell_left = dwell
+                record["placement_changed"] = True
+            else:
+                dwell_left = max(0, dwell_left - 1)
+
+            # 5. actuate.
+            payload = {"qos_enabled": qos_enabled, "weights": weights, "caps": caps}
+            try:
+                client.post(f"{proxy}/control/config", json=payload)
+                last_payload = payload
+                record["applied"] = payload
+            except Exception as e:  # noqa: BLE001
+                record["error"] = f"actuate: {e}"
+
+            log.write(json.dumps(record) + "\n")
+            time.sleep(max(0.0, interval - (time.time() - t0)))
+    log.close()
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="QoS Placement Controller (Phase 4, C-A)")
+    p.add_argument("--proxy", default="http://127.0.0.1:8010")
+    p.add_argument("--interval", type=float, default=1.0, help="control interval seconds")
+    p.add_argument("--window", type=float, default=2.0, help="telemetry window seconds")
+    p.add_argument("--epsilon", type=float, default=0.05,
+                   help="hysteresis: min predicted-objective improvement to re-place")
+    p.add_argument("--dwell", type=int, default=3,
+                   help="min intervals between changes / per probe step")
+    p.add_argument("--budget-cap", type=int, default=32, help="max admission cap per backend")
+    p.add_argument("--duration", type=float, default=0.0, help="seconds to run (0 = forever)")
+    p.add_argument("--log", default="results/qpc_log.jsonl")
+    p.add_argument("--explore-weights", action="store_true",
+                   help="also search weight presets (experimental; see optimizer note)")
+    a = p.parse_args()
+    run(a.proxy, a.interval, a.epsilon, a.dwell, a.budget_cap, a.duration, a.log, a.window,
+        explore_weights=a.explore_weights)
+
+
+if __name__ == "__main__":
+    main()

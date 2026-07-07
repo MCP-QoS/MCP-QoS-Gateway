@@ -1,18 +1,30 @@
 # control/ — Control plane (Phases 3–4, stretch P6)
 
 The "brain" of the thesis (plan section 6 + 7). Implemented after the data plane and
-the queueing model exist. Planned modules:
+the queueing model existed. Modules:
 
-- `estimator.py` — online estimation of per-tool service-time distributions, effect/cost
-  classes, per-tier arrival processes, backend service rate μ_b (EWMA + change-point
-  detection via `ruptures`). Feeds the model. **(C-D)**
-- `qnetwork_model.py` — open queueing-network model of the agent stack; computes predicted
-  session-SLO and the bottleneck node as a function of placement. Fast fixed-point solver
-  callable per control interval. **(C-B)**
-- `optimizer.py` — budgeted placement optimization (OR-Tools MILP / guided heuristic):
-  choose `{enforce@MCP, enforce@API, K, w_π, c_b}` to maximize weighted session-SLO. **(C-A)**
-- `qpc_controller.py` — Model-Predictive Controller: receding-horizon loop, hysteresis +
-  min-dwell on the slow scale-out actuator, safe static fallback. **(C-A)**
-- `learner_bandit.py` — *stretch* contextual-bandit / RL policy compared against MPC. **(C-D)**
+- `qnetwork_model.py` — **(C-B, Phase 3, Gate G3 PASS)** closed queueing-network model
+  (load-dependent MVA) of the agent stack; predicts R(N), throughput, utilization and
+  the contention-migration knee N* = c·(1+Z/S). Validated vs the real backend
+  (MAPE 7.4% in the saturating regime).
+- `estimator.py` — **(C-D, Phase 4)** online estimation from the proxy's telemetry
+  window: per-tier arrival rate + tail ratio, per-backend service-time floor S_b
+  (asymmetric EWMA), *effective* capacity ĉ_b via the utilization law (ĉ = λ·S at
+  saturation), offered population N_b via Little's law, and a z-score change-point
+  flag that lets the controller override its dwell timer on regime change.
+  (`ruptures`-based change-point detection is the P6 upgrade.)
+- `optimizer.py` — **(C-A, Phase 4)** budgeted placement optimization: argmax over
+  x = (e_MCP, {c_b}, {w_π}) of J(x) = Σ_π v_π·β̂_π(x). Implemented as the plan's
+  guided heuristic (exhaustive over a small discrete lattice, per-backend separable,
+  <1 ms per solve); the OR-Tools MILP becomes worthwhile once the K-replica scale-out
+  dimension is actuated on k8s.
+- `qpc_controller.py` — **(C-A, Phase 4)** the QoS Placement Controller: receding-
+  horizon loop (observe → estimate → optimize → actuate) with hysteresis (ε on the
+  predicted objective), min dwell (regime change overrides), and a safe static
+  fallback when telemetry disappears. Actuates the proxy via POST /control/config.
+- `learner_bandit.py` — *stretch (P6)* contextual-bandit / RL policy compared against
+  MPC. Not yet implemented.
 
-Status: placeholder. Do not start before Gate G3 (queueing model validated).
+Evaluated by `experiments/e7_qpc_vs_static.py` (`make e7`, Gate G4): QPC vs
+{baseline FIFO, static Phase-2 config, alternate static} across regimes that differ in
+the backend's real concurrency.
