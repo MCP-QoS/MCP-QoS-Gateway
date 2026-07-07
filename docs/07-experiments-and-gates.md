@@ -12,7 +12,7 @@ test them, how to run each, and the current results.
 | **G2** | Proxy overhead < 5 ms | ✅ PASS (0.35 ms p99) | E3 / proxy decomposition |
 | **G3** | Queueing-model error ≤ target (≤20%) | ✅ PASS (MAPE 7.4%) | E6 (`make e6`) |
 | **G4** | Controller ≥ best static in ≥1 regime | ✅ PASS (ties in cliff; uniquely protects interactive in mismatch) | E7 (`make e7`) |
-| **G5** | Simulator within target error | ⏳ next (Phase 5) | E8 |
+| **G5** | Simulator within target error (≤20%) | ✅ PASS (MAPE 5.5%) | E8 (`make e8`) |
 | **G6** | MPC beats static under shift | ⏳ stretch (Phase 6) | E7-shift |
 | **G7** | Stats cited, "first" scoped, artifact reproduces | ⏳ submission | — |
 
@@ -25,9 +25,10 @@ test them, how to run each, and the current results.
 | **E4** | RQ4 / C-C | Payload-semantic WFQ + admission protects interactive under the cliff | F4 |
 | **E6** | RQ2 / C-B | Queueing model predicts R(N) and the knee vs the real backend | F3, F5 |
 | **E7** | RQ3 / C-A | QPC controller vs static placements across regimes | F6 (headline) |
+| **E8** | RQ7 / C-E | Simulator calibrated + validated to the rig, then large-scale sweeps | F8, F9 |
 
-(E2/E5/E8/E9 are model-validation, contention-migration, simulator, and starvation
-experiments planned for later phases; see the plan §8.)
+(E2/E5/E9 are further model-validation, contention-migration, and starvation experiments
+planned for later phases; see the plan §8.)
 
 ---
 
@@ -165,6 +166,33 @@ on once the multi-class closed-network model lands (P6).
 
 Driver: [`scripts/run_e7.sh`](../scripts/run_e7.sh). Tunable via env: `REGIMES`, `POLICIES`,
 `I`/`B`/`BG` (agents per tier), `DURATION`, `WARMUP`, `PROXY_PORT`, `DB_COMPLEX_FACTOR`.
+
+---
+
+## E8 — Simulator calibration & validation (C-E, Gate G5, figures F8/F9)
+
+Validates the discrete-event twin at two levels and then sweeps beyond the rig. Full detail
+in [11 — Simulator](11-simulator.md).
+
+```bash
+python -m experiments.e8_sim_validation --mode engine   # sim vs analytical MVA, no backend
+make e8                                                  # engine sanity + Gate G5 vs real backend
+python -m simulator.sweeps all                           # large-scale sweeps → results/sim_*.csv
+```
+
+- **Engine sanity** — sim vs load-dependent MVA in the single-station exponential regime:
+  **MAPE 0.6%** (the DES engine reproduces the closed queueing network).
+- **Gate G5** — calibrate S/CV from the uncontended point, validate sim R(N) vs the real
+  backend on the held-out sweep: **MAPE 5.5% ≤ 20% → PASS** (light query, the G3 regime;
+  tight through the saturating tail). Under the heavy query the sim still passes (~18%) but
+  underpredicts the tail — the real backend's super-linear degradation, the documented
+  constant-S limitation.
+- **Sweeps** — with QoS, interactive holds ~43 ms @ 100% from 50 to 2000 agents (baseline
+  collapses to 40%); the bottleneck migrates Postgres→external-API as the API workload grows
+  while Postgres stays isolated; a 1000-agent noisy neighbour can't break a victim tier's SLO.
+
+Driver: [`scripts/validate_sim.sh`](../scripts/validate_sim.sh) (`make e8`). Env: `C`,
+`THINK_MS`, `NS`, `DIST`, `DB_COMPLEX_FACTOR`.
 
 ## Reproducibility
 

@@ -71,7 +71,7 @@ The thesis is organized around five contributions. Each maps to code in this rep
 | **C-B** | **Queueing-network model** of the agent tool-serving stack that predicts the cliff and the contention-migration knee. | [`control/qnetwork_model.py`](../control/qnetwork_model.py) |
 | **C-C** | **Payload-semantic classification & scheduling** — tier/cost/effect/backend from the typed call, driving WFQ + backend admission. | [`dataplane/classifier.py`](../dataplane/classifier.py), [`dataplane/scheduler.py`](../dataplane/scheduler.py) |
 | **C-D** | **Online estimation & adaptation** — live capacity/arrival/service estimates + change-point detection feeding the controller. | [`control/estimator.py`](../control/estimator.py) |
-| **C-E** | **Calibrated simulator** — a discrete-event twin for regimes the physical rig can't reach. | `simulator/` (Phase 5, planned) |
+| **C-E** | **Calibrated simulator** — a discrete-event twin, validated to the rig (Gate G5), for regimes the physical rig can't reach. | [`simulator/`](../simulator/) |
 
 Two cross-cutting narrower claims recur in the code as `CN2` (payload-semantic vs opaque),
 `CN3` (contention migration / the knee), `CN4` (dynamic tiering fallback), and `CN5`

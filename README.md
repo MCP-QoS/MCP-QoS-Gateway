@@ -7,10 +7,10 @@ Placement Controller for Model Context Protocol Tool Serving under Multi-Agent L
 > control plane, backends/workload, experiments & gates, theory, configuration, roadmap, glossary.
 > **Design & rationale:** see [`MCP-QoS_Implementation_Plan.md`](MCP-QoS_Implementation_Plan.md)
 > (contributions, honest novelty position, formal models, experiments, gates).
-> **Status:** Phases 0–4 complete (Gates G0/G2/G3 PASS, G4 PASS). Runnable stack: reference
+> **Status:** Phases 0–5 complete (Gates G0/G2/G3/G4/G5 PASS). Runnable stack: reference
 > server → runtime-controllable proxy (classifier + latency decomposition + WFQ/admission) →
 > load generator, plus the control plane (online estimator + queueing model + placement
-> optimizer + MPC controller). Simulator (P5) is next.
+> optimizer + MPC controller) and a calibrated SimPy twin. Learning under shift (P6) is next.
 
 ## What runs today
 - **Stateless reference MCP server** (`mcp_servers/reference_server.py`) — JSON-RPC
@@ -150,6 +150,29 @@ larger gate, so it does not chase the balanced cap. Model-driven cap search is i
 model lands (P6). This is the plan's designed-in R8 outcome: *when placement is capacity-bound,
 the online capacity identification + interactive protection are the finding.*
 
+## Phase 5: the simulator reproduces the rig, then scales past it (Gate G5)
+A SimPy discrete-event twin (`simulator/`) models the exact topology — closed-loop agents →
+proxy WFQ + per-backend admission → backend pool — with the WFQ gate implemented as correct
+virtual-time SFQ. It is validated at two levels:
+```bash
+make e8        # engine sanity (sim vs analytical MVA) + Gate G5 (sim vs real backend), self-contained
+python -m simulator.sweeps all   # large-scale sweeps the single node can't reach → results/sim_*.csv
+```
+- **Engine sanity:** in the single-station regime the sim reproduces analytical load-dependent
+  MVA at **MAPE 0.6%** — the DES engine is correct.
+- **Gate G5:** calibrating service time + spread from the uncontended point, the sim matches the
+  real backend at **MAPE 5.5%** (≤20%) — **PASS**, tight through the saturating tail. (Under the
+  heavy analytics query it still passes at ~18% but underpredicts the tail: the real backend's
+  super-linear degradation, the same constant-S limitation as G3.)
+- **Mixed-tier fidelity:** the twin reproduces the E4 result — QoS-on cuts interactive p99
+  ~6× while batch absorbs the delay.
+
+With the twin validated, the sweeps reach where the rig can't: with QoS, interactive holds
+**~43 ms @ 100%** from 50 to **2000 agents** (baseline collapses to 40%); the bottleneck
+**migrates** Postgres→external-API as the API workload grows while Postgres stays isolated; and
+a **1000-agent noisy neighbour** can't break a victim tier's SLO (per-backend admission contains
+the blast radius).
+
 ## Full stack (alternative)
 ```bash
 docker compose up         # proxy + server + redis + postgres + prometheus + grafana
@@ -161,15 +184,15 @@ dataplane/   request path: proxy (+ /control API), classifier, decomposer, WFQ s
 mcp_servers/ stateless reference MCP server(s)
 load_generator/ tier profiles + async runner (E1) + multi-process runner (mp_runner.py)
 control/     control plane: estimator + queueing model + optimizer + QPC/MPC controller
-simulator/   calibrated discrete-event twin (Phase 5)
+simulator/   calibrated discrete-event twin: des_model + calibrate + sweeps (Phase 5, C-E)
 analysis/    figure/table generation from traces (plot_degradation, e4_compare)
 deploy/      Dockerfile, compose, k8s/helm (added per phase)
-scripts/     smoke_test.py (G0), validate_model.sh (G3), run_e7.sh (G4)
+scripts/     smoke_test.py (G0), validate_model.sh (G3), run_e7.sh (G4), validate_sim.sh (G5)
 ```
 
 ## Roadmap (gates)
 G0 stateless round-trip ✓ · G1 reproduce known characterization (real cliff shown;
 multi-impl pending) · G2 proxy overhead <5ms ✓ (0.35ms) · G3 queueing-model error ≤ target ✓ (MAPE 7.4%) ·
 **G4 controller ≥ best static ✓** (ties best static in the cliff regime; uniquely protects the
-interactive SLO in the mismatch regime) · G5 simulator within error (next) · G6 MPC beats static
-under shift · G7 submission. See the plan's §11 / §15.
+interactive SLO in the mismatch regime) · **G5 simulator within error ✓** (MAPE 5.5%) · G6 MPC
+beats static under shift (next) · G7 submission. See the plan's §11 / §15.

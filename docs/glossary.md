@@ -42,6 +42,19 @@ replicas over a fixed backend, the bottleneck moves from the proxy/server to the
 tier's tag increment is `1/weight`, so higher-weight tiers are served sooner with a bounded
 delay vs a fair share. Implemented as virtual-time SFQ / WF2Q+ intuition (Parekh–Gallager).
 
+**SFQ (Start-time Fair Queuing)** — the virtual-time discipline the simulator uses: each
+request gets start tag `S = max(vtime, last_finish[flow])` and finish tag `S + 1/weight`,
+served smallest-finish first, and **virtual time advances to the start tag of the request
+entering service** (Goyal–Vin–Cheng). Advancing it to finish tags instead lets a flooding
+low-weight flow erase a high-weight flow's priority — a subtle way WFQ degenerates to FIFO.
+
+**DES (Discrete-Event Simulation)** — simulation that advances time event-to-event (arrival,
+service completion) rather than in fixed ticks. The simulator (`simulator/des_model.py`) is a
+DES built on SimPy.
+
+**SimPy** — a pure-Python discrete-event simulation framework; processes are Python generators
+that `yield` events. Used for the twin (C-E).
+
 **Admission control (per-backend)** — one gate per backend with capacity ≈ the backend's real
 concurrency; caps in-flight forwards so the shared backend isn't driven past its knee.
 
@@ -113,6 +126,7 @@ service times, and tail ratios across control intervals.
 | **E4** | Payload-semantic WFQ + admission vs baseline |
 | **E6** | Queueing-model validation |
 | **E7** | QPC controller vs static placement |
+| **E8** | Simulator calibration & validation + large-scale sweeps |
 | **G0…G7** | Go/No-Go gates (see [07 — Experiments & Gates](07-experiments-and-gates.md)) |
 | **F1…F9** | Thesis figures (degradation, decomposition, model-vs-measured, …) |
 

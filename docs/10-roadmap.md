@@ -13,8 +13,8 @@ large sweeps. This chapter tracks phases, gate status, risks, and what comes nex
 | **P2** Data-plane proxy + CN2 (CP) | classifier/cost/effect, token bucket, backend admission; E3, E4 | cost-model report | **G2** | ✅ done (overhead 0.35 ms) |
 | **P3** Queueing model (CP) | MVA solver, parameterize from E1; E2, E5 | model error term; knee | **G3** | ✅ done (MAPE 7.4%) |
 | **P4** QPC controller (CP, headline) | estimator + MPC + optimizer + actuator; E6/E7 | controller vs static | **G4** | ✅ done (ties in cliff; uniquely protects interactive in mismatch) |
-| **P5** Simulator (CP) | SimPy twin, calibrate to testbed; E8 | sim-vs-testbed validation | **G5** | ⏳ next |
-| **P6** Learning under shift (S) | shift generator; MPC vs static vs bandit; E7-shift | convergence/adaptation | **G6** | ⏳ stretch |
+| **P5** Simulator (CP) | SimPy twin, calibrate to testbed; E8 | sim-vs-testbed validation | **G5** | ✅ done (MAPE 5.5%) |
+| **P6** Learning under shift (S) | shift generator; MPC vs static vs bandit; E7-shift | convergence/adaptation | **G6** | ⏳ next (stretch) |
 | **P7** Scale/federation/isolation (S) | large sweeps, multi-backend, cross-tenant; E9 | isolation findings | — | ⏳ stretch |
 | **P8** Write-up + artifact (CP) | thesis + paper; Helm artifact; scoop-check re-run | thesis draft + repo | **G7** | ⏳ submission |
 
@@ -26,17 +26,27 @@ and the Gantt.
 `G0` stateless round-trip ✅ · `G1` reproduce known characterization ◑ (real cliff shown,
 multi-impl pending) · `G2` proxy overhead < 5 ms ✅ (0.35 ms) · `G3` queueing-model error ≤
 target ✅ (MAPE 7.4%) · `G4` controller ≥ best static in ≥1 regime ✅ (ties in cliff; uniquely
-protects interactive in mismatch) · `G5` simulator within error ⏳ · `G6` MPC beats static under
-shift ⏳ · `G7` stats cited + "first" scoped + scoop-check re-run + artifact reproduces ⏳.
+protects interactive in mismatch) · `G5` simulator within error ✅ (MAPE 5.5%) · `G6` MPC beats
+static under shift ⏳ · `G7` stats cited + "first" scoped + scoop-check re-run + artifact
+reproduces ⏳.
 
-## What's next: Phase 5 — the simulator (Gate G5)
+## Phase 5 — the simulator (Gate G5) — DONE
 
-A **SimPy discrete-event twin** of the exact topology (load gen → optional API scheduler → MCP
-proxy/scheduler → K instances → shared backend), driven by the same workload profiles. The
-calibration protocol: fit sim parameters to the testbed E1/E4 runs, then **validate** predicted
-p99 / session-SLO within a target error (≤ 20%) on **held-out** configs. Once calibrated, it
-sweeps regimes the physical rig can't reach: thousands of agents, multiple backends
-(federation), cross-tenant isolation policies. Lives in `simulator/` (currently a placeholder).
+A **SimPy discrete-event twin** of the exact topology (closed-loop agents → proxy WFQ +
+per-backend admission → backend pool), driven by the same workload profiles. Calibrated by
+fitting service time + spread to the uncontended testbed point and **validated** to the real
+backend within **MAPE 5.5%** (Gate G5, ≤ 20%); the DES engine also reproduces analytical MVA at
+0.6%. Once validated it sweeps regimes the physical rig can't reach: interactive SLO to 2000
+agents, bottleneck migration across backends, noisy-neighbour isolation. Full write-up in
+[11 — Simulator](11-simulator.md).
+
+## What's next: Phase 6 — learning under distribution shift (Gate G6, stretch)
+
+Inject workload / tool-mix shifts and compare QPC-MPC against static and (stretch) a
+contextual-bandit policy: does the controller hold SLO where a static config drops? This builds
+directly on the validated twin (fast shift sweeps) and the change-point machinery already in the
+estimator. The single-class placement-model gap (see below) is also a P6 item — the multi-class
+closed-network model that lets `optimizer.solve(search_caps=True)` switch on.
 
 ## Known limitations (carried forward honestly)
 

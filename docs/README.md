@@ -22,11 +22,12 @@ something in five minutes, jump to [03 — Getting Started](03-getting-started.m
 | 08 | [Theory & Models](08-theory-and-models.md) | Queueing model (MVA), the contention-migration knee, water-fill placement, SLO math |
 | 09 | [Configuration](09-configuration.md) | Every environment variable, port, and tunable, in reference tables |
 | 10 | [Roadmap](10-roadmap.md) | Phase plan, gate status, risks, future work |
+| 11 | [Simulator](11-simulator.md) | The SimPy twin (C-E): model, validation (Gate G5), large-scale sweeps |
 | — | [Glossary](glossary.md) | WFQ, MVA, tiers, effect class, the knee, and other terms |
 
 ## Project status at a glance
 
-Phases 0–4 are complete. Gates **G0, G2, G3, G4 PASS**. The runnable stack today is:
+Phases 0–5 are complete. Gates **G0, G2, G3, G4, G5 PASS**. The runnable stack today is:
 
 ```
 load generator → runtime-controllable proxy (classify + decompose + WFQ/admission)
@@ -34,10 +35,13 @@ load generator → runtime-controllable proxy (classify + decompose + WFQ/admiss
                                      ↑
                     control plane: estimator → queueing model → placement optimizer
                                    → QoS Placement Controller (MPC loop)
+
+        plus a calibrated SimPy twin (simulator/) validated to the rig (Gate G5) for
+        large-scale sweeps the single node can't reach.
 ```
 
-See [10 — Roadmap](10-roadmap.md) for the gate ledger and what comes next (the SimPy
-simulator, Gate G5).
+See [10 — Roadmap](10-roadmap.md) for the gate ledger and what comes next (P6 — learning
+under distribution shift).
 
 ## Source of truth
 

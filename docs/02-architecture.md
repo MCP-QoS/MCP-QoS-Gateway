@@ -130,10 +130,16 @@ load_generator/
   runner.py                      async N-agent load generator (E1 driver)
   mp_runner.py                   one-OS-process-per-agent generator (avoids event-loop artifact)
 
+simulator/                       the twin (C-E, Phase 5)
+  des_model.py                   SimPy DES: WFQ gate + backend pool + closed-loop agents
+  calibrate.py                   engine check (vs MVA) + testbed calibration/validation (G5)
+  sweeps.py                      large-scale sweeps: scale, federation, isolation
+
 experiments/
   e4_qos_compare.py              E4 mixed-tier baseline vs QoS
   e6_model_validation.py         E6 queueing-model validation (G3)
   e7_qpc_vs_static.py            E7 controller vs static placement (G4)
+  e8_sim_validation.py           E8 simulator validation, engine + testbed (G5)
 
 analysis/
   plot_degradation.py            E1 degradation curve (F1)
@@ -143,6 +149,7 @@ scripts/
   smoke_test.py                  Gate G0 stateless round-trip
   validate_model.sh              Gate G3 one-command model validation
   run_e7.sh                      Gate G4 one-command controller experiment
+  validate_sim.sh                Gate G5 one-command simulator validation
 
 Makefile                         dev targets (venv, server, proxy, load, e1, e6, e7, pg…)
 docker-compose.yml               full-stack topology (redis, postgres, prometheus, grafana)
