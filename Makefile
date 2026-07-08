@@ -5,7 +5,7 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 sim lab pg pg-down pg-local pg-local-down api clean
+.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean
 
 # Phase 3 / Gate G3: validate the queueing model (C-B) end-to-end (local PG, saturating regime).
 e6:
@@ -23,11 +23,21 @@ e8 sim:
 e9:
 	bash scripts/run_e9.sh
 
-# Research Laboratory: control center for the whole stack (open http://127.0.0.1:8100).
+# Research Laboratory (React frontend + FastAPI backend).
+#   make lab-web   dev: Vite dev server on :5175, proxies /api and /ws → the backend (fast HMR)
+#   make lab-build build the React app into lab/web/dist
+#   make lab       backend on :8100; serves the built React app at / (run lab-build first)
 LAB_PORT ?= 8100
 lab:
-	@echo "MCP-QoS Research Laboratory -> http://127.0.0.1:$(LAB_PORT)"
+	@echo "MCP-QoS Research Laboratory (backend + built UI) -> http://127.0.0.1:$(LAB_PORT)"
 	$(BIN)/uvicorn lab.server:app --host 127.0.0.1 --port $(LAB_PORT)
+
+lab-web:
+	@echo "Lab frontend (dev) -> http://127.0.0.1:5175  (backend must be running: make lab)"
+	cd lab/web && npm install && npm run dev -- --port 5175 --strictPort
+
+lab-build:
+	cd lab/web && npm install && npm run build
 
 # --- Phase 1 shared backends ------------------------------------------------
 # Start + seed a bounded Postgres (host port 5433 to avoid local 5432 clashes).

@@ -1,0 +1,114 @@
+import React, { useCallback, useMemo } from 'react'
+import {
+  ReactFlow, Background, Controls, MiniMap,
+  useNodesState, useEdgesState,
+  BackgroundVariant, MarkerType,
+} from '@xyflow/react'
+import '@xyflow/react/dist/style.css'
+
+import { TOPOLOGY_NODES, TOPOLOGY_EDGES } from './topology'
+import { ClientClusterNode }  from './nodes/ClientClusterNode'
+import { PipelineStageNode }  from './nodes/PipelineStageNode'
+import { ControllerNode }     from './nodes/ControllerNode'
+import { ServerNode }         from './nodes/ServerNode'
+import { BackendNode }        from './nodes/BackendNode'
+import { ModeledNode }        from './nodes/ModeledNode'
+import { TelemetryHUD }       from './overlays/TelemetryHUD'
+import { ControllerBadge }    from './overlays/ControllerBadge'
+import { Legend }             from './overlays/Legend'
+import { NodeInspector }      from './overlays/NodeInspector'
+
+const nodeTypes = {
+  client_cluster:  ClientClusterNode,
+  pipeline_stage:  PipelineStageNode,
+  controller:      ControllerNode,
+  server:          ServerNode,
+  backend:         BackendNode,
+  modeled:         ModeledNode,
+}
+
+const edgeStyle = {
+  default: { stroke: 'var(--line2)',  strokeWidth: 1.5 },
+  control: { stroke: 'var(--accent)', strokeWidth: 1,   strokeDasharray: '5 4' },
+  tap:     { stroke: 'var(--muted)',  strokeWidth: 1,   strokeDasharray: '3 3' },
+}
+
+function makeRFNodes() {
+  return TOPOLOGY_NODES.map(n => ({
+    id: n.id,
+    type: n.kind,
+    position: n.position,
+    data: { ...n },
+    draggable: true,
+  }))
+}
+
+function makeRFEdges() {
+  return TOPOLOGY_EDGES.map(e => {
+    const type = (e.type ?? 'default') as 'default' | 'control' | 'tap'
+    const style = edgeStyle[type]
+    return {
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      animated: e.animated ?? false,
+      style,
+      markerEnd: type === 'default' ? {
+        type: MarkerType.ArrowClosed,
+        color: style.stroke,
+        width: 10,
+        height: 10,
+      } : undefined,
+    }
+  })
+}
+
+export function DigitalTwin() {
+  const [nodes, , onNodesChange] = useNodesState(useMemo(() => makeRFNodes(), []))
+  const [edges, , onEdgesChange] = useEdgesState(useMemo(() => makeRFEdges(), []))
+
+  return (
+    <div className="relative w-full h-full overflow-hidden">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        nodeTypes={nodeTypes}
+        fitView
+        fitViewOptions={{ padding: 0.12 }}
+        minZoom={0.25}
+        maxZoom={2.5}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={46}
+          size={1}
+          color="var(--line)"
+        />
+        <Controls
+          style={{
+            background: 'var(--panel)',
+            border: '1px solid var(--line2)',
+            borderRadius: 8,
+          }}
+        />
+        <MiniMap
+          style={{
+            background: 'var(--panel2)',
+            border: '1px solid var(--line2)',
+          }}
+          nodeColor={() => 'var(--line2)'}
+          maskColor="rgba(8,10,14,0.7)"
+        />
+      </ReactFlow>
+
+      {/* Floating overlays */}
+      <TelemetryHUD />
+      <ControllerBadge />
+      <Legend />
+      <NodeInspector />
+    </div>
+  )
+}

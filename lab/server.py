@@ -158,15 +158,6 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="mcp-qos-research-lab", version="0.1.0", lifespan=lifespan)
 
 
-@app.get("/")
-async def index() -> FileResponse:
-    return FileResponse(os.path.join(os.path.dirname(__file__), "static", "index.html"))
-
-
-app.mount("/static", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")),
-          name="static")
-
-
 @app.websocket("/ws/telemetry")
 async def ws_telemetry(ws: WebSocket) -> None:
     await ws.accept()
@@ -331,6 +322,27 @@ async def ws_experiment(ws: WebSocket, name: str) -> None:
             pass
 
 
+@app.get("/api/traces")
+async def traces(n: int = 60) -> dict:
+    """Tail of the proxy's per-request latency decomposition (CN5) — drives the trace
+    waterfall (serialize / queue / exec / parse / overhead per request)."""
+    path = os.path.join(ROOT, "results", "trace_lab.jsonl")
+    out: list[dict] = []
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - 200_000))
+            lines = fh.read().decode(errors="replace").splitlines()
+        for line in lines[-n:]:
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    except OSError:
+        pass
+    return {"traces": out}
+
+
 @app.get("/api/results")
 async def results() -> dict:
     """Saved experiment metadata, newest first (the research-notebook view)."""
@@ -344,3 +356,29 @@ async def results() -> dict:
         except (OSError, json.JSONDecodeError):
             continue
     return {"results": out}
+
+
+# --- serve the built React frontend (lab/web) --------------------------------
+# The React app is the frontend. In dev, run Vite (`make lab-web`, :5175) which proxies
+# /api and /ws here. In production, `make lab-build` emits lab/web/dist and this server
+# serves it at / — so http://127.0.0.1:8100/ is the React app. All /api and /ws routes are
+# registered above, so the SPA catch-all below never shadows them.
+WEB_DIST = os.path.join(ROOT, "lab", "web", "dist")
+if os.path.isdir(os.path.join(WEB_DIST, "assets")):
+    app.mount("/assets", StaticFiles(directory=os.path.join(WEB_DIST, "assets")), name="assets")
+
+
+@app.get("/{full_path:path}")
+async def spa(full_path: str):
+    """Serve the built SPA (client-side routing → index.html), or a build hint if absent."""
+    if full_path:  # a real file at dist root (favicon, vite.svg, …)
+        candidate = os.path.normpath(os.path.join(WEB_DIST, full_path))
+        if candidate.startswith(WEB_DIST) and os.path.isfile(candidate):
+            return FileResponse(candidate)
+    index = os.path.join(WEB_DIST, "index.html")
+    if os.path.exists(index):
+        return FileResponse(index)
+    return JSONResponse(
+        {"error": "frontend not built",
+         "hint": "dev: `make lab-web` (Vite on :5175). prod: `make lab-build`, then reload here."},
+        status_code=503)

@@ -23,3 +23,10 @@ paper/figures/*.png
 
 # Local editor / harness config
 .claude/
+
+# Lab web (React) build artifacts
+lab/web/node_modules/
+lab/web/dist/
+lab/web/*.tsbuildinfo
+lab/web/vite.config.js
+lab/web/vite.config.d.ts
