@@ -1,55 +1,64 @@
 import { TopologyNode, TopologyEdge, Topology } from '../../types/topology'
 
+// The visual story is the research contribution: clients → MCP-QoS Gateway →
+// [ MCP-QoS LAYER: Classifier → WFQ → Admission, steered by the Adaptive Controller ] →
+// MCP Runtime → Tools. The QoS layer is the protagonist (centre, boxed, glowing); the
+// Python runtime is downstream plumbing, not the star.
+
 export const TOPOLOGY_NODES: TopologyNode[] = [
-  // Client clusters (left)
-  { id: 'interactive', kind: 'client_cluster', label: 'Interactive', sublabel: 'Claude · Cursor · VS Code', tier: 'interactive', position: { x: 60, y: 100 }, live: true },
-  { id: 'batch',       kind: 'client_cluster', label: 'Batch',       sublabel: 'CI · workers',              tier: 'batch',       position: { x: 60, y: 300 }, live: true },
-  { id: 'background',  kind: 'client_cluster', label: 'Background',  sublabel: 'cron · scrapers',           tier: 'background',  position: { x: 60, y: 490 }, live: true },
+  // ── MCP clients (left) ───────────────────────────────────────────────
+  { id: 'interactive', kind: 'client_cluster', label: 'Interactive', sublabel: 'Claude Desktop · Cursor · VS Code', tier: 'interactive', position: { x: 40, y: 120 }, live: true },
+  { id: 'batch',       kind: 'client_cluster', label: 'Batch',       sublabel: 'OpenAI SDK · CI workers',           tier: 'batch',       position: { x: 40, y: 320 }, live: true },
+  { id: 'background',  kind: 'client_cluster', label: 'Background',  sublabel: 'Continue · Goose · cron',           tier: 'background',  position: { x: 40, y: 520 }, live: true },
 
-  // Pipeline stages (centre)
-  { id: 'classifier', kind: 'pipeline_stage', label: 'Classifier', position: { x: 320, y: 170 }, live: true },
-  { id: 'wfq',        kind: 'pipeline_stage', label: 'WFQ',        position: { x: 320, y: 310 }, live: true },
-  { id: 'admission',  kind: 'pipeline_stage', label: 'Admission',  position: { x: 320, y: 450 }, live: true },
+  // ── MCP-QoS Gateway (ingress = the proxy) ────────────────────────────
+  { id: 'gateway', kind: 'gateway', label: 'MCP-QoS Gateway', sublabel: 'ingress · JSON-RPC', position: { x: 290, y: 315 }, live: true },
 
-  // Controller (below admission)
-  { id: 'controller', kind: 'controller', label: 'Controller', sublabel: 'QPC / MPC', position: { x: 320, y: 590 }, live: true },
+  // ── the QoS LAYER container (the protagonist) ────────────────────────
+  { id: 'qos_layer', kind: 'qos_layer', label: 'MCP-QoS LAYER', position: { x: 470, y: 70 }, size: { w: 250, h: 560 }, z: 0, live: true },
 
-  // MCP Server
-  { id: 'mcp_server', kind: 'server', label: 'Python MCP', sublabel: 'pg · 5 tools', position: { x: 580, y: 270 }, live: true },
+  //    QoS stages (inside the container, above it)
+  { id: 'classifier', kind: 'pipeline_stage', label: 'Classifier', sublabel: 'tier · cost · effect', position: { x: 520, y: 130 }, z: 2, live: true },
+  { id: 'wfq',        kind: 'pipeline_stage', label: 'WFQ',        sublabel: 'weighted fair queue', position: { x: 520, y: 260 }, z: 2, live: true },
+  { id: 'admission',  kind: 'pipeline_stage', label: 'Admission',  sublabel: 'per-backend gate',    position: { x: 520, y: 390 }, z: 2, live: true },
+  { id: 'controller', kind: 'controller',     label: 'Adaptive Controller', sublabel: 'QPC · MPC', position: { x: 505, y: 515 }, z: 2, live: true },
 
-  // Backends (right)
-  { id: 'postgres',     kind: 'backend', label: 'Postgres',      backendId: 'postgres',     position: { x: 840, y: 140 }, live: true },
-  { id: 'external_api', kind: 'backend', label: 'external_api',  backendId: 'external_api', position: { x: 840, y: 300 }, live: true },
-  { id: 'fs',           kind: 'backend', label: 'filesystem',    backendId: 'fs',           position: { x: 840, y: 440 }, live: true },
+  // ── MCP runtime (downstream) ─────────────────────────────────────────
+  { id: 'mcp_server', kind: 'server', label: 'MCP Runtime', sublabel: 'Python · stateless', position: { x: 800, y: 320 }, live: true },
 
-  // Modeled (dimmed)
-  { id: 'redis',    kind: 'modeled', label: 'Redis',    position: { x: 840, y: 560 }, live: false },
+  // ── Tools / shared backends (right) ──────────────────────────────────
+  { id: 'postgres',     kind: 'backend', label: 'PostgreSQL',  backendId: 'postgres',     role: 'db',  position: { x: 1010, y: 120 }, live: true },
+  { id: 'external_api', kind: 'backend', label: 'External API', backendId: 'external_api', role: 'api', position: { x: 1010, y: 300 }, live: true },
+  { id: 'fs',           kind: 'backend', label: 'Filesystem',  backendId: 'fs',           role: 'fs',  position: { x: 1010, y: 480 }, live: true },
+  { id: 'redis',        kind: 'modeled', label: 'Redis',  role: 'kv',     position: { x: 1010, y: 620 }, live: false },
+  { id: 'git',          kind: 'modeled', label: 'Git',    role: 'vcs',    position: { x: 1180, y: 210 }, live: false },
+  { id: 'search',       kind: 'modeled', label: 'Search', role: 'search', position: { x: 1180, y: 390 }, live: false },
 ]
 
 export const TOPOLOGY_EDGES: TopologyEdge[] = [
-  // Clients → Classifier
-  { id: 'e-int-cls',  source: 'interactive', target: 'classifier', type: 'default', animated: true },
-  { id: 'e-bat-cls',  source: 'batch',       target: 'classifier', type: 'default', animated: true },
-  { id: 'e-bgt-cls',  source: 'background',  target: 'classifier', type: 'default', animated: true },
+  // clients → gateway (packets coloured by tier)
+  { id: 'e-int-gw', source: 'interactive', target: 'gateway', type: 'default', animated: true, tier: 'interactive' },
+  { id: 'e-bat-gw', source: 'batch',       target: 'gateway', type: 'default', animated: true, tier: 'batch' },
+  { id: 'e-bgt-gw', source: 'background',  target: 'gateway', type: 'default', animated: true, tier: 'background' },
 
-  // Pipeline chain
-  { id: 'e-cls-wfq',  source: 'classifier', target: 'wfq',       type: 'default', animated: true },
-  { id: 'e-wfq-adm',  source: 'wfq',        target: 'admission', type: 'default', animated: true },
+  // gateway → QoS stages (Classifier → WFQ → Admission)
+  { id: 'e-gw-cls',  source: 'gateway',    target: 'classifier', type: 'default', animated: true },
+  { id: 'e-cls-wfq', source: 'classifier', target: 'wfq',        type: 'default', animated: true },
+  { id: 'e-wfq-adm', source: 'wfq',        target: 'admission',  type: 'default', animated: true },
 
-  // Admission → Server
-  { id: 'e-adm-srv',  source: 'admission',  target: 'mcp_server', type: 'default', animated: true },
-
-  // Server → Backends
+  // admission → runtime → tools
+  { id: 'e-adm-srv',  source: 'admission',  target: 'mcp_server',   type: 'default', animated: true },
   { id: 'e-srv-pg',   source: 'mcp_server', target: 'postgres',     type: 'default', animated: true },
   { id: 'e-srv-api',  source: 'mcp_server', target: 'external_api', type: 'default', animated: true },
   { id: 'e-srv-fs',   source: 'mcp_server', target: 'fs',           type: 'default', animated: true },
+  { id: 'e-srv-redis',  source: 'mcp_server', target: 'redis',  type: 'default' },
+  { id: 'e-srv-git',    source: 'mcp_server', target: 'git',    type: 'default' },
+  { id: 'e-srv-search', source: 'mcp_server', target: 'search', type: 'default' },
 
-  // Controller control edges (dashed)
-  { id: 'e-ctrl-wfq', source: 'controller', target: 'wfq',       type: 'control' },
-  { id: 'e-ctrl-adm', source: 'controller', target: 'admission', type: 'control' },
-
-  // Tap: admission → controller
-  { id: 'e-adm-ctrl', source: 'admission', target: 'controller', type: 'tap' },
+  // Adaptive Controller steers WFQ + Admission (control), tapping Admission's telemetry
+  { id: 'e-ctrl-wfq', source: 'controller', target: 'wfq',        type: 'control' },
+  { id: 'e-ctrl-adm', source: 'controller', target: 'admission',  type: 'control' },
+  { id: 'e-adm-ctrl', source: 'admission',  target: 'controller', type: 'tap' },
 ]
 
 export const TOPOLOGY: Topology = {

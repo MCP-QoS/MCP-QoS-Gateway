@@ -8,6 +8,8 @@ import '@xyflow/react/dist/style.css'
 
 import { TOPOLOGY_NODES, TOPOLOGY_EDGES } from './topology'
 import { ClientClusterNode }  from './nodes/ClientClusterNode'
+import { GatewayNode }        from './nodes/GatewayNode'
+import { QosLayerNode }       from './nodes/QosLayerNode'
 import { PipelineStageNode }  from './nodes/PipelineStageNode'
 import { ControllerNode }     from './nodes/ControllerNode'
 import { ServerNode }         from './nodes/ServerNode'
@@ -20,6 +22,8 @@ import { NodeInspector }      from './overlays/NodeInspector'
 
 const nodeTypes = {
   client_cluster:  ClientClusterNode,
+  gateway:         GatewayNode,
+  qos_layer:       QosLayerNode,
   pipeline_stage:  PipelineStageNode,
   controller:      ControllerNode,
   server:          ServerNode,
@@ -34,13 +38,21 @@ const edgeStyle = {
 }
 
 function makeRFNodes() {
-  return TOPOLOGY_NODES.map(n => ({
-    id: n.id,
-    type: n.kind,
-    position: n.position,
-    data: { ...n },
-    draggable: true,
-  }))
+  // The QoS-layer container is a non-interactive backdrop (low z, clicks pass through);
+  // every other node sits above it and stays draggable.
+  return TOPOLOGY_NODES.map(n => {
+    const isLayer = n.kind === 'qos_layer'
+    return {
+      id: n.id,
+      type: n.kind,
+      position: n.position,
+      data: { ...n },
+      draggable: !isLayer,
+      selectable: !isLayer,
+      zIndex: n.z ?? (isLayer ? 0 : 1),
+      style: n.size ? { width: n.size.w, height: n.size.h } : undefined,
+    }
+  })
 }
 
 function makeRFEdges() {
