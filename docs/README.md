@@ -24,6 +24,7 @@ something in five minutes, jump to [03 — Getting Started](03-getting-started.m
 | 10 | [Roadmap](10-roadmap.md) | Phase plan, gate status, risks, future work |
 | 11 | [Simulator](11-simulator.md) | The SimPy twin (C-E): model, validation (Gate G5), large-scale sweeps |
 | 12 | [Learning Under Shift](12-learning-under-shift.md) | Adaptation to a mid-run capacity shift (C-D, Gate G6) |
+| 13 | [Research Laboratory](13-research-lab.md) | The live control center: `make lab` — canvas, telemetry, experiments |
 | — | [Glossary](glossary.md) | WFQ, MVA, tiers, effect class, the knee, and other terms |
 
 ## Project status at a glance

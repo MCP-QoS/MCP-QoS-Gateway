@@ -196,6 +196,18 @@ exposed (interactive protection is now correct under high-rate floods, not just 
 which also sharpened the E7 result (QPC now delivers the best interactive p99 of any policy in
 the hard mismatch regime).
 
+## Research Laboratory
+A control center for the whole project — boot the stack, drive load, run the controller,
+inject failures, launch the gate experiments, and watch everything live in one browser page
+(dependency-light: a FastAPI backend + a self-contained vanilla-JS page, no npm/build):
+```bash
+make lab        # then open http://127.0.0.1:8100
+```
+Live architecture canvas with animated per-tier request dots, click-through node internals
+(WFQ weights, admission caps + queue depth, controller probe state), rolling telemetry
+(interactive p99 vs SLO, throughput, gate occupancy), one-click experiments with streamed
+console output, and a results notebook. See [`docs/13-research-lab.md`](docs/13-research-lab.md).
+
 ## Full stack (alternative)
 ```bash
 docker compose up         # proxy + server + redis + postgres + prometheus + grafana
@@ -208,6 +220,7 @@ mcp_servers/ stateless reference MCP server(s)
 load_generator/ tier profiles + async runner (E1) + multi-process runner (mp_runner.py)
 control/     control plane: estimator + queueing model + optimizer + QPC/MPC controller
 simulator/   calibrated discrete-event twin: des_model + calibrate + sweeps (Phase 5, C-E)
+lab/         Research Laboratory: FastAPI backend + self-contained web control center
 analysis/    figure/table generation from traces (plot_degradation, e4_compare)
 deploy/      Dockerfile, compose, k8s/helm (added per phase)
 scripts/     smoke_test.py (G0), validate_model.sh (G3), run_e7.sh (G4), validate_sim.sh (G5), run_e9.sh (G6)

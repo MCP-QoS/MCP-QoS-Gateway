@@ -1,0 +1,346 @@
+"""
+MCP-QoS Research Laboratory — backend.
+
+One process that turns the repo into a control center: it orchestrates the stack
+(API stub → reference server → proxy → QPC controller → load generators), streams live
+telemetry over a WebSocket, forwards control actions (QoS toggle, weights, caps,
+failure injection), launches the gate experiments (E1/E7/E8/E9) with streamed console
+output, and lists saved results. The frontend (lab/static/) is a self-contained
+vanilla-JS single page — no build step, no npm, in keeping with the repo's
+dependency-light philosophy.
+
+Run:
+    make lab            # uvicorn lab.server:app on :8100, then open http://127.0.0.1:8100
+
+Everything the lab starts is a child process of this server and is torn down with it.
+The lab talks to the same HTTP surfaces the experiments use (`/control/state`,
+`/control/config`, `/admin/concurrency`), so what you see is what the controller sees.
+"""
+from __future__ import annotations
+
+import asyncio
+import glob
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PY = sys.executable
+
+PROXY_PORT = int(os.environ.get("LAB_PROXY_PORT", "8010"))
+SERVER_PORT = 8001
+STUB_PORT = 8002
+PROXY = f"http://127.0.0.1:{PROXY_PORT}"
+SERVER = f"http://127.0.0.1:{SERVER_PORT}"
+STUB = f"http://127.0.0.1:{STUB_PORT}"
+
+# ---------------------------------------------------------------------------
+# Child-process registry: everything the lab starts dies with the lab.
+# ---------------------------------------------------------------------------
+
+_procs: dict[str, subprocess.Popen] = {}
+
+
+def _alive(name: str) -> bool:
+    p = _procs.get(name)
+    return p is not None and p.poll() is None
+
+
+def _spawn(name: str, cmd: list[str], env: dict | None = None) -> None:
+    _kill(name)
+    full_env = {**os.environ, "PYTHONPATH": ROOT, **(env or {})}
+    _procs[name] = subprocess.Popen(cmd, cwd=ROOT, env=full_env,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _kill(name: str) -> None:
+    p = _procs.pop(name, None)
+    if p is not None and p.poll() is None:
+        p.terminate()
+        try:
+            p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+
+
+def _kill_all() -> None:
+    for name in list(_procs):
+        _kill(name)
+
+
+# ---------------------------------------------------------------------------
+# Telemetry poller -> WebSocket broadcast
+# ---------------------------------------------------------------------------
+
+_ws_clients: set[WebSocket] = set()
+_last_frame: dict = {}
+
+
+async def _poll_telemetry() -> None:
+    """Poll the proxy + stub at 2 Hz and broadcast one JSON frame to every client."""
+    async with httpx.AsyncClient(timeout=httpx.Timeout(2.0)) as client:
+        while True:
+            frame: dict = {"ts": round(time.time(), 3),
+                           "stack": {n: _alive(n) for n in
+                                     ("stub", "server", "proxy", "controller", "load")}}
+            try:
+                r = await client.get(f"{PROXY}/control/state", params={"window_s": 2.0})
+                frame["state"] = r.json()
+            except Exception:  # noqa: BLE001 -- proxy down is a valid lab state
+                frame["state"] = None
+            try:
+                r = await client.get(f"{STUB}/healthz")
+                frame["stub"] = r.json()
+            except Exception:  # noqa: BLE001
+                frame["stub"] = None
+            try:
+                r = await client.get(f"{SERVER}/healthz")
+                frame["server"] = r.json()
+            except Exception:  # noqa: BLE001
+                frame["server"] = None
+            # Latest controller decision (if the controller is running).
+            frame["controller"] = _tail_jsonl("results/qpc_lab.jsonl")
+
+            global _last_frame
+            _last_frame = frame
+            dead = []
+            for ws in _ws_clients:
+                try:
+                    await ws.send_json(frame)
+                except Exception:  # noqa: BLE001
+                    dead.append(ws)
+            for ws in dead:
+                _ws_clients.discard(ws)
+            await asyncio.sleep(0.5)
+
+
+def _tail_jsonl(rel_path: str) -> dict | None:
+    path = os.path.join(ROOT, rel_path)
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - 8192))
+            lines = fh.read().decode(errors="replace").strip().splitlines()
+        for line in reversed(lines):
+            try:
+                return json.loads(line)
+            except json.JSONDecodeError:
+                continue
+    except OSError:
+        return None
+    return None
+
+
+# ---------------------------------------------------------------------------
+# App
+# ---------------------------------------------------------------------------
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(_poll_telemetry())
+    try:
+        yield
+    finally:
+        task.cancel()
+        _kill_all()
+
+
+app = FastAPI(title="mcp-qos-research-lab", version="0.1.0", lifespan=lifespan)
+
+
+@app.get("/")
+async def index() -> FileResponse:
+    return FileResponse(os.path.join(os.path.dirname(__file__), "static", "index.html"))
+
+
+app.mount("/static", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")),
+          name="static")
+
+
+@app.websocket("/ws/telemetry")
+async def ws_telemetry(ws: WebSocket) -> None:
+    await ws.accept()
+    _ws_clients.add(ws)
+    try:
+        if _last_frame:
+            await ws.send_json(_last_frame)
+        while True:
+            await ws.receive_text()      # keepalive/no-op; broadcast happens in the poller
+    except WebSocketDisconnect:
+        _ws_clients.discard(ws)
+
+
+# --- stack orchestration ----------------------------------------------------
+
+@app.post("/api/stack/start")
+async def stack_start(request: Request) -> dict:
+    """Start stub + server + proxy (simulated-latency backends by default: zero deps).
+    Body: {"qos": bool, "api_concurrency": int}"""
+    body = await request.json() if int(request.headers.get("content-length") or 0) else {}
+    qos = bool(body.get("qos", True))
+    api_c = int(body.get("api_concurrency", 8))
+
+    _spawn("stub", [PY, "-m", "uvicorn", "backends.api_stub.server:app",
+                    "--host", "127.0.0.1", "--port", str(STUB_PORT)],
+           env={"API_CONCURRENCY": str(api_c), "API_QUEUE_MAX": "512"})
+    _spawn("server", [PY, "-m", "uvicorn", "mcp_servers.reference_server:app",
+                      "--host", "127.0.0.1", "--port", str(SERVER_PORT)],
+           env={"API_STUB_URL": f"{STUB}/call"})
+    _spawn("proxy", [PY, "-m", "uvicorn", "dataplane.proxy:app",
+                     "--host", "127.0.0.1", "--port", str(PROXY_PORT)],
+           env={"QOS_ENABLED": "1" if qos else "0",
+                "MCP_TRACE_PATH": "results/trace_lab.jsonl",
+                "MCP_SERVER_URL": f"{SERVER}/mcp"})
+    return {"started": True}
+
+
+@app.post("/api/stack/stop")
+async def stack_stop() -> dict:
+    _kill_all()
+    return {"stopped": True}
+
+
+# --- load generation ----------------------------------------------------------
+
+@app.post("/api/load/start")
+async def load_start(request: Request) -> dict:
+    """Continuous mixed-tier closed-loop load. Body: {interactive, batch, background}."""
+    body = await request.json()
+    _spawn("load", [PY, "-m", "lab.loadgen",
+                    "--interactive", str(int(body.get("interactive", 4))),
+                    "--batch", str(int(body.get("batch", 12))),
+                    "--background", str(int(body.get("background", 12))),
+                    "--target", f"{PROXY}/mcp"])
+    return {"started": True}
+
+
+@app.post("/api/load/stop")
+async def load_stop() -> dict:
+    _kill("load")
+    return {"stopped": True}
+
+
+# --- controller ---------------------------------------------------------------
+
+@app.post("/api/controller/start")
+async def controller_start() -> dict:
+    try:
+        os.remove(os.path.join(ROOT, "results", "qpc_lab.jsonl"))
+    except OSError:
+        pass
+    _spawn("controller", [PY, "-m", "control.qpc_controller", "--proxy", PROXY,
+                          "--interval", "1.0", "--dwell", "3",
+                          "--log", "results/qpc_lab.jsonl"])
+    return {"started": True}
+
+
+@app.post("/api/controller/stop")
+async def controller_stop() -> dict:
+    _kill("controller")
+    return {"stopped": True}
+
+
+# --- control actions & failure injection --------------------------------------
+
+@app.post("/api/control/config")
+async def control_config(request: Request) -> JSONResponse:
+    """Forward {qos_enabled, weights, caps} to the proxy."""
+    body = await request.json()
+    async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as c:
+        r = await c.post(f"{PROXY}/control/config", json=body)
+        return JSONResponse(r.json(), status_code=r.status_code)
+
+
+@app.post("/api/inject/capacity")
+async def inject_capacity(request: Request) -> JSONResponse:
+    """The capacity-shift injector: resize the API stub's concurrency live."""
+    body = await request.json()
+    async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as c:
+        r = await c.post(f"{STUB}/admin/concurrency", json={"value": int(body["value"])})
+        return JSONResponse(r.json(), status_code=r.status_code)
+
+
+# --- experiments ---------------------------------------------------------------
+
+EXPERIMENTS = {
+    "e8-engine": [PY, "-m", "experiments.e8_sim_validation", "--mode", "engine"],
+    "sim-sweeps": [PY, "-m", "simulator.sweeps", "all"],
+    "e6-model": ["bash", "scripts/validate_model.sh"],
+    "e7-placement": ["bash", "scripts/run_e7.sh"],
+    "e8-testbed": ["bash", "scripts/validate_sim.sh"],
+    "e9-shift": ["bash", "scripts/run_e9.sh"],
+}
+
+_exp_proc: subprocess.Popen | None = None
+
+
+@app.websocket("/ws/experiment/{name}")
+async def ws_experiment(ws: WebSocket, name: str) -> None:
+    """Run one experiment, streaming stdout lines to the client. One at a time."""
+    global _exp_proc
+    await ws.accept()
+    if name not in EXPERIMENTS:
+        await ws.send_text(f"unknown experiment: {name}")
+        await ws.close()
+        return
+    if _exp_proc is not None and _exp_proc.poll() is None:
+        await ws.send_text("another experiment is already running")
+        await ws.close()
+        return
+    # Experiments own the shared ports: stop any lab-started stack first.
+    _kill_all()
+    proc = subprocess.Popen(EXPERIMENTS[name], cwd=ROOT,
+                            env={**os.environ, "PYTHONPATH": ROOT},
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, bufsize=1, start_new_session=True)
+    _exp_proc = proc
+    loop = asyncio.get_event_loop()
+    try:
+        while True:
+            line = await loop.run_in_executor(None, proc.stdout.readline)
+            if not line:
+                break
+            await ws.send_text(line.rstrip("\n"))
+        rc = proc.wait()
+        await ws.send_text(f"[experiment {name} finished, exit {rc}]")
+    except WebSocketDisconnect:
+        # Client went away: kill the whole process group (the drivers spawn children).
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        except OSError:
+            pass
+    finally:
+        if proc.poll() is None:
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            except OSError:
+                pass
+        try:
+            await ws.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+@app.get("/api/results")
+async def results() -> dict:
+    """Saved experiment metadata, newest first (the research-notebook view)."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(ROOT, "results", "*.meta.json")),
+                       key=os.path.getmtime, reverse=True):
+        try:
+            meta = json.load(open(path))
+            out.append({"file": os.path.basename(path),
+                        "mtime": os.path.getmtime(path), "meta": meta})
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {"results": out}

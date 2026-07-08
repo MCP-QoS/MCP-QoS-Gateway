@@ -20,3 +20,6 @@ paper/figures/*.png
 .DS_Store
 .idea/
 .vscode/
+
+# Local editor / harness config
+.claude/

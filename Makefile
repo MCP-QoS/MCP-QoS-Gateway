@@ -5,7 +5,7 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 sim pg pg-down pg-local pg-local-down api clean
+.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 sim lab pg pg-down pg-local pg-local-down api clean
 
 # Phase 3 / Gate G3: validate the queueing model (C-B) end-to-end (local PG, saturating regime).
 e6:
@@ -22,6 +22,12 @@ e8 sim:
 # Phase 6 / Gate G6: adaptation under a mid-run capacity shift, QPC vs static (E9 / F7).
 e9:
 	bash scripts/run_e9.sh
+
+# Research Laboratory: control center for the whole stack (open http://127.0.0.1:8100).
+LAB_PORT ?= 8100
+lab:
+	@echo "MCP-QoS Research Laboratory -> http://127.0.0.1:$(LAB_PORT)"
+	$(BIN)/uvicorn lab.server:app --host 127.0.0.1 --port $(LAB_PORT)
 
 # --- Phase 1 shared backends ------------------------------------------------
 # Start + seed a bounded Postgres (host port 5433 to avoid local 5432 clashes).
