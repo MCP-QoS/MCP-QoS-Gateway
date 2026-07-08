@@ -140,6 +140,7 @@ experiments/
   e6_model_validation.py         E6 queueing-model validation (G3)
   e7_qpc_vs_static.py            E7 controller vs static placement (G4)
   e8_sim_validation.py           E8 simulator validation, engine + testbed (G5)
+  e9_shift.py                    E9 adaptation under a mid-run capacity shift (G6)
 
 analysis/
   plot_degradation.py            E1 degradation curve (F1)
@@ -150,6 +151,7 @@ scripts/
   validate_model.sh              Gate G3 one-command model validation
   run_e7.sh                      Gate G4 one-command controller experiment
   validate_sim.sh                Gate G5 one-command simulator validation
+  run_e9.sh                      Gate G6 one-command adaptation-under-shift experiment
 
 Makefile                         dev targets (venv, server, proxy, load, e1, e6, e7, pg…)
 docker-compose.yml               full-stack topology (redis, postgres, prometheus, grafana)

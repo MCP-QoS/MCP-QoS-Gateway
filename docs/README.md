@@ -23,11 +23,12 @@ something in five minutes, jump to [03 — Getting Started](03-getting-started.m
 | 09 | [Configuration](09-configuration.md) | Every environment variable, port, and tunable, in reference tables |
 | 10 | [Roadmap](10-roadmap.md) | Phase plan, gate status, risks, future work |
 | 11 | [Simulator](11-simulator.md) | The SimPy twin (C-E): model, validation (Gate G5), large-scale sweeps |
+| 12 | [Learning Under Shift](12-learning-under-shift.md) | Adaptation to a mid-run capacity shift (C-D, Gate G6) |
 | — | [Glossary](glossary.md) | WFQ, MVA, tiers, effect class, the knee, and other terms |
 
 ## Project status at a glance
 
-Phases 0–5 are complete. Gates **G0, G2, G3, G4, G5 PASS**. The runnable stack today is:
+Phases 0–6 are complete. Gates **G0, G2, G3, G4, G5, G6 PASS**. The runnable stack today is:
 
 ```
 load generator → runtime-controllable proxy (classify + decompose + WFQ/admission)

@@ -51,6 +51,9 @@ interactive 8, batch 5, background 1. Both are overwritten by the controller at 
 | `API_BASE_MS` | `80` | mean service time |
 | `API_JITTER_MS` | `20` | service-time stddev |
 
+Runtime control: `POST /admin/concurrency {"value": N}` resizes `C` live (the E9 capacity-shift
+injector); `GET /healthz` reports `concurrency`, `in_use`, `waiting`.
+
 ## QPC controller — [`control/qpc_controller.py`](../control/qpc_controller.py)
 
 CLI flags (`python -m control.qpc_controller …`):
@@ -86,6 +89,15 @@ CLI flags (`python -m control.qpc_controller …`):
 | `PROXY_PORT` | `8010` | proxy port |
 | `DB_COMPLEX_FACTOR` | `8` | passed to the server (realistic ~40 ms analytics) |
 | `PGBIN` | `/Library/PostgreSQL/18/bin` | local Postgres binary directory |
+
+## E9 driver — [`scripts/run_e9.sh`](../scripts/run_e9.sh)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `POLICIES` | `static qpc` | policies to run |
+| `C_HI` / `C_LO` | `8` / `2` | API-stub concurrency before / after the shift |
+| `I` / `BG` | `4` / `24` | interactive / background agents |
+| `PROXY_PORT` | `8010` | proxy port |
 
 ## Makefile — [`Makefile`](../Makefile)
 

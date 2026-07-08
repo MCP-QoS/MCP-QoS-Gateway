@@ -7,10 +7,11 @@ Placement Controller for Model Context Protocol Tool Serving under Multi-Agent L
 > control plane, backends/workload, experiments & gates, theory, configuration, roadmap, glossary.
 > **Design & rationale:** see [`MCP-QoS_Implementation_Plan.md`](MCP-QoS_Implementation_Plan.md)
 > (contributions, honest novelty position, formal models, experiments, gates).
-> **Status:** Phases 0–5 complete (Gates G0/G2/G3/G4/G5 PASS). Runnable stack: reference
+> **Status:** Phases 0–6 complete (Gates G0/G2/G3/G4/G5/G6 PASS). Runnable stack: reference
 > server → runtime-controllable proxy (classifier + latency decomposition + WFQ/admission) →
 > load generator, plus the control plane (online estimator + queueing model + placement
-> optimizer + MPC controller) and a calibrated SimPy twin. Learning under shift (P6) is next.
+> optimizer + MPC controller) and a calibrated SimPy twin. The controller adapts online to
+> mid-run capacity shifts. Remaining: the write-up + statistics pass (P8, G7).
 
 ## What runs today
 - **Stateless reference MCP server** (`mcp_servers/reference_server.py`) — JSON-RPC
@@ -173,6 +174,28 @@ With the twin validated, the sweeps reach where the rig can't: with QoS, interac
 a **1000-agent noisy neighbour** can't break a victim tier's SLO (per-backend admission contains
 the blast radius).
 
+## Phase 6: the controller adapts to a mid-run shift (Gate G6, stretch)
+A capacity shift changes the *optimal* config, so a static choice that was right becomes wrong.
+The API stub is made runtime-resizable (`POST /admin/concurrency`); E9 injects a shift mid-run
+(external-API concurrency **8 → 2**) and compares a **static** config (frozen at the pre-shift
+optimum) against the **QPC** controller:
+```bash
+make e9        # static then qpc, each across the shift; then the G6 report
+```
+
+| policy | phase 1 (C=8) interactive SLO | phase 2 (C=2) interactive SLO |
+|---|--:|--:|
+| static | 98% PASS | **11% FAIL** (p99 452 ms) |
+| **qpc** | 98% PASS | **100% PASS** (p99 221 ms) |
+
+Both protect interactive before the shift; after it the static config keeps admitting 8 into a
+backend serving 2 and interactive collapses, while QPC **re-identifies** the new capacity
+(cap 8 → 2) and holds the SLO — **Gate G6 PASS**. This phase also fixed a latent Start-time
+Fair-Queuing virtual-time bug in the real WFQ scheduler that the heavier single-backend workload
+exposed (interactive protection is now correct under high-rate floods, not just low-rate ones),
+which also sharpened the E7 result (QPC now delivers the best interactive p99 of any policy in
+the hard mismatch regime).
+
 ## Full stack (alternative)
 ```bash
 docker compose up         # proxy + server + redis + postgres + prometheus + grafana
@@ -187,12 +210,13 @@ control/     control plane: estimator + queueing model + optimizer + QPC/MPC con
 simulator/   calibrated discrete-event twin: des_model + calibrate + sweeps (Phase 5, C-E)
 analysis/    figure/table generation from traces (plot_degradation, e4_compare)
 deploy/      Dockerfile, compose, k8s/helm (added per phase)
-scripts/     smoke_test.py (G0), validate_model.sh (G3), run_e7.sh (G4), validate_sim.sh (G5)
+scripts/     smoke_test.py (G0), validate_model.sh (G3), run_e7.sh (G4), validate_sim.sh (G5), run_e9.sh (G6)
 ```
 
 ## Roadmap (gates)
 G0 stateless round-trip ✓ · G1 reproduce known characterization (real cliff shown;
 multi-impl pending) · G2 proxy overhead <5ms ✓ (0.35ms) · G3 queueing-model error ≤ target ✓ (MAPE 7.4%) ·
 **G4 controller ≥ best static ✓** (ties best static in the cliff regime; uniquely protects the
-interactive SLO in the mismatch regime) · **G5 simulator within error ✓** (MAPE 5.5%) · G6 MPC
-beats static under shift (next) · G7 submission. See the plan's §11 / §15.
+interactive SLO in the mismatch regime) · **G5 simulator within error ✓** (MAPE 5.5%) · **G6 MPC
+holds SLO under shift ✓** (static drops to 5%, QPC holds 99%) · G7 submission (next). See the
+plan's §11 / §15.

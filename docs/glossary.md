@@ -127,6 +127,7 @@ service times, and tail ratios across control intervals.
 | **E6** | Queueing-model validation |
 | **E7** | QPC controller vs static placement |
 | **E8** | Simulator calibration & validation + large-scale sweeps |
+| **E9** | Adaptation under a mid-run capacity shift (QPC vs static) |
 | **G0…G7** | Go/No-Go gates (see [07 — Experiments & Gates](07-experiments-and-gates.md)) |
 | **F1…F9** | Thesis figures (degradation, decomposition, model-vs-measured, …) |
 
@@ -143,3 +144,10 @@ backend type; sheds load with HTTP 429 past its wait budget.
 
 **Regime** — an operating condition that changes the optimal placement; in E7, two regimes
 differ only in `PG_POOL_MAX` (cliff = 8, mismatch = 1).
+
+**Capacity shift** — a runtime change in a backend's real concurrency (a rate limit tightening, a
+replica dying). It changes the *optimal* admission cap, so a static config that was right becomes
+wrong. The E9 adaptation experiment injects one via the resizable API stub.
+
+**Re-identification** — the controller clearing its stale throughput table and re-running the
+capacity probe after detecting a shift (via the demand-side change-point or the capacity anchor).

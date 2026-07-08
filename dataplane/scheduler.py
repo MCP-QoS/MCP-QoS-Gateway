@@ -57,30 +57,39 @@ class _BackendGate:
     def __init__(self, capacity: int) -> None:
         self.capacity = capacity
         self.in_flight = 0
-        self._waiters: list[tuple[float, int, asyncio.Future]] = []  # (vfinish, seq, fut) heap
+        # heap of (vfinish, seq, fut, vstart): ordered by finish tag; start tag carried so
+        # virtual time can advance to the SERVED request's start (see _tag).
+        self._waiters: list[tuple[float, int, asyncio.Future, float]] = []
         self._vtime = 0.0
         self._last_finish: dict[str, float] = {t: 0.0 for t in WEIGHTS}
         self._seq = itertools.count()
         self._lock = asyncio.Lock()
 
-    def _tag(self, tier: str) -> float:
+    def _tag(self, tier: str) -> tuple[float, float]:
+        """Start-time Fair Queuing tags: start = max(vtime, last_finish[tier]),
+        finish = start + 1/weight. Returns (start, finish)."""
         w = WEIGHTS.get(tier, 1.0)
         start = max(self._vtime, self._last_finish.get(tier, 0.0))
         finish = start + 1.0 / w
         self._last_finish[tier] = finish
-        return finish
+        return start, finish
 
     async def acquire(self, tier: str) -> float:
         """Return queue-wait seconds (0 if admitted immediately)."""
         loop = asyncio.get_event_loop()
         async with self._lock:
-            tag = self._tag(tier)
+            start, finish = self._tag(tier)
             if self.in_flight < self.capacity:
                 self.in_flight += 1
-                self._vtime = max(self._vtime, tag)
+                # Advance virtual time to the STARTING request's start tag — NOT its finish
+                # tag. Advancing to finish tags lets a flooding low-weight flow drag vtime up
+                # and erase a latency-sensitive flow's accrued priority, degenerating WFQ to
+                # FIFO. (This bug was masked while interactive traffic was low-rate; a
+                # high-rate slow_api flood exposed it — Phase 6.)
+                self._vtime = max(self._vtime, start)
                 return 0.0
             fut: asyncio.Future = loop.create_future()
-            heapq.heappush(self._waiters, (tag, next(self._seq), fut))
+            heapq.heappush(self._waiters, (finish, next(self._seq), fut, start))
         t0 = loop.time()
         await fut  # released to us when a slot is handed over (slot count unchanged)
         return loop.time() - t0
@@ -93,8 +102,8 @@ class _BackendGate:
                 self.in_flight = max(0, self.in_flight - 1)
                 return
             if self._waiters:
-                tag, _, fut = heapq.heappop(self._waiters)
-                self._vtime = max(self._vtime, tag)
+                _finish, _seq, fut, start = heapq.heappop(self._waiters)
+                self._vtime = max(self._vtime, start)   # served request's start tag
                 if not fut.done():
                     fut.set_result(None)  # hand the slot directly to the highest-priority waiter
                 return
@@ -106,8 +115,8 @@ class _BackendGate:
         async with self._lock:
             self.capacity = max(1, int(capacity))
             while self.in_flight < self.capacity and self._waiters:
-                tag, _, fut = heapq.heappop(self._waiters)
-                self._vtime = max(self._vtime, tag)
+                _finish, _seq, fut, start = heapq.heappop(self._waiters)
+                self._vtime = max(self._vtime, start)
                 self.in_flight += 1
                 if not fut.done():
                     fut.set_result(None)

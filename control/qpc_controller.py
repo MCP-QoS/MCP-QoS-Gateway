@@ -58,54 +58,76 @@ class _Probe:
         self.cap = budget_cap
         self.phase = "idle"          # idle | down | settled
         self.age = 0                 # intervals at the current cap
-        self.path: list[int] = [budget_cap]   # caps probed this descent, in order
+        self.settled_x: float | None = None   # throughput anchor at the settled cap (C-D)
+        self._shift_streak = 0       # consecutive settled intervals X deviates from anchor
+        self.reidentified = False    # set the interval a capacity shift forces a re-probe
 
     def step(self, saturated: bool, est_backend) -> int:
         self.age += 1
+        self.reidentified = False
         if not saturated:
             # No backpressure: never throttle. Keep the table; demand may return.
             if self.phase != "idle" and self.age >= self.dwell:
                 self.phase, self.cap, self.age = "idle", self.budget, 0
-                self.path = [self.budget]
             return self.cap
         if self.phase == "idle":
             self.phase, self.age = "down", 0
-            self.path = [self.cap]
             return self.cap
         if self.age < self.dwell:
             return self.cap                      # let X(cap) accumulate at this level
         if self.phase == "down":
+            # Descend through the cap grid, waiting at each level until its throughput
+            # X(cap) is actually recorded (on a slow backend the reading lands a couple of
+            # intervals after the cap changes — deciding from an empty table sails past the
+            # real capacity). The overshoot test is PAIRWISE against the nearest recorded
+            # level above, with a wide 0.65 tolerance: between-level readings differ by
+            # ramp/mix noise (~±20-30% observed), while a genuine overshoot cuts X roughly
+            # linearly (cap 2 on a pool of 8 -> ~25%), far below the line. On a decisive
+            # drop, settle one step back up — the smallest lossless cap.
             x = est_backend.xput_by_cap
-            here = x.get(self.cap, 0.0)
-            prev = self.path[-2] if len(self.path) >= 2 else None
-            prev_x = x.get(prev, 0.0) if prev is not None else 0.0
-            # Descend while throughput holds; settle one step back up when it TRULY drops.
-            # Controlled measurement (pool=1): X is flat within ~14% across caps 1..32
-            # because a serialized backend is throughput-bound regardless of admission,
-            # so the trade is pure interactive protection at no throughput cost — descend
-            # all the way to 1. A genuine overshoot (cap < real pool) cuts X ~linearly
-            # (halving the cap halves X), far below the 0.65 line, so the threshold sits
-            # wide of the measured noise band and only fires on a real capacity cliff.
-            if prev is not None and prev_x > 0 and here < 0.65 * prev_x:
-                self.cap = prev                      # prev was the smallest lossless cap
+            if self.cap not in x:
+                # Not recorded yet. Either it needs more intervals, or this cap is ABOVE
+                # the offered load so the gate never binds and X will never record here —
+                # descend to find a binding level.
+                if self.age >= 2 * self.dwell and self.cap > 1:
+                    self.cap = max(1, self.cap // 4)
+                    self.age = 0
+                return self.cap
+            above = [c for c in x if c > self.cap]
+            prev = min(above) if above else None
+            if prev is not None and x[prev] > 0 and x[self.cap] < 0.65 * x[prev]:
+                self.cap = prev                      # decisive drop: prev was lossless
                 self.phase, self.age = "settled", 0
+                self.settled_x = x.get(self.cap)
             elif self.cap <= 1:
-                self.phase, self.age = "settled", 0
+                self.phase, self.age = "settled", 0  # floor: a serialized backend
+                self.settled_x = x.get(self.cap)
             else:
-                # Factor-4 descent brackets the capacity in ~3 steps from a 32 budget
-                # (32 -> 8 -> 2 -> 1).
-                self.cap = max(1, self.cap // 4)
-                self.path.append(self.cap)
+                self.cap = max(1, self.cap // 4)     # still lossless: probe lower
                 self.age = 0
             return self.cap
-        # settled: FROZEN until reset() (regime change) or the backend stops being
-        # contended (idle transition above). Re-chasing the estimate every interval
-        # oscillated the cap between noise-crossed levels, so identification is one-shot.
+        # settled: mostly frozen (re-chasing the estimate every interval oscillated the
+        # cap on noise), BUT watch for a CAPACITY SHIFT — the adaptation the stretch phase
+        # is about (C-D). The settled cap's throughput is the identification anchor; a
+        # persistent deviation means the backend's real concurrency changed (a rate limit
+        # tightened, a replica died, a neighbour freed up) even though DEMAND did not, so
+        # the demand-side change-point flag would miss it. On a confirmed deviation, clear
+        # the stale X(cap) table and re-identify from scratch.
+        cur = est_backend.xput_by_cap.get(self.cap)
+        if self.settled_x and self.settled_x > 0 and cur:
+            if abs(cur - self.settled_x) > 0.30 * self.settled_x:
+                self._shift_streak += 1
+            else:
+                self._shift_streak = 0
+            if self._shift_streak >= 3:
+                est_backend.xput_by_cap.clear()
+                self.reset()
+                self.reidentified = True
         return self.cap
 
     def reset(self) -> None:
         self.cap, self.phase, self.age = self.budget, "idle", 0
-        self.path = [self.budget]
+        self.settled_x, self._shift_streak = None, 0
 
 
 def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int,
@@ -175,6 +197,12 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
             identifying = any(p.phase == "down" for p in probes.values())
             any_saturated = any(b.saturated for b in est.backends.values())
             record["probe"] = {b: {"phase": p.phase, "cap": p.cap} for b, p in probes.items()}
+            shifted = [b for b, p in probes.items() if p.reidentified]
+            if shifted:
+                # A capacity shift was detected on these backends; the probe cleared its
+                # table and is re-identifying. Break dwell so the new cap applies promptly.
+                dwell_left = 0
+                record["capacity_shift"] = shifted
 
             # 4. placement decision. The probe owns the admission cap: it settles at the
             # backend's identified concurrency (the throughput knee), which moves the
@@ -193,18 +221,20 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
                                   "caps": sol.config.caps, "objective": round(sol.objective, 4),
                                   "predicted": sol.predicted}
 
+            # The probe OWNS the admission caps — during the sweep AND after it settles (a
+            # freshly-settled cap must be pushed, else the last probed level stays applied).
+            caps = dict(probe_caps)
+
             j_now, _ = optimizer.score(est, qos_enabled, weights, caps)
             record["incumbent_objective"] = round(j_now, 4)
-            proposed = (sol.config.qos_enabled, tuple(sorted(sol.config.weights.items())),
-                        tuple(sorted(sol.config.caps.items())))
+            proposed = (sol.config.qos_enabled, tuple(sorted(sol.config.weights.items())))
             if identifying or (any_saturated and not qos_enabled):
-                # Gates are load-bearing while any managed backend is contended (and are
-                # the probe's measurement instrument): enforcement on, caps follow probe.
-                qos_enabled, caps = True, dict(probe_caps)
+                # Gates are load-bearing while any managed backend is contended (and are the
+                # probe's measurement instrument): keep enforcement on.
+                qos_enabled = True
                 record["identifying"] = identifying
             elif dwell_left <= 0 and proposed != placement and sol.objective > j_now + epsilon:
-                qos_on = sol.config.qos_enabled or any_saturated
-                qos_enabled, weights, caps = qos_on, dict(sol.config.weights), dict(sol.config.caps)
+                qos_enabled, weights = (sol.config.qos_enabled or any_saturated), dict(sol.config.weights)
                 placement = proposed
                 dwell_left = dwell
                 record["placement_changed"] = True

@@ -72,6 +72,11 @@ class BackendEstimate:
                                      # only recorded once the cap has been stable for a
                                      # full telemetry window, otherwise the reading
                                      # mixes two cap levels (drain transients observed)
+    _seen: int = 0                   # traffic windows observed: X is not recorded during
+                                     # the first few (the startup ramp's completion mix is
+                                     # biased toward short calls, which once recorded a
+                                     # spuriously HIGH X at the budget cap and made the
+                                     # whole descent settle wide open)
     xput_by_cap: dict[int, float] = field(default_factory=dict)  # cap -> EWMA X
 
     def capacity_est(self) -> int | None:
@@ -149,8 +154,18 @@ class Estimator:
             est.rate_rps = _ewma(est.rate_rps or None, b["rate_rps"], self.alpha)
             est.mean_server_ms = _ewma(est.mean_server_ms or None, b["mean_server_ms"], self.alpha)
             est.mean_queue_ms = _ewma(est.mean_queue_ms or None, b.get("mean_queue_ms", 0.0), self.alpha)
-            # Mean service time; only trustworthy at cap <= c_real (see module docstring).
-            est.service_ms = _ewma(est.service_ms, b["mean_server_ms"], self.alpha)
+            # Service-time FLOOR (not the mean): ratchet down to the lowest per-call server
+            # time seen (min over the window), climb only very slowly. The min catches a
+            # near-uncontended call even under load; the MEAN is inflated by the backend's
+            # internal queue, so tracking the mean here would blind the saturation test
+            # (a value can't exceed 1.5x itself) — the bug that let a wide-open gate read as
+            # "not saturated" while requests piled up inside the backend. A capacity shift
+            # adds queueing but not per-call service, so the floor holds across it.
+            obs_floor = max(0.1, min(b.get("min_server_ms", b["mean_server_ms"]), b["mean_server_ms"]))
+            if est.service_ms is None or obs_floor < est.service_ms:
+                est.service_ms = obs_floor
+            else:
+                est.service_ms = _ewma(est.service_ms, obs_floor, 0.02)
 
             gate = gates.get(backend) or {}
             waiting = gate.get("waiting", 0)
@@ -158,8 +173,16 @@ class Estimator:
             cap = gate.get("capacity")
             est._cap_streak = est._cap_streak + 1 if cap == est.cap_seen else 0
             est.cap_seen = cap
-            internal_queueing = (est.service_ms or 0) > 0 and \
-                b["mean_server_ms"] > 1.5 * min(est.service_ms, b["p10_server_ms"] * 3 + 1)
+            # Over-admission shows up as backend-internal queueing: the mean per-call server
+            # time runs well above the uncontended floor. This fires even at a wide-open gate
+            # (where `waiting` is 0 because the queue is inside the backend, not the proxy).
+            # BOTH a relative (>1.5x) AND an absolute (>15ms) gap are required: on a fast
+            # backend (fs file_read, ~5ms) the natural min/mean spread trips a pure 1.5x test,
+            # which made the probe throttle a lightly loaded fast station to cap 1 and hurt
+            # the tiers using it. Real over-admission adds far more than 15ms of queueing.
+            floor = est.service_ms or 0
+            internal_queueing = floor > 0 and b["mean_server_ms"] > 1.5 * floor \
+                and (b["mean_server_ms"] - floor) > 15.0
             raw_sat = waiting > 0 or internal_queueing
             # Sticky saturation: the probe must not bounce back to idle because one
             # telemetry window happened to catch a momentarily drained gate.
@@ -167,13 +190,18 @@ class Estimator:
                 else max(0, est._sat_streak - 1)
             est.saturated = est._sat_streak > 0
 
-            # Identification table: throughput observed at this cap level. Only under
-            # backpressure (an idle station says nothing about capacity) and only once
-            # the cap has been stable across the telemetry window (a reading spanning a
-            # cap change mixes two levels — the drain transient after a cap decrease
-            # once recorded a spuriously HIGH X at the lower cap).
-            if qos_on and cap is not None and est._cap_streak >= 2 \
-                    and (waiting > 0 or in_flight >= cap):
+            # Identification table: throughput observed at this cap level. Record only when
+            # the gate is (a) under backpressure — an idle station says nothing about
+            # capacity — and (b) NOT still draining after a cap decrease. Right after the
+            # cap drops, in_flight sits ABOVE the new cap and completions keep flowing at
+            # the old rate, so X reads spuriously HIGH at the lower cap and the descent
+            # sails past the real capacity (observed: settled at cap 2 when it should stop
+            # at 8). Requiring in_flight <= cap excludes that transient physically — far more
+            # reliable than the time-based streak guard alone, which the slow_api backend's
+            # long drain (8 x 80ms) outlasted.
+            est._seen += 1
+            if qos_on and cap is not None and est._cap_streak >= 2 and est._seen >= 5 \
+                    and in_flight <= cap and (waiting > 0 or in_flight >= cap):
                 est.xput_by_cap[cap] = _ewma(est.xput_by_cap.get(cap), b["rate_rps"], 0.5)
 
             # Offered population: gate queue + in-flight when enforcement is on,

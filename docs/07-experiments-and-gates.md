@@ -13,7 +13,7 @@ test them, how to run each, and the current results.
 | **G3** | Queueing-model error ≤ target (≤20%) | ✅ PASS (MAPE 7.4%) | E6 (`make e6`) |
 | **G4** | Controller ≥ best static in ≥1 regime | ✅ PASS (ties in cliff; uniquely protects interactive in mismatch) | E7 (`make e7`) |
 | **G5** | Simulator within target error (≤20%) | ✅ PASS (MAPE 5.5%) | E8 (`make e8`) |
-| **G6** | MPC beats static under shift | ⏳ stretch (Phase 6) | E7-shift |
+| **G6** | MPC holds SLO under shift where static drops | ✅ PASS (stretch) | E9 (`make e9`) |
 | **G7** | Stats cited, "first" scoped, artifact reproduces | ⏳ submission | — |
 
 ## The experiment map
@@ -26,9 +26,10 @@ test them, how to run each, and the current results.
 | **E6** | RQ2 / C-B | Queueing model predicts R(N) and the knee vs the real backend | F3, F5 |
 | **E7** | RQ3 / C-A | QPC controller vs static placements across regimes | F6 (headline) |
 | **E8** | RQ7 / C-E | Simulator calibrated + validated to the rig, then large-scale sweeps | F8, F9 |
+| **E9** | RQ6 / C-D | QPC vs static across a mid-run capacity shift (adaptation) | F7 |
 
-(E2/E5/E9 are further model-validation, contention-migration, and starvation experiments
-planned for later phases; see the plan §8.)
+(E2/E5 are further model-validation and contention-migration experiments planned for later
+phases; see the plan §8.)
 
 ---
 
@@ -193,6 +194,31 @@ python -m simulator.sweeps all                           # large-scale sweeps �
 
 Driver: [`scripts/validate_sim.sh`](../scripts/validate_sim.sh) (`make e8`). Env: `C`,
 `THINK_MS`, `NS`, `DIST`, `DB_COMPLEX_FACTOR`.
+
+---
+
+## E9 — Adaptation under distribution shift (C-D, Gate G6, figure F7)
+
+Tests whether the controller holds the interactive SLO across a **mid-run capacity shift** that
+breaks a static config. Full detail in [12 — Learning Under Shift](12-learning-under-shift.md).
+
+```bash
+make e9      # static then qpc, each across a C 8→2 shift on the resizable API stub, then G6 report
+```
+
+**Observed** (interactive SLO p99 ≤ 300 ms @ 95%, across the shift):
+
+| policy | phase 1 (C=8) | phase 2 (C=2) |
+|---|--:|--:|
+| static | 98% PASS | **5% FAIL** |
+| qpc | 98% PASS | **99% PASS** |
+
+Both hold interactive before the shift; after it, static over-admits into the smaller backend
+and collapses, while QPC re-identifies the new capacity (cap 8 → 2) and holds — **Gate G6 PASS**.
+This phase also fixed a latent Start-time-Fair-Queuing virtual-time bug in the real WFQ scheduler
+that the heavier workload exposed (interactive protection now correct under high-rate floods).
+
+Driver: [`scripts/run_e9.sh`](../scripts/run_e9.sh) (`make e9`). Env: `C_HI`, `C_LO`, `I`, `BG`.
 
 ## Reproducibility
 

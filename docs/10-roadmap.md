@@ -14,8 +14,8 @@ large sweeps. This chapter tracks phases, gate status, risks, and what comes nex
 | **P3** Queueing model (CP) | MVA solver, parameterize from E1; E2, E5 | model error term; knee | **G3** | ✅ done (MAPE 7.4%) |
 | **P4** QPC controller (CP, headline) | estimator + MPC + optimizer + actuator; E6/E7 | controller vs static | **G4** | ✅ done (ties in cliff; uniquely protects interactive in mismatch) |
 | **P5** Simulator (CP) | SimPy twin, calibrate to testbed; E8 | sim-vs-testbed validation | **G5** | ✅ done (MAPE 5.5%) |
-| **P6** Learning under shift (S) | shift generator; MPC vs static vs bandit; E7-shift | convergence/adaptation | **G6** | ⏳ next (stretch) |
-| **P7** Scale/federation/isolation (S) | large sweeps, multi-backend, cross-tenant; E9 | isolation findings | — | ⏳ stretch |
+| **P6** Learning under shift (S) | shift generator; MPC vs static; E9 | convergence/adaptation | **G6** | ✅ done (QPC holds SLO across a capacity shift; static drops it) |
+| **P7** Scale/federation/isolation (S) | large sweeps, multi-backend, cross-tenant | isolation findings | — | ◑ partial (in the validated simulator's sweeps, P5) |
 | **P8** Write-up + artifact (CP) | thesis + paper; Helm artifact; scoop-check re-run | thesis draft + repo | **G7** | ⏳ submission |
 
 The thesis is **complete at P5 + P8**; P6–P7 are stretch. See the plan §11 for the full table
@@ -26,9 +26,9 @@ and the Gantt.
 `G0` stateless round-trip ✅ · `G1` reproduce known characterization ◑ (real cliff shown,
 multi-impl pending) · `G2` proxy overhead < 5 ms ✅ (0.35 ms) · `G3` queueing-model error ≤
 target ✅ (MAPE 7.4%) · `G4` controller ≥ best static in ≥1 regime ✅ (ties in cliff; uniquely
-protects interactive in mismatch) · `G5` simulator within error ✅ (MAPE 5.5%) · `G6` MPC beats
-static under shift ⏳ · `G7` stats cited + "first" scoped + scoop-check re-run + artifact
-reproduces ⏳.
+protects interactive in mismatch) · `G5` simulator within error ✅ (MAPE 5.5%) · `G6` MPC holds
+SLO under shift where static drops ✅ · `G7` stats cited + "first" scoped + scoop-check re-run +
+artifact reproduces ⏳.
 
 ## Phase 5 — the simulator (Gate G5) — DONE
 
@@ -40,13 +40,24 @@ backend within **MAPE 5.5%** (Gate G5, ≤ 20%); the DES engine also reproduces 
 agents, bottleneck migration across backends, noisy-neighbour isolation. Full write-up in
 [11 — Simulator](11-simulator.md).
 
-## What's next: Phase 6 — learning under distribution shift (Gate G6, stretch)
+## Phase 6 — learning under distribution shift (Gate G6, stretch) — DONE
 
-Inject workload / tool-mix shifts and compare QPC-MPC against static and (stretch) a
-contextual-bandit policy: does the controller hold SLO where a static config drops? This builds
-directly on the validated twin (fast shift sweeps) and the change-point machinery already in the
-estimator. The single-class placement-model gap (see below) is also a P6 item — the multi-class
-closed-network model that lets `optimizer.solve(search_caps=True)` switch on.
+Injects a mid-run **capacity shift** (the resizable API stub drops its concurrency) and compares
+QPC against a static config frozen at the pre-shift optimum. QPC re-identifies the new capacity
+(cap 8 → 2) and holds the interactive SLO at 99% where the static config collapses to 5% — **Gate
+G6 PASS**. Built on the change-point machinery already in the estimator; this phase also fixed a
+latent Start-time-Fair-Queuing virtual-time bug in the real WFQ scheduler that the heavier
+workload exposed. Full write-up in [12 — Learning Under Shift](12-learning-under-shift.md). The
+contextual-bandit comparison the plan lists as optional is left as future work.
+
+## What's next: Phase 8 — write-up + artifact (Gate G7)
+
+The critical path is complete (P0–P5) and both stretch demonstrations that build on it (P6 shift,
+P7 sweeps via the simulator) are in place. What remains for submission: the formal statistics pass
+(3–5 reps, randomized order, bootstrap CIs, Mann–Whitney U, Cliff's δ), the pre-submission
+scoop-check re-run, the Helm artifact, and the thesis/paper. The single-class placement-model gap
+(the multi-class closed-network model that lets `optimizer.solve(search_caps=True)` switch on)
+remains the main open modeling item.
 
 ## Known limitations (carried forward honestly)
 

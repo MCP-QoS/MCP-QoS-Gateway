@@ -5,7 +5,7 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 e6 e7 e8 sim pg pg-down pg-local pg-local-down api clean
+.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 sim pg pg-down pg-local pg-local-down api clean
 
 # Phase 3 / Gate G3: validate the queueing model (C-B) end-to-end (local PG, saturating regime).
 e6:
@@ -18,6 +18,10 @@ e7:
 # Phase 5 / Gate G5: validate the discrete-event twin (C-E) vs MVA and the real backend (E8 / F8).
 e8 sim:
 	bash scripts/validate_sim.sh
+
+# Phase 6 / Gate G6: adaptation under a mid-run capacity shift, QPC vs static (E9 / F7).
+e9:
+	bash scripts/run_e9.sh
 
 # --- Phase 1 shared backends ------------------------------------------------
 # Start + seed a bounded Postgres (host port 5433 to avoid local 5432 clashes).
