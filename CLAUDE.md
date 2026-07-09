@@ -259,6 +259,13 @@ policies spike; **static stays elevated (~450 ms p99, ~11% compliance — FAIL)*
 re-identifies capacity and recovers (~221 ms p99, ~100% compliance — PASS)**. The transient
 QPC spike (re-probing) is real and shown honestly in the figure.
 
+**E11 — real MCP servers (external validity).** MCP-QoS fronts the *official* filesystem +
+postgres MCP servers (via `backends/mcp_bridge`, a stdio↔HTTP multiplexer) hitting a real
+Postgres. Interactive p99: **baseline 573 ms (21% SLO) → QoS 72 ms (100%) → QPC 123 ms (100%,
+no hand-tuning)** — ~8× cut on real MCP infrastructure. Workload is the closed-loop generator
+issuing real tool calls (not a live agent framework — no keys; not reproducible for a p99 table).
+`make e11` (needs Node/npx + local Postgres).
+
 ---
 
 ## 9. The Research Lab (frontend)
@@ -326,7 +333,7 @@ dataplane/        proxy, scheduler (WFQ/SFQ), classifier, token bucket, decompos
 control/          qpc_controller, estimator, optimizer, qnetwork_model
 simulator/        des_model (SimPy twin), calibrate, sweeps
 experiments/      e1/e4/e6/e7/e8/e9 gate harnesses + repeat.py (multi-rep runner)
-backends/         api_stub (rate-limited, runtime-resizable); postgres (external)
+backends/         api_stub (rate-limited, runtime-resizable); postgres; mcp_bridge (stdio↔HTTP, E11)
 mcp_servers/      reference_server (stateless MCP; real backends or simulated)
 load_generator/   runner (single-loop), mp_runner (one OS proc/agent), profiles
 lab/              server.py (FastAPI orchestrator + telemetry), loadgen.py, web/ (React lab)

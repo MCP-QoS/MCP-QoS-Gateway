@@ -73,6 +73,14 @@ The contribution is a **combination** unclaimed at the MCP tool-serving layer:
 - Treat HiveMind/AgentRM/CONCUR as **concurrent work** (all ~2026); scope "first/novel" claims to
   the specific combination above.
 
+**External validity on HiveMind's turf — done (E11).** MCP-QoS now runs in front of *real*
+off-the-shelf MCP servers (the official filesystem + postgres servers, via a stdio↔HTTP bridge)
+hitting a real Postgres, and cuts interactive p99 **~8× (573→72 ms, 21%→100% SLO)** — with QPC
+matching it online (no hand-tuning). This is the real-MCP-infrastructure evidence reviewers will
+expect given HiveMind's real-world grounding. See [07 — Experiments](07-experiments-and-gates.md#e11--real-mcp-servers-external-validity).
+Honest gap that remains: real agent *frameworks* (Claude Code / OpenAI Agents) — deferred as a
+supplementary demo (no keys; live agents aren't reproducible for a measured p99 table).
+
 ## Semantic elision — deferred (future work / Paper 2)
 
 MCP payloads carry effect/idempotency semantics a byte-level proxy cannot see, enabling a third

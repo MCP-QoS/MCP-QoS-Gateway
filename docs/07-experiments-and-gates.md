@@ -220,6 +220,34 @@ that the heavier workload exposed (interactive protection now correct under high
 
 Driver: [`scripts/run_e9.sh`](../scripts/run_e9.sh) (`make e9`). Env: `C_HI`, `C_LO`, `I`, `BG`.
 
+## E11 — real MCP servers (external validity)
+
+E1–E9 use our reference MCP server; **E11 fronts real, off-the-shelf MCP servers** to close the
+"synthetic server" gap. A stdio↔HTTP bridge ([`backends/mcp_bridge/server.py`](../backends/mcp_bridge/server.py))
+spawns the official **filesystem** (`@modelcontextprotocol/server-filesystem`) and **postgres**
+(`@modelcontextprotocol/server-postgres`) MCP servers, does the MCP `initialize` handshake, and
+multiplexes concurrent `tools/call`s over their stdin/stdout; the postgres server hits a **real
+local Postgres**. The MCP-QoS proxy fronts the bridge unchanged. Tiers issue real tool calls:
+interactive = light `query` + `read_text_file`; batch = long `query` (holds a pooled connection);
+background = `list_directory`/`read_text_file` (fs backend). The classifier
+([`dataplane/classifier.py`](../dataplane/classifier.py)) maps the real tools → tier/cost/effect/backend.
+
+**Result (batch=60, real Postgres MCP server, interactive tier):**
+
+| policy | interactive p99 | SLO compliance |
+|---|--:|--:|
+| baseline (No QoS) | 573 ms | 21% FAIL |
+| QoS (WFQ + admission) | **72 ms** | **100% PASS** |
+| QPC (identifies the cap online) | 123 ms | 100% PASS |
+
+MCP-QoS cuts interactive p99 **~8× (573→72 ms)** and restores the SLO (21%→100%) on **real MCP
+infrastructure**, and QPC does it **without hand-tuning**. Honest scope: the workload is the
+reproducible closed-loop generator issuing real tool calls — not a live agent *framework* (no API
+keys; live agents aren't reproducible for a p99 table). See [14 — Related Work](14-related-work.md).
+
+Driver: [`scripts/run_e11.sh`](../scripts/run_e11.sh) (`make e11`; needs Node/npx + local Postgres).
+Env: `I`, `B`, `BG`, `HEAVY`, `DURATION`, `WARMUP`.
+
 ## Reproducibility
 
 - All experiments write CSV + JSON metadata to `results/` (gitignored).

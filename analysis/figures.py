@@ -258,6 +258,44 @@ def fig_utilization(res: str, out: str):
     _save(fig, out, "f9_utilization")
 
 
+def fig_real_mcp(res: str, out: str):
+    """F10 (E11) — MCP-QoS in front of REAL off-the-shelf MCP servers (filesystem + postgres):
+    interactive p99 per policy vs the SLO. External-validity result — the mechanism holds on
+    real MCP infrastructure, and QPC restores the SLO without hand-tuning."""
+    policies = ["baseline", "qos", "qpc"]
+    label = {"baseline": "Baseline\n(No QoS)", "qos": "QoS\n(WFQ+admit)", "qpc": "QPC\n(adaptive)"}
+    col = {"baseline": C["baseline"], "qos": C["qpc"], "qpc": C["batch"]}
+    have = {}
+    for pol in policies:
+        path = os.path.join(res, f"e11_{pol}.csv")
+        if not os.path.exists(path):
+            continue
+        r = _requests(path).get("interactive")
+        if r is None:
+            continue
+        warmup = _meta(path).get("warmup_s", 0.0)
+        t, lat = r["t"], r["lat"]
+        mask = np.isfinite(t) & (t >= warmup) if np.isfinite(t).any() else np.ones(lat.shape, bool)
+        have[pol] = lat[mask]
+    xs = [p for p in policies if p in have and have[p].size]
+    if not xs:
+        print("  skip f10_real_mcp (need e11_*.csv)"); return
+    fig, ax = plt.subplots(figsize=(3.6, 2.7))
+    for i, pol in enumerate(xs):
+        p99, lo, hi = percentile_ci(have[pol], 99)
+        comp = float(np.mean(have[pol] <= SLO_MS["interactive"]) * 100)
+        ax.bar(i, p99, 0.62, yerr=[[max(0, p99 - lo)], [max(0, hi - p99)]], capsize=3,
+               color=col[pol], error_kw={"lw": 0.8})
+        ax.text(i, p99 + hi - p99 + 12, f"{comp:.0f}%", ha="center", fontsize=7, color=C["slo"])
+    ax.axhline(SLO_MS["interactive"], ls="--", lw=1.2, color=C["slo"])
+    ax.text(len(xs) - 0.5, SLO_MS["interactive"] * 1.06, "SLO 150 ms", fontsize=7, color=C["slo"], ha="right")
+    ax.set_xticks(range(len(xs)))
+    ax.set_xticklabels([label[p] for p in xs], fontsize=7.5)
+    ax.set_ylabel("interactive p99 latency (ms)")
+    ax.set_title("Real MCP servers — interactive SLO protection (E11)\n(% = SLO compliance)")
+    _save(fig, out, "f10_real_mcp")
+
+
 ALL = {
     "f1_degradation": fig_degradation,
     "f2_latency_cdf": fig_latency_cdf,
@@ -265,6 +303,7 @@ ALL = {
     "f7_shift_timeline": fig_shift_timeline,
     "f8_sim_scale": fig_sim_scale,
     "f9_utilization": fig_utilization,
+    "f10_real_mcp": fig_real_mcp,
 }
 
 

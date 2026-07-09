@@ -5,7 +5,7 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper
+.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 e11 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper
 
 # ---- Paper artifacts (regenerate figures + stats tables from saved results/) --------
 # figures -> paper/figures/*.{pdf,png} ; stats -> paper/tables/evaluation.md
@@ -33,6 +33,11 @@ e8 sim:
 # Phase 6 / Gate G6: adaptation under a mid-run capacity shift, QPC vs static (E9 / F7).
 e9:
 	bash scripts/run_e9.sh
+
+# E11 / external validity: MCP-QoS in front of REAL off-the-shelf MCP servers (filesystem +
+# postgres) hitting a real local Postgres, via the stdio↔HTTP bridge. Needs Node/npx + local PG.
+e11:
+	bash scripts/run_e11.sh
 
 # Research Laboratory (React frontend + FastAPI backend).
 #   make lab-web   dev: Vite dev server on :5175, proxies /api and /ws → the backend (fast HMR)
