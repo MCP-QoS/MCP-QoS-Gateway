@@ -37,23 +37,23 @@ export function ServerNode({ data, id }: NodeProps) {
         fontFamily: 'var(--font-sans)',
       }}
     >
-      <div className="flex items-center gap-1.5 pb-1 border-b border-gray-900">
-        <Server size={12} className="text-gray-400" />
-        <span className="font-bold text-gray-200 tracking-wide">{d.label}</span>
+      <div className="flex items-center gap-1.5 pb-1 border-b border-border">
+        <Server size={12} className="text-muted" />
+        <span className="font-bold text-text tracking-wide">{d.label}</span>
       </div>
 
-      <div className="flex flex-col gap-1 text-[9px] font-mono text-gray-400">
+      <div className="flex flex-col gap-1 text-[9px] font-mono text-muted">
         <div className="flex justify-between">
           <span>Active Connections</span>
-          <span className="text-gray-200 font-semibold">{activeConn}</span>
+          <span className="text-text font-semibold">{activeConn}</span>
         </div>
         <div className="flex justify-between">
           <span>Throughput</span>
-          <span className="text-purple-400 font-semibold">{totalRps.toFixed(1)} rps</span>
+          <span className="text-controller font-semibold">{totalRps.toFixed(1)} rps</span>
         </div>
         <div className="flex justify-between">
           <span>CPU / Mem</span>
-          <span className="text-gray-300 font-semibold">{cpuLoad}% / {memoryLoad}%</span>
+          <span className="text-text font-semibold">{cpuLoad}% / {memoryLoad}%</span>
         </div>
       </div>
 

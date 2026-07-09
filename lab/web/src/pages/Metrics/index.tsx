@@ -36,7 +36,7 @@ export function Metrics() {
         type: 'line',
         smooth: true,
         showSymbol: false,
-        lineStyle: { color: 'var(--int)', width: 2 },
+        lineStyle: { color: '#6ee7b7', width: 2 },
       },
       {
         name: 'Batch p99',
@@ -44,13 +44,13 @@ export function Metrics() {
         type: 'line',
         smooth: true,
         showSymbol: false,
-        lineStyle: { color: 'var(--batch)', width: 2 },
+        lineStyle: { color: '#8ab4f8', width: 2 },
       },
       {
         name: 'SLO Target',
         data: timeLabels.map(() => 150),
         type: 'line',
-        lineStyle: { color: 'var(--bad)', width: 1.5, type: 'dashed' },
+        lineStyle: { color: '#fca5a5', width: 1.5, type: 'dashed' },
         showSymbol: false,
       },
     ],
@@ -82,7 +82,7 @@ export function Metrics() {
         type: 'line',
         smooth: true,
         showSymbol: false,
-        lineStyle: { color: 'var(--batch)', width: 2 },
+        lineStyle: { color: '#8ab4f8', width: 2 },
       },
       {
         name: 'Error Rate',
@@ -90,7 +90,7 @@ export function Metrics() {
         type: 'line',
         smooth: true,
         showSymbol: false,
-        lineStyle: { color: 'var(--bad)', width: 1.5 },
+        lineStyle: { color: '#fca5a5', width: 1.5 },
       },
     ],
   } as any;
@@ -100,7 +100,7 @@ export function Metrics() {
       {/* Header Observability Panel */}
       <div className="flex items-center justify-between px-5 py-3 border-b shrink-0" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
         <div className="flex items-center gap-2">
-          <BarChart3 size={16} className="text-purple-400" />
+          <BarChart3 size={16} className="text-controller" />
           <h1 className="text-sm font-bold">Telemetry Observatory</h1>
         </div>
 
@@ -111,7 +111,7 @@ export function Metrics() {
                 key={window}
                 onClick={() => setTimeWindow(window)}
                 className={`px-3 py-1 rounded-md transition-all font-semibold ${
-                  timeWindow === window ? 'bg-purple-500/20 text-purple-400' : 'text-gray-500 hover:text-gray-300'
+                  timeWindow === window ? 'bg-controller/20 text-controller' : 'text-muted hover:text-text'
                 }`}
               >
                 {window}
@@ -119,7 +119,7 @@ export function Metrics() {
             ))}
           </div>
           <button className="p-1.5 rounded-lg border hover:bg-white/5" style={{ borderColor: 'var(--line)' }}>
-            <RefreshCw size={13} className="text-gray-400" />
+            <RefreshCw size={13} className="text-muted" />
           </button>
         </div>
       </div>
@@ -128,7 +128,7 @@ export function Metrics() {
       <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Panel 1: Latency */}
         <div className="rounded-xl border p-4 flex flex-col justify-between" style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
-          <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-3 block">
+          <span className="text-[10px] font-semibold uppercase tracking-widest text-muted mb-3 block">
             Response Latency (Percentiles vs SLO)
           </span>
           <div className="h-64 w-full">
@@ -138,7 +138,7 @@ export function Metrics() {
 
         {/* Panel 2: Throughput */}
         <div className="rounded-xl border p-4 flex flex-col justify-between" style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
-          <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-3 block">
+          <span className="text-[10px] font-semibold uppercase tracking-widest text-muted mb-3 block">
             Transaction Throughput & Failures
           </span>
           <div className="h-64 w-full">

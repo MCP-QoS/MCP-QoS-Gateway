@@ -2,40 +2,89 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---- design tokens (single source; light theme swaps the values) ---- */
+/* ============================================================================
+   Design tokens — three layers, single source of truth per theme.
+
+   Layer A: each theme defines ONLY the space-separated RGB channel triples.
+   Layer B: base :root derives the color form once  (--surface: rgb(var(--surface-rgb))).
+   Layer C: base :root maps legacy short names to semantic tokens once.
+
+   Channels (not hex) are used so Tailwind's <alpha-value> works: `bg-interactive/20`
+   → rgb(var(--interactive-rgb) / 0.2). Adding a theme = one new [data-theme] block.
+   ============================================================================ */
+
+/* ---- Layer A · the single theme — true black, monochrome white/grays (praxis) ----
+   One theme only. All "accent" tokens are a grayscale ramp so the whole UI is black &
+   white; interactive/emphasis reads as near-white, quieter roles step down in gray. */
 :root,
 :root[data-theme='dark'] {
-  --bg: #080a0e;
-  --panel: #0f1218;
-  --panel2: #151922;
-  --glass: rgba(15, 19, 27, 0.72);
-  --line: #20262f;
-  --line2: #2c3442;
-  --ink: #e8ebf1;
-  --muted: #8992a3;
-  --dim: #565f70;
-  --int: #4ee39b;
-  --batch: #54a6ff;
-  --bgt: #98a2b3;
-  --accent: #b98cff;
-  --ok: #4ee39b;
-  --warn: #ffc24b;
-  --hot: #ff8a3d;
-  --bad: #ff5d5d;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
+  --bg-rgb:              0 0 0;        /* #000000 pure black */
+  --surface-rgb:         10 10 11;     /* #0a0a0b cards, barely above black */
+  --surface-2-rgb:       26 26 28;     /* #1a1a1c raised / hover / active pill */
+  --overlay-rgb:         10 10 11;     /* alpha applied in Layer B */
+  --border-rgb:          38 38 41;     /* #262629 subtle neutral hairline */
+  --border-strong-rgb:   58 58 62;     /* #3a3a3e */
+  --text-rgb:            240 240 243;  /* #f0f0f3 near-white headings */
+  --text-muted-rgb:      150 150 157;  /* #96969d gray body */
+  --text-dim-rgb:        102 102 109;  /* #66666d faint */
+  /* grayscale "accent" ramp (monochrome) */
+  --interactive-rgb:     240 240 243;  /* primary / emphasis → white */
+  --batch-rgb:           176 176 183;  /* light gray */
+  --controller-rgb:      200 200 206;  /* lighter gray */
+  --background-tier-rgb: 120 120 128;  /* mid gray */
+  --success-rgb:         222 222 226;  /* near-white */
+  --warning-rgb:         168 168 176;  /* gray */
+  --hot-rgb:             144 144 152;  /* gray */
+  --danger-rgb:          226 226 230;  /* bright so alerts still read in mono */
 }
 
-:root[data-theme='light'] {
-  --bg: #f4f6fa;
-  --panel: #ffffff;
-  --panel2: #f0f2f7;
-  --glass: rgba(255, 255, 255, 0.78);
-  --line: #e2e6ee;
-  --line2: #d2d8e4;
-  --ink: #1b2130;
-  --muted: #5b6577;
-  --dim: #8a93a4;
+/* ---- Layer B · derive the color form once (inherits per-theme channels) ---- */
+:root {
+  --bg:              rgb(var(--bg-rgb));
+  --surface:         rgb(var(--surface-rgb));
+  --surface-2:       rgb(var(--surface-2-rgb));
+  --overlay:         rgb(var(--overlay-rgb) / 0.72);
+  --border:          rgb(var(--border-rgb));
+  --border-strong:   rgb(var(--border-strong-rgb));
+  --text:            rgb(var(--text-rgb));
+  --text-muted:      rgb(var(--text-muted-rgb));
+  --text-dim:        rgb(var(--text-dim-rgb));
+  --interactive:     rgb(var(--interactive-rgb));
+  --batch:           rgb(var(--batch-rgb));
+  --controller:      rgb(var(--controller-rgb));
+  --background-tier: rgb(var(--background-tier-rgb));
+  --success:         rgb(var(--success-rgb));
+  --warning:         rgb(var(--warning-rgb));
+  --hot:             rgb(var(--hot-rgb));
+  --danger:          rgb(var(--danger-rgb));
+
+  /* Data-viz series palette — the ONLY colored surface in the app. Light tints that
+     stay distinguishable against true black, used to tell chart curves/metrics apart
+     while the UI chrome stays monochrome. */
+  --viz-int:        #6ee7b7;  /* green  — QPC / interactive / primary line */
+  --viz-batch:      #8ab4f8;  /* blue   — batch / QoS */
+  --viz-controller: #c4b5fd;  /* purple — RL controller / adaptive */
+  --viz-warning:    #fcd34d;  /* amber  — SLO target */
+  --viz-danger:     #fca5a5;  /* coral  — baseline / errors */
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
+
+  /* ---- Layer C · legacy short-name aliases (keeps existing usages working) ---- */
+  --panel:  var(--surface);
+  --panel2: var(--surface-2);
+  --glass:  var(--overlay);
+  --line:   var(--border);
+  --line2:  var(--border-strong);
+  --ink:    var(--text);
+  --muted:  var(--text-muted);
+  --dim:    var(--text-dim);
+  --int:    var(--interactive);
+  --accent: var(--controller);
+  --bgt:    var(--background-tier);
+  --ok:     var(--success);
+  --warn:   var(--warning);
+  --bad:    var(--danger);
 }
 
 * { box-sizing: border-box; }

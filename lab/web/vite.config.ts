@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: BACKEND, changeOrigin: true },
       '/ws': { target: BACKEND, changeOrigin: true, ws: true },
+      '/paper': { target: BACKEND, changeOrigin: true },
     },
   },
   build: { outDir: 'dist', sourcemap: true },

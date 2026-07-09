@@ -39,7 +39,7 @@ export function Experiments() {
       <input
         type="range" min={min ?? 1} max={max ?? 64} value={value}
         onChange={e => onChange(Number(e.target.value))}
-        className="w-full accent-green-400 h-1.5 rounded-full"
+        className="w-full accent-interactive h-1.5 rounded-full"
         style={{ accentColor: 'var(--int)' }}
       />
     </div>

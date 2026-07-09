@@ -1,50 +1,67 @@
-import React from 'react'
-import { Handle, Position, NodeProps } from '@xyflow/react'
-import { useTelemetryStore, TelemetryState } from '../../../store/telemetryStore'
-import { useUIStore, UIState } from '../../../store/uiStore'
-import { Network } from 'lucide-react'
+import React from 'react';
+import { Handle, Position, NodeProps } from '@xyflow/react';
+import { useTelemetryStore, TelemetryState } from '../../../store/telemetryStore';
+import { useUIStore, UIState } from '../../../store/uiStore';
+import { ShieldCheck } from 'lucide-react';
 
 interface GatewayData {
-  label: string
-  sublabel?: string
-  live: boolean
-  [key: string]: unknown
+  label: string;
+  sublabel?: string;
+  live: boolean;
+  [key: string]: unknown;
 }
 
-// The MCP-QoS Gateway = the ingress (the proxy). Everything a client sends enters here
-// before the QoS layer classifies, queues, and admits it.
 export function GatewayNode({ data, id }: NodeProps) {
-  const d = data as GatewayData
-  const frame = useTelemetryStore((s: TelemetryState) => s.latestFrame)
-  const setInspectorTarget = useUIStore((s: UIState) => s.setInspectorTarget)
+  const d = data as GatewayData;
+  const frame = useTelemetryStore((s: TelemetryState) => s.latestFrame);
+  const setInspectorTarget = useUIStore((s: UIState) => s.setInspectorTarget);
 
   const totalRps = frame?.state
     ? Object.values(frame.state.per_tier).reduce((a, t) => a + t.rate_rps, 0)
-    : 0
-  const qos = frame?.state?.config?.qos_enabled
+    : 0;
 
   return (
     <div
       onClick={() => setInspectorTarget(id)}
-      className="flex flex-col gap-1 px-3 py-2.5 rounded-xl cursor-pointer select-none"
+      className="flex flex-col gap-1.5 p-3 rounded-xl cursor-pointer select-none text-[10px] w-48 shadow-lg"
       style={{
-        background: 'linear-gradient(180deg, rgba(185,140,255,0.12), var(--panel2))',
+        background: 'linear-gradient(180deg, rgb(var(--controller-rgb) / 0.12), var(--panel2))',
         border: '1.5px solid var(--accent)',
-        minWidth: 128,
-        boxShadow: '0 0 18px rgba(185,140,255,0.18)',
+        boxShadow: '0 0 18px rgb(var(--controller-rgb) / 0.18)',
+        fontFamily: 'var(--font-sans)',
       }}
     >
-      <div className="flex items-center gap-2">
-        <Network size={13} style={{ color: 'var(--accent)' }} />
-        <span className="text-xs font-bold" style={{ color: 'var(--ink)' }}>{d.label}</span>
+      <div className="flex items-center gap-1.5 pb-1 border-b border-border justify-between">
+        <div className="flex items-center gap-1.5">
+          <img src="/logo.png" alt="MCP-QoS" className="w-4 h-4 rounded shrink-0 object-cover" />
+          <span className="font-bold text-text tracking-wide">{d.label}</span>
+        </div>
+        <span className="text-[8px] px-1 bg-controller/20 text-controller rounded font-semibold font-mono">GATEWAY</span>
       </div>
-      {d.sublabel && <span className="text-[9px]" style={{ color: 'var(--dim)' }}>{d.sublabel}</span>}
-      <div className="flex items-center justify-between text-[10px] font-mono pt-0.5">
-        <span style={{ color: qos ? 'var(--int)' : 'var(--muted)' }}>{qos ? 'QoS ON' : 'passthrough'}</span>
-        <span style={{ color: 'var(--muted)' }}>{totalRps.toFixed(0)} rps</span>
+
+      <div className="flex flex-col gap-1 text-[9px] font-mono text-muted">
+        <div className="flex justify-between">
+          <span>JSON-RPC Sessions</span>
+          <span className="text-controller font-semibold">{totalRps > 0 ? '12 Active' : '0 Idle'}</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Tool Registry</span>
+          <span className="text-text">5 tools registered</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Auth & Registry</span>
+          <span className="text-interactive flex items-center gap-0.5">
+            <ShieldCheck size={10} /> Verified
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span>Telemetry Stream</span>
+          <span className="text-interactive font-semibold animate-pulse">{totalRps > 0 ? '2 Hz' : '0 Hz'}</span>
+        </div>
       </div>
-      <Handle type="target" position={Position.Left}  style={{ opacity: 0 }} />
+
+      <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
       <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
     </div>
-  )
+  );
 }

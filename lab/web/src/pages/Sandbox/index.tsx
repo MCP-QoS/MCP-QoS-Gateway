@@ -56,24 +56,24 @@ export function Sandbox() {
         data: [100, 95, 78, 34, 12, 5, 0],
         type: 'line',
         smooth: true,
-        lineStyle: { color: 'var(--bad)', width: 2 },
-        itemStyle: { color: 'var(--bad)' },
+        lineStyle: { color: '#fca5a5', width: 2 },
+        itemStyle: { color: '#fca5a5' },
       },
       {
         name: 'QoS (SFQ + WFQ)',
         data: [100, 100, 96, 85, 70, 52, 28],
         type: 'line',
         smooth: true,
-        lineStyle: { color: 'var(--batch)', width: 2 },
-        itemStyle: { color: 'var(--batch)' },
+        lineStyle: { color: '#8ab4f8', width: 2 },
+        itemStyle: { color: '#8ab4f8' },
       },
       {
         name: 'QPC Adaptive',
         data: [100, 100, 100, 98, 95, 91, 84],
         type: 'line',
         smooth: true,
-        lineStyle: { color: 'var(--int)', width: 2.5 },
-        itemStyle: { color: 'var(--int)' },
+        lineStyle: { color: '#6ee7b7', width: 2.5 },
+        itemStyle: { color: '#6ee7b7' },
       },
     ],
   } as any;
@@ -113,7 +113,7 @@ export function Sandbox() {
               <input
                 type="range" min="10" max="5000" step="10" value={agents}
                 onChange={e => setAgents(Number(e.target.value))}
-                className="w-full accent-green-400 h-1 rounded-full bg-[var(--line)] cursor-pointer"
+                className="w-full accent-interactive h-1 rounded-full bg-[var(--line)] cursor-pointer"
                 style={{ accentColor: 'var(--int)' }}
               />
             </div>

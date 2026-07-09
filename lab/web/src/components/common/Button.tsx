@@ -10,15 +10,15 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "default", size = "default", ...props }, ref) => {
     const baseStyles =
-      "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
-    
+      "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-bg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-interactive focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+
     const variants = {
-      default: "bg-blue-600 text-white hover:bg-blue-700", // placeholder colors based on general dashboard style
-      destructive: "bg-red-500 text-white hover:bg-red-600",
-      outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
-      secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-      ghost: "hover:bg-accent hover:text-accent-foreground",
-      link: "text-primary underline-offset-4 hover:underline",
+      default: "bg-interactive text-bg hover:bg-interactive/90",
+      destructive: "bg-danger text-bg hover:bg-danger/90",
+      outline: "border border-border bg-surface text-text hover:bg-surface-2",
+      secondary: "bg-surface-2 text-text hover:bg-surface-2/80",
+      ghost: "text-text hover:bg-surface-2",
+      link: "text-interactive underline-offset-4 hover:underline",
     }
 
     const sizes = {

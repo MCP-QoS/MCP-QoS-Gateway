@@ -21,7 +21,7 @@ export const TOPOLOGY_NODES: TopologyNode[] = [
   { id: 'classifier', kind: 'pipeline_stage', label: 'Classifier', sublabel: 'tier · cost · effect', position: { x: 520, y: 165 }, z: 2, live: true },
   { id: 'wfq',        kind: 'pipeline_stage', label: 'WFQ',        sublabel: 'weighted fair queue', position: { x: 520, y: 300 }, z: 2, live: true },
   { id: 'admission',  kind: 'pipeline_stage', label: 'Admission',  sublabel: 'per-backend gate',    position: { x: 520, y: 435 }, z: 2, live: true },
-  { id: 'controller', kind: 'controller',     label: 'Adaptive Controller', sublabel: 'QPC · MPC', position: { x: 500, y: 560 }, z: 2, live: true },
+  { id: 'controller', kind: 'controller',     label: 'Adaptive Controller', sublabel: 'QPC · MPC', position: { x: 492, y: 548 }, z: 2, live: true },
 
   // ── MCP runtime (downstream) ─────────────────────────────────────────
   { id: 'mcp_server', kind: 'server', label: 'MCP Runtime', sublabel: 'Python · stateless', position: { x: 790, y: 350 }, live: true },

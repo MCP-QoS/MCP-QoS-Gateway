@@ -35,7 +35,7 @@ export function PipelineStageNode({ data, id }: NodeProps) {
         background: 'var(--panel2)',
         border: '1.5px solid var(--accent)44',
         minWidth: 110,
-        boxShadow: '0 0 10px rgba(185,140,255,0.1)',
+        boxShadow: '0 0 10px rgb(var(--controller-rgb) / 0.1)',
       }}
     >
       <HeatRing utilization={utilization} color="var(--accent)" size={8} />

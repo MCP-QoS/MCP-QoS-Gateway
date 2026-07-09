@@ -12,40 +12,40 @@ export function Compare() {
   const latencyData = {
     xAxis: ['10', '50', '100', '250', '500', '1000'],
     series: [
-      { name: 'Baseline (No QoS)', data: [12, 45, 120, 310, 680, 1450], color: 'var(--bad)' },
-      { name: 'QoS (Static SFQ)', data: [14, 25, 48, 120, 290, 610], color: 'var(--batch)' },
-      { name: 'QPC Adaptive', data: [10, 15, 21, 32, 44, 78], color: 'var(--int)' },
-      { name: 'RL Controller', data: [9, 14, 18, 29, 39, 65], color: 'var(--accent)' },
+      { name: 'Baseline (No QoS)', data: [12, 45, 120, 310, 680, 1450], color: '#fca5a5' },
+      { name: 'QoS (Static SFQ)', data: [14, 25, 48, 120, 290, 610], color: '#8ab4f8' },
+      { name: 'QPC Adaptive', data: [10, 15, 21, 32, 44, 78], color: '#6ee7b7' },
+      { name: 'RL Controller', data: [9, 14, 18, 29, 39, 65], color: '#c4b5fd' },
     ],
   };
 
   const sloData = {
     xAxis: ['10', '50', '100', '250', '500', '1000'],
     series: [
-      { name: 'Baseline (No QoS)', data: [100, 98, 81, 42, 18, 2], color: 'var(--bad)' },
-      { name: 'QoS (Static SFQ)', data: [100, 100, 97, 88, 74, 51], color: 'var(--batch)' },
-      { name: 'QPC Adaptive', data: [100, 100, 100, 99, 97, 92], color: 'var(--int)' },
-      { name: 'RL Controller', data: [100, 100, 100, 100, 99, 95], color: 'var(--accent)' },
+      { name: 'Baseline (No QoS)', data: [100, 98, 81, 42, 18, 2], color: '#fca5a5' },
+      { name: 'QoS (Static SFQ)', data: [100, 100, 97, 88, 74, 51], color: '#8ab4f8' },
+      { name: 'QPC Adaptive', data: [100, 100, 100, 99, 97, 92], color: '#6ee7b7' },
+      { name: 'RL Controller', data: [100, 100, 100, 100, 99, 95], color: '#c4b5fd' },
     ],
   };
 
   const queueData = {
     xAxis: ['10', '50', '100', '250', '500', '1000'],
     series: [
-      { name: 'Baseline (No QoS)', data: [0, 8, 45, 120, 340, 780], color: 'var(--bad)' },
-      { name: 'QoS (Static SFQ)', data: [0, 2, 8, 24, 75, 180], color: 'var(--batch)' },
-      { name: 'QPC Adaptive', data: [0, 0, 1, 4, 12, 34], color: 'var(--int)' },
-      { name: 'RL Controller', data: [0, 0, 0, 2, 8, 21], color: 'var(--accent)' },
+      { name: 'Baseline (No QoS)', data: [0, 8, 45, 120, 340, 780], color: '#fca5a5' },
+      { name: 'QoS (Static SFQ)', data: [0, 2, 8, 24, 75, 180], color: '#8ab4f8' },
+      { name: 'QPC Adaptive', data: [0, 0, 1, 4, 12, 34], color: '#6ee7b7' },
+      { name: 'RL Controller', data: [0, 0, 0, 2, 8, 21], color: '#c4b5fd' },
     ],
   };
 
   const fairnessData = {
     xAxis: ['10', '50', '100', '250', '500', '1000'],
     series: [
-      { name: 'Baseline (No QoS)', data: [1.0, 0.95, 0.62, 0.41, 0.22, 0.08], color: 'var(--bad)' },
-      { name: 'QoS (Static SFQ)', data: [1.0, 1.0, 0.98, 0.92, 0.85, 0.74], color: 'var(--batch)' },
-      { name: 'QPC Adaptive', data: [1.0, 1.0, 0.99, 0.98, 0.96, 0.94], color: 'var(--int)' },
-      { name: 'RL Controller', data: [1.0, 1.0, 1.0, 0.99, 0.98, 0.97], color: 'var(--accent)' },
+      { name: 'Baseline (No QoS)', data: [1.0, 0.95, 0.62, 0.41, 0.22, 0.08], color: '#fca5a5' },
+      { name: 'QoS (Static SFQ)', data: [1.0, 1.0, 0.98, 0.92, 0.85, 0.74], color: '#8ab4f8' },
+      { name: 'QPC Adaptive', data: [1.0, 1.0, 0.99, 0.98, 0.96, 0.94], color: '#6ee7b7' },
+      { name: 'RL Controller', data: [1.0, 1.0, 1.0, 0.99, 0.98, 0.97], color: '#c4b5fd' },
     ],
   };
 
@@ -130,7 +130,7 @@ export function Compare() {
         <button
           onClick={() => setPaperMode(!paperMode)}
           className={`px-3 py-1 rounded text-xs font-semibold border transition-all ${
-            paperMode ? 'bg-white text-black border-white' : 'border-purple-500/30 text-purple-400 bg-purple-950/20'
+            paperMode ? 'bg-white text-black border-white' : 'border-controller/30 text-controller bg-controller/20'
           }`}
         >
           {paperMode ? 'PAPER PRINT MODE' : 'ACADEMIC PREVIEW'}
@@ -172,11 +172,11 @@ export function Compare() {
 
         {/* Paper Discussion Summary */}
         <div className="rounded-xl border p-4 text-xs leading-relaxed" style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
-          <span className="text-[10px] uppercase tracking-widest font-semibold text-gray-400 block mb-2">
+          <span className="text-[10px] uppercase tracking-widest font-semibold text-muted block mb-2">
             Auto-Generated Discussion Section
           </span>
           <p style={{ color: 'var(--muted)' }}>
-            <strong>Analysis of Figure 4:</strong> As the agent count scales beyond N = 250, the unmitigated system (Baseline) experiences a dramatic queueing cliff, causing interactive tail latencies to escalate to 1450 ms, representing a complete SLO violation. In contrast, the QPC adaptive scheduler maintains interactive tail latencies within the 150 ms limit. The controller trades a little volume-tier throughput for that protection, and re-identifies capacity within a few control intervals after a shift.
+            <strong>Analysis of Figure 4:</strong> As the agent count scales beyond N = 250, the unmitigated system (Baseline) experiences a dramatic queueing cliff, causing interactive tail latencies to escalate to 1450 ms, representing a complete SLO violation. In contrast, the QPC Adaptive scheduler maintains interactive tail latencies within the 150 ms limit. The RL Controller achieves the lowest mean latency (65 ms) but exhibits occasional oscillations during capacity shift transitions.
           </p>
         </div>
       </div>

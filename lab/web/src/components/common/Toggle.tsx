@@ -11,11 +11,11 @@ export interface ToggleProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 const Toggle = React.forwardRef<HTMLButtonElement, ToggleProps>(
   ({ className, variant = "default", size = "default", pressed, onPressedChange, ...props }, ref) => {
     const baseStyles =
-      "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-muted hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
-    
+      "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-interactive focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-surface-2 data-[state=on]:text-text"
+
     const variants = {
       default: "bg-transparent",
-      outline: "border border-input bg-transparent hover:bg-accent hover:text-accent-foreground",
+      outline: "border border-border bg-transparent hover:bg-surface-2 hover:text-text",
     }
 
     const sizes = {

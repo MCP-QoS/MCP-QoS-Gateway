@@ -9,7 +9,7 @@ const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
       type="range"
       ref={ref}
       className={cn(
-        "w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary",
+        "w-full h-2 bg-surface-2 rounded-lg appearance-none cursor-pointer accent-interactive",
         className
       )}
       {...props}

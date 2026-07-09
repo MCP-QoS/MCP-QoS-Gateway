@@ -5,7 +5,7 @@ import { api } from '../../services/api'
 
 const stackKeys = ['stub', 'server', 'proxy', 'controller', 'load'] as const
 
-const statusColor = (up: boolean | undefined) => up ? 'var(--int)' : 'var(--line2)'
+const statusColor = (up: boolean | undefined) => up ? 'var(--interactive)' : 'var(--border-strong)'
 
 export function TopBar() {
   const stack = useStackStatus()
@@ -26,7 +26,7 @@ export function TopBar() {
   return (
     <header
       className="flex items-center gap-4 px-4 h-10 border-b shrink-0 text-xs z-10"
-      style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}
+      style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
     >
       {/* Stack status pills */}
       <div className="flex items-center gap-2">
@@ -35,9 +35,9 @@ export function TopBar() {
             key={key}
             className="flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium"
             style={{
-              background: stack?.[key] ? 'rgba(78,227,155,0.12)' : 'rgba(255,255,255,0.05)',
-              color: stack?.[key] ? 'var(--int)' : 'var(--dim)',
-              border: `1px solid ${stack?.[key] ? 'rgba(78,227,155,0.3)' : 'var(--line)'}`,
+              background: stack?.[key] ? 'rgb(var(--interactive-rgb) / 0.12)' : 'rgb(var(--text-rgb) / 0.05)',
+              color: stack?.[key] ? 'var(--interactive)' : 'var(--text-dim)',
+              border: `1px solid ${stack?.[key] ? 'rgb(var(--interactive-rgb) / 0.3)' : 'var(--border)'}`,
             }}
           >
             <span
@@ -54,13 +54,13 @@ export function TopBar() {
       {/* Live indicator */}
       <span
         className="flex items-center gap-1.5 text-[11px] font-semibold"
-        style={{ color: stack ? 'var(--int)' : 'var(--dim)' }}
+        style={{ color: stack ? 'var(--interactive)' : 'var(--text-dim)' }}
       >
         <span
           className="w-1.5 h-1.5 rounded-full"
           style={{
-            background: stack ? 'var(--int)' : 'var(--line2)',
-            boxShadow: stack ? '0 0 6px var(--int)' : 'none',
+            background: stack ? 'var(--interactive)' : 'var(--border-strong)',
+            boxShadow: stack ? '0 0 6px var(--interactive)' : 'none',
           }}
         />
         {stack ? 'live' : 'connecting…'}

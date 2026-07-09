@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="MCP-QoS" width="120" />
+</p>
+
 # MCP-QoS — Cross-Layer QoS Placement for MCP Tool Serving
 
 Research code for the MSc thesis *"Where Should Agent QoS Live? A Cross-Layer QoS

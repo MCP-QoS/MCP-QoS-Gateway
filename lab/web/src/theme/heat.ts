@@ -1,9 +1,10 @@
+// Token-backed heat ramp (consumed in inline style={{ color/fill }}); recolors per theme.
 export const heatRamp = [
-  '#33475a', // idle
-  '#4ee39b', // green
-  '#ffc24b', // yellow
-  '#ff8a3d', // orange
-  '#ff5d5d', // red
+  'var(--border-strong)', // idle
+  'var(--interactive)',   // green
+  'var(--warning)',       // yellow
+  'var(--hot)',           // orange
+  'var(--danger)',        // red
 ];
 
 // Returns a color from the heat ramp based on utilization [0, 1]

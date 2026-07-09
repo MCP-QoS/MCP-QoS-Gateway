@@ -6,6 +6,7 @@ const Dashboard    = lazy(() => import('./pages/Dashboard').then(m => ({ default
 const DigitalTwin  = lazy(() => import('./pages/DigitalTwin').then(m => ({ default: m.DigitalTwinPage })))
 const Experiments  = lazy(() => import('./pages/Experiments').then(m => ({ default: m.Experiments })))
 const Sandbox      = lazy(() => import('./pages/Sandbox').then(m => ({ default: m.Sandbox })))
+const WorkflowStudio = lazy(() => import('./pages/WorkflowStudio').then(m => ({ default: m.WorkflowStudio })))
 const TraceExplorer = lazy(() => import('./pages/TraceExplorer').then(m => ({ default: m.TraceExplorer })))
 const Metrics      = lazy(() => import('./pages/Metrics').then(m => ({ default: m.Metrics })))
 const Compare      = lazy(() => import('./pages/Compare').then(m => ({ default: m.Compare })))
@@ -32,6 +33,7 @@ export const router = createBrowserRouter([
       { path: '/twin',        element: page(DigitalTwin) },
       { path: '/experiments', element: page(Experiments) },
       { path: '/sandbox',     element: page(Sandbox) },
+      { path: '/workflow',    element: page(WorkflowStudio) },
       { path: '/traces',      element: page(TraceExplorer) },
       { path: '/metrics',     element: page(Metrics) },
       { path: '/compare',     element: page(Compare) },

@@ -11,14 +11,14 @@ const Panel = React.forwardRef<HTMLDivElement, PanelProps>(
   ({ className, title, description, action, children, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("rounded-lg border bg-background shadow-sm", className)}
+      className={cn("rounded-lg border border-border bg-surface shadow-sm", className)}
       {...props}
     >
       {(title || description || action) && (
-        <div className="flex flex-col space-y-1.5 border-b p-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
+        <div className="flex flex-col space-y-1.5 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
           <div>
             {title && <h3 className="font-semibold leading-none tracking-tight">{title}</h3>}
-            {description && <p className="text-sm text-muted-foreground mt-1.5">{description}</p>}
+            {description && <p className="text-sm text-text-muted mt-1.5">{description}</p>}
           </div>
           {action && <div className="flex shrink-0 items-center">{action}</div>}
         </div>

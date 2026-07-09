@@ -4,11 +4,11 @@ import { TraceSample, Tier } from '../../types'
 import { tierColors } from '../../theme/tiers'
 
 const SEGMENTS: { key: keyof TraceSample; color: string; label: string }[] = [
-  { key: 'serialize_ms',    color: '#54a6ff', label: 'serialize' },
-  { key: 'queue_ms',        color: '#b98cff', label: 'WFQ queue' },
-  { key: 'server_exec_ms',  color: '#4ee39b', label: 'server exec' },
-  { key: 'parse_ms',        color: '#ffc24b', label: 'parse' },
-  { key: 'proxy_overhead_ms', color: '#98a2b3', label: 'overhead' },
+  { key: 'serialize_ms',    color: 'var(--batch)', label: 'serialize' },
+  { key: 'queue_ms',        color: 'var(--controller)', label: 'WFQ queue' },
+  { key: 'server_exec_ms',  color: 'var(--interactive)', label: 'server exec' },
+  { key: 'parse_ms',        color: 'var(--warning)', label: 'parse' },
+  { key: 'proxy_overhead_ms', color: 'var(--background-tier)', label: 'overhead' },
 ]
 
 function WaterfallRow({ sample, maxTotal }: { sample: TraceSample; maxTotal: number }) {

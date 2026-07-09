@@ -1,9 +1,10 @@
 import { Tier } from '../types';
 
+// Token-backed so tiers recolor with the theme (consumed in inline style={{ color }}).
 export const tierColors: Record<Tier, string> = {
-  interactive: '#4ee39b',
-  batch: '#54a6ff',
-  background: '#98a2b3',
+  interactive: 'var(--interactive)',
+  batch: 'var(--batch)',
+  background: 'var(--background-tier)',
 };
 
-export const accentColor = '#b98cff';
+export const accentColor = 'var(--controller)';

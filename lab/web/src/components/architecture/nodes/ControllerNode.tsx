@@ -46,9 +46,9 @@ export function ControllerNode({ data, id }: NodeProps) {
       onClick={() => setInspectorTarget(id)}
       className="flex flex-col gap-1 px-3 py-2 rounded-xl cursor-pointer select-none"
       style={{
-        background: 'linear-gradient(180deg, rgba(185,140,255,0.10), var(--panel2))',
+        background: 'linear-gradient(180deg, rgb(var(--controller-rgb) / 0.10), var(--panel2))',
         border: `1.5px solid ${e.color}`,
-        minWidth: 172,
+        width: 186,
         boxShadow: e.status === 'steady' || e.status === 'idle'
           ? 'none' : `0 0 16px ${e.color}33`,
       }}
@@ -70,7 +70,7 @@ export function ControllerNode({ data, id }: NodeProps) {
         <div className="flex flex-wrap gap-1 pt-0.5">
           {Object.entries(caps).map(([b, c]) => (
             <span key={b} className="text-[8.5px] font-mono px-1.5 py-0.5 rounded"
-              style={{ background: 'rgba(185,140,255,0.12)', color: 'var(--accent)' }}>
+              style={{ background: 'rgb(var(--controller-rgb) / 0.12)', color: 'var(--accent)' }}>
               {b.replace('external_api', 'api')}:{c as number}
             </span>
           ))}

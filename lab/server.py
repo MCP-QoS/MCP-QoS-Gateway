@@ -205,14 +205,24 @@ async def stack_stop() -> dict:
 
 @app.post("/api/load/start")
 async def load_start(request: Request) -> dict:
-    """Continuous mixed-tier closed-loop load. Body: {interactive, batch, background}."""
+    """Mixed-tier closed-loop load. Body: {interactive, batch, background} plus optional
+    experiment knobs {duration, seed, pattern in steady|ramp|burst}."""
     body = await request.json()
-    _spawn("load", [PY, "-m", "lab.loadgen",
-                    "--interactive", str(int(body.get("interactive", 4))),
-                    "--batch", str(int(body.get("batch", 12))),
-                    "--background", str(int(body.get("background", 12))),
-                    "--target", f"{PROXY}/mcp"])
-    return {"started": True}
+    cmd = [PY, "-m", "lab.loadgen",
+           "--interactive", str(int(body.get("interactive", 4))),
+           "--batch", str(int(body.get("batch", 12))),
+           "--background", str(int(body.get("background", 12))),
+           "--target", f"{PROXY}/mcp"]
+    pattern = str(body.get("pattern", "steady"))
+    if pattern in ("steady", "ramp", "burst"):
+        cmd += ["--pattern", pattern]
+    if body.get("duration"):
+        cmd += ["--duration", str(float(body["duration"]))]
+    if body.get("seed") is not None:
+        cmd += ["--seed", str(int(body["seed"]))]
+    _spawn("load", cmd)
+    return {"started": True, "pattern": pattern, "duration": body.get("duration") or 0,
+            "seed": body.get("seed")}
 
 
 @app.post("/api/load/stop")
@@ -356,6 +366,34 @@ async def results() -> dict:
         except (OSError, json.JSONDecodeError):
             continue
     return {"results": out}
+
+
+@app.get("/api/figures")
+async def figures() -> dict:
+    """Generated publication figures + the evaluation stats table (the paper artifacts).
+
+    Figures/tables are produced by `make paper` (analysis/figures.py + analysis/report.py)
+    and served statically under /paper; this lists them for the Results page.
+    """
+    fdir = os.path.join(ROOT, "paper", "figures")
+    figs = []
+    for path in sorted(glob.glob(os.path.join(fdir, "*.png"))):
+        name = os.path.basename(path)[:-4]
+        figs.append({
+            "name": name,
+            "png": f"/paper/figures/{name}.png",
+            "pdf": f"/paper/figures/{name}.pdf" if os.path.exists(os.path.join(fdir, name + ".pdf")) else None,
+            "mtime": os.path.getmtime(path),
+        })
+    stats_path = os.path.join(ROOT, "paper", "tables", "evaluation.md")
+    stats_md = open(stats_path).read() if os.path.exists(stats_path) else ""
+    return {"figures": figs, "stats_md": stats_md}
+
+
+# --- serve generated paper artifacts (figures PNG/PDF + tables) --------------
+PAPER_DIR = os.path.join(ROOT, "paper")
+if os.path.isdir(PAPER_DIR):
+    app.mount("/paper", StaticFiles(directory=PAPER_DIR), name="paper")
 
 
 # --- serve the built React frontend (lab/web) --------------------------------

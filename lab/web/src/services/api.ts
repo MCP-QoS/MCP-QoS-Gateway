@@ -25,7 +25,12 @@ export const api = {
     stop: () => post('/api/stack/stop'),
   },
   load: {
-    start: (interactive: number, batch: number, background: number) => post('/api/load/start', { interactive, batch, background }),
+    start: (
+      interactive: number,
+      batch: number,
+      background: number,
+      opts?: { duration?: number; seed?: number; pattern?: 'steady' | 'ramp' | 'burst' },
+    ) => post('/api/load/start', { interactive, batch, background, ...(opts ?? {}) }),
     stop: () => post('/api/load/stop'),
   },
   controller: {
@@ -45,4 +50,14 @@ export const api = {
   results: {
     list: (): Promise<{ results: ResultSummary[] }> => get('/api/results'),
   },
+  figures: {
+    list: (): Promise<{ figures: FigureInfo[]; stats_md: string }> => get('/api/figures'),
+  },
 };
+
+export interface FigureInfo {
+  name: string;
+  png: string;
+  pdf: string | null;
+  mtime: number;
+}

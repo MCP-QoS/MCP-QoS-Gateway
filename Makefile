@@ -5,7 +5,18 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean
+.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper
+
+# ---- Paper artifacts (regenerate figures + stats tables from saved results/) --------
+# figures -> paper/figures/*.{pdf,png} ; stats -> paper/tables/evaluation.md
+figures:
+	$(BIN)/python -m analysis.figures --results results --out paper/figures
+
+stats:
+	$(BIN)/python -m analysis.report --results results --out paper/tables/evaluation.md
+
+paper: figures stats
+	@echo "Paper artifacts rebuilt: paper/figures/ + paper/tables/evaluation.md"
 
 # Phase 3 / Gate G3: validate the queueing model (C-B) end-to-end (local PG, saturating regime).
 e6:

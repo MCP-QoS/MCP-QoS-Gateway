@@ -44,26 +44,26 @@ export function BackendNode({ data, id }: NodeProps) {
         fontFamily: 'var(--font-sans)',
       }}
     >
-      <div className="flex items-center justify-between pb-1 border-b border-gray-900">
+      <div className="flex items-center justify-between pb-1 border-b border-border">
         <div className="flex items-center gap-1.5">
-          <Database size={12} className="text-gray-400" />
-          <span className="font-bold text-gray-200 tracking-wide">{d.label}</span>
+          <Database size={12} className="text-muted" />
+          <span className="font-bold text-text tracking-wide">{d.label}</span>
         </div>
         <HeatRing utilization={utilization} color={heatColor} size={8} />
       </div>
 
-      <div className="flex flex-col gap-1 text-[9px] font-mono text-gray-400">
+      <div className="flex flex-col gap-1 text-[9px] font-mono text-muted">
         <div className="flex justify-between">
           <span>Active Reqs</span>
-          <span className="text-gray-200 font-semibold">{activeRequests} / {maxCapacity}</span>
+          <span className="text-text font-semibold">{activeRequests} / {maxCapacity}</span>
         </div>
         <div className="flex justify-between">
           <span>Queue Length</span>
-          <span className={queueLength > 0 ? 'text-amber-400 font-semibold' : 'text-gray-500'}>{queueLength}</span>
+          <span className={queueLength > 0 ? 'text-warning font-semibold' : 'text-muted'}>{queueLength}</span>
         </div>
         <div className="flex justify-between">
           <span>CPU / Mem</span>
-          <span className="text-gray-300 font-semibold">{cpuLoad}% / {memoryLoad}%</span>
+          <span className="text-text font-semibold">{cpuLoad}% / {memoryLoad}%</span>
         </div>
       </div>
 

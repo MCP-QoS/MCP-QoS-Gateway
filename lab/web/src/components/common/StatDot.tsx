@@ -8,10 +8,10 @@ export interface StatDotProps extends React.HTMLAttributes<HTMLSpanElement> {
 const StatDot = React.forwardRef<HTMLSpanElement, StatDotProps>(
   ({ className, status = "idle", ...props }, ref) => {
     const statuses = {
-      online: "bg-green-500",
-      offline: "bg-red-500",
-      warning: "bg-yellow-500",
-      idle: "bg-gray-400 dark:bg-gray-600",
+      online: "bg-success",
+      offline: "bg-danger",
+      warning: "bg-warning",
+      idle: "bg-background-tier",
     }
 
     return (
@@ -21,7 +21,7 @@ const StatDot = React.forwardRef<HTMLSpanElement, StatDotProps>(
         {...props}
       >
         {status === "online" && (
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
         )}
         <span className={cn("relative inline-flex rounded-full h-3 w-3", statuses[status])}></span>
       </span>

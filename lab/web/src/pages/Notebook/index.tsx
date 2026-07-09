@@ -73,7 +73,7 @@ export function Notebook() {
                   borderColor: selectedResult?.file === r.file ? 'var(--accent)' : 'var(--line2)',
                 }}
               >
-                <div className="flex items-center gap-1.5 font-semibold text-gray-200">
+                <div className="flex items-center gap-1.5 font-semibold text-text">
                   <BookOpen size={12} style={{ color: 'var(--accent)' }} />
                   <span className="truncate flex-1">{r.file.replace('.meta.json', '')}</span>
                 </div>
@@ -90,7 +90,7 @@ export function Notebook() {
       <div className="flex-1 flex flex-col overflow-hidden" style={{ background: 'var(--panel2)' }}>
         {/* Top actions bar */}
         <div className="flex items-center justify-between px-5 py-3 border-b shrink-0" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
-          <span className="text-xs font-semibold text-gray-400">Research Paper Artifacts</span>
+          <span className="text-xs font-semibold text-muted">Research Paper Artifacts</span>
           <div className="flex gap-2">
             <button
               onClick={() => handleExport('markdown')}
@@ -121,39 +121,39 @@ export function Notebook() {
           <div className="border-b pb-4" style={{ borderColor: 'var(--line)' }}>
             <h1 className="text-xl font-bold tracking-tight">{mockNotebook.title}</h1>
             <div className="flex flex-wrap gap-x-6 gap-y-2 mt-3 text-xs" style={{ color: 'var(--dim)' }}>
-              <span>Date: <span className="text-gray-300">{mockNotebook.date}</span></span>
-              <span>Commit: <span className="font-mono text-gray-300">{mockNotebook.commit}</span></span>
+              <span>Date: <span className="text-text">{mockNotebook.date}</span></span>
+              <span>Commit: <span className="font-mono text-text">{mockNotebook.commit}</span></span>
             </div>
           </div>
 
           {/* Config card */}
           <div className="grid grid-cols-4 gap-4 p-4 rounded-xl border" style={{ background: 'var(--panel)', borderColor: 'var(--line)' }}>
             <div>
-              <span className="text-[10px] uppercase font-semibold text-gray-400 block">Backend Capacity</span>
+              <span className="text-[10px] uppercase font-semibold text-muted block">Backend Capacity</span>
               <span className="text-xs font-semibold mt-1 block" style={{ color: 'var(--accent)' }}>{mockNotebook.capacity}</span>
             </div>
             <div>
-              <span className="text-[10px] uppercase font-semibold text-gray-400 block">Load Profile</span>
+              <span className="text-[10px] uppercase font-semibold text-muted block">Load Profile</span>
               <span className="text-xs font-semibold mt-1 block" style={{ color: 'var(--batch)' }}>{mockNotebook.load}</span>
             </div>
             <div>
-              <span className="text-[10px] uppercase font-semibold text-gray-400 block">Active Controller</span>
+              <span className="text-[10px] uppercase font-semibold text-muted block">Active Controller</span>
               <span className="text-xs font-semibold mt-1 block" style={{ color: 'var(--int)' }}>{mockNotebook.controller}</span>
             </div>
             <div>
-              <span className="text-[10px] uppercase font-semibold text-gray-400 block">Experiment Seed</span>
-              <span className="text-xs font-semibold mt-1 block font-mono text-gray-300">{mockNotebook.seed}</span>
+              <span className="text-[10px] uppercase font-semibold text-muted block">Experiment Seed</span>
+              <span className="text-xs font-semibold mt-1 block font-mono text-text">{mockNotebook.seed}</span>
             </div>
           </div>
 
           {/* Provenance and Hardware Specs */}
           <div className="p-3 rounded-lg border flex items-center justify-between text-xs" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
-            <div className="flex items-center gap-1.5 text-gray-400">
-              <Cpu size={14} className="text-purple-400" />
+            <div className="flex items-center gap-1.5 text-muted">
+              <Cpu size={14} className="text-controller" />
               <span>Execution Hardware Specs:</span>
-              <span className="text-gray-300 font-medium font-mono">{mockNotebook.hardware}</span>
+              <span className="text-text font-medium font-mono">{mockNotebook.hardware}</span>
             </div>
-            <div className="flex items-center gap-1 text-emerald-400">
+            <div className="flex items-center gap-1 text-interactive">
               <ShieldCheck size={14} />
               <span>Reproducible Run</span>
             </div>
@@ -161,43 +161,43 @@ export function Notebook() {
 
           {/* Metrics section */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Key Performance Indicators</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted mb-3">Key Performance Indicators</h3>
             <div className="grid grid-cols-3 gap-4">
               <div className="p-3 rounded-lg border flex items-center justify-between" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
-                <span className="text-[11px] text-gray-400">Interactive p99</span>
-                <span className="font-bold tabular-nums text-green-400 font-mono">{mockNotebook.metrics.interactiveP99}</span>
+                <span className="text-[11px] text-muted">Interactive p99</span>
+                <span className="font-bold tabular-nums text-interactive font-mono">{mockNotebook.metrics.interactiveP99}</span>
               </div>
               <div className="p-3 rounded-lg border flex items-center justify-between" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
-                <span className="text-[11px] text-gray-400">Batch p99</span>
-                <span className="font-bold tabular-nums text-blue-400 font-mono">{mockNotebook.metrics.batchP99}</span>
+                <span className="text-[11px] text-muted">Batch p99</span>
+                <span className="font-bold tabular-nums text-batch font-mono">{mockNotebook.metrics.batchP99}</span>
               </div>
               <div className="p-3 rounded-lg border flex items-center justify-between" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
-                <span className="text-[11px] text-gray-400">Background Rate</span>
-                <span className="font-bold tabular-nums text-gray-300 font-mono">{mockNotebook.metrics.backgroundRate}</span>
+                <span className="text-[11px] text-muted">Background Rate</span>
+                <span className="font-bold tabular-nums text-text font-mono">{mockNotebook.metrics.backgroundRate}</span>
               </div>
             </div>
           </div>
 
           {/* LaTeX Formulation Model */}
           <div className="p-4 rounded-xl border flex flex-col gap-2 text-xs" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
-            <span className="text-[10px] uppercase font-semibold text-gray-400 block">Analytical Modeling Formulation</span>
-            <div className="font-mono bg-black/30 p-2.5 rounded border border-gray-900 text-purple-300 overflow-x-auto">
+            <span className="text-[10px] uppercase font-semibold text-muted block">Analytical Modeling Formulation</span>
+            <div className="font-mono bg-black/30 p-2.5 rounded border border-border text-controller overflow-x-auto">
               {`V(t) = \\max_{j \\in \\text{Active}} S_j(t)`}
             </div>
-            <span className="text-[10px] text-gray-500">Virtual Time updating rule for WFQ Admission Scheduler.</span>
+            <span className="text-[10px] text-muted">Virtual Time updating rule for WFQ Admission Scheduler.</span>
           </div>
 
           {/* Report Sections */}
           <div className="flex flex-col gap-4 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-200 mb-1.5 flex items-center gap-1.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-text mb-1.5 flex items-center gap-1.5">
                 <FileCode size={13} style={{ color: 'var(--accent)' }} /> Discussion & Analysis
               </h3>
               <p className="pl-4 border-l-2" style={{ borderColor: 'var(--accent)' }}>{mockNotebook.discussion}</p>
             </div>
 
             <div className="mt-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-200 mb-1.5 flex items-center gap-1.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-text mb-1.5 flex items-center gap-1.5">
                 <CheckCircle size={13} style={{ color: 'var(--int)' }} /> Conclusion
               </h3>
               <p className="pl-4 border-l-2" style={{ borderColor: 'var(--int)' }}>{mockNotebook.conclusion}</p>

@@ -1,7 +1,11 @@
 import { create } from 'zustand';
 
+// Single theme: monochrome true-black dark. Kept as a one-value type so callers
+// (and any future themes) still type-check.
+export type Theme = 'dark';
+
 export interface UIState {
-  theme: 'light' | 'dark';
+  theme: Theme;
   activePage: string;
   inspectorTarget: string | null;
   drawerOpen: boolean;
@@ -11,7 +15,7 @@ export interface UIState {
     showLabels: boolean;
   };
 
-  setTheme: (theme: 'light' | 'dark') => void;
+  setTheme: (theme: Theme) => void;
   setActivePage: (page: string) => void;
   setInspectorTarget: (target: string | null) => void;
   setDrawerOpen: (open: boolean) => void;
