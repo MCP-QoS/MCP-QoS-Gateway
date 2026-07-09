@@ -5,7 +5,7 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 e11 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper
+.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 e11 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper handbook
 
 # ---- Paper artifacts (regenerate figures + stats tables from saved results/) --------
 # figures -> paper/figures/*.{pdf,png} ; stats -> paper/tables/evaluation.md
@@ -17,6 +17,21 @@ stats:
 
 paper: figures stats
 	@echo "Paper artifacts rebuilt: paper/figures/ + paper/tables/evaluation.md"
+
+# ---- Research Handbook (render the ~70-page B&W book from handbook/*.md to a PDF) ----
+# Prefers a local WeasyPrint renderer (handbook/build_pdf.py — greyscale stylesheet, no LaTeX;
+# deps: `brew install pango` + `pip install markdown weasyprint`) if present, else falls back
+# to pandoc + a TeX engine. The `report` class is already monochrome. Not committed: the PDF
+# and build_pdf.py are gitignored (regenerable local artifacts).
+handbook:
+	@if [ -f handbook/build_pdf.py ]; then \
+		DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib:$$DYLD_FALLBACK_LIBRARY_PATH $(BIN)/python handbook/build_pdf.py ; \
+	elif command -v pandoc >/dev/null 2>&1 ; then \
+		cd handbook && pandoc 00-front-matter.md vol1-foundations/0*.md vol2-architecture/0*.md \
+			vol3-evaluation/*.md vol4-lab-ops/*.md --toc --toc-depth=2 --number-sections \
+			-V documentclass=report -V geometry:margin=1in -o MCP-QoS-Handbook.pdf && \
+			echo "Handbook rendered: handbook/MCP-QoS-Handbook.pdf" ; \
+	else echo "Need handbook/build_pdf.py (WeasyPrint) or pandoc — see handbook/README.md"; exit 1 ; fi
 
 # Phase 3 / Gate G3: validate the queueing model (C-B) end-to-end (local PG, saturating regime).
 e6:

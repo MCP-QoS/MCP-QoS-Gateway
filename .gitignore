@@ -13,6 +13,10 @@ results/
 *.jsonl
 paper/figures/*.png
 
+# Handbook — local, regenerable artifacts (the Markdown source IS tracked; these are not)
+handbook/MCP-QoS-Handbook.pdf
+handbook/build_pdf.py
+
 # Throwaway local Postgres cluster (make pg-local)
 .localpg/
 
