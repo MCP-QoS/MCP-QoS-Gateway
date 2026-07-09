@@ -40,8 +40,8 @@ const TIER_COLOR: Record<string, string> = {
 
 const edgeStyle = {
   default: { stroke: 'var(--line2)',  strokeWidth: 1.5 },
-  control: { stroke: 'var(--accent)', strokeWidth: 1,   strokeDasharray: '5 4' },
-  tap:     { stroke: 'var(--muted)',  strokeWidth: 1,   strokeDasharray: '3 3' },
+  control: { stroke: 'var(--accent)', strokeWidth: 1,   strokeDasharray: '5 4', opacity: 0.4 },
+  tap:     { stroke: 'var(--muted)',  strokeWidth: 1,   strokeDasharray: '3 3', opacity: 0.35 },
 }
 
 function makeRFNodes() {
@@ -102,9 +102,9 @@ export function DigitalTwin() {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
-        fitViewOptions={{ padding: 0.12 }}
-        minZoom={0.25}
-        maxZoom={2.5}
+        fitViewOptions={{ padding: 0.14, maxZoom: 1 }}
+        minZoom={0.3}
+        maxZoom={2}
         proOptions={{ hideAttribution: true }}
       >
         <Background

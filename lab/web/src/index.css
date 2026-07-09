@@ -54,3 +54,23 @@ body {
 /* React Flow theming hooks */
 .react-flow__attribution { display: none; }
 .react-flow__background { opacity: 0.5; }
+
+/* Zoom / fit controls — default React Flow renders these as white buttons; theme them dark */
+.react-flow__controls {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line2);
+}
+.react-flow__controls-button.react-flow__controls-button {
+  background: var(--panel2) !important;
+  border-bottom: 1px solid var(--line) !important;
+  width: 26px;
+  height: 26px;
+}
+.react-flow__controls-button.react-flow__controls-button:hover { background: var(--panel) !important; }
+.react-flow__controls-button svg { fill: var(--muted) !important; }
+.react-flow__controls-button:hover svg { fill: var(--ink) !important; }
+
+/* MiniMap */
+.react-flow__minimap { border-radius: 8px; }
