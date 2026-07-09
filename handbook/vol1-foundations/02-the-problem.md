@@ -93,6 +93,11 @@ so nearly every call sits in the pool's wait queue behind seven others. The publ
 `paper/figures/f1_degradation.*`, regenerated from saved CSVs (never hand-typed). This is
 Gate **G1** — reproduce the degradation — and it passes for the real cliff.
 
+![Figure F1 — the latency cliff](../assets/f1_degradation.png)
+
+*Figure F1 — E1 degradation (Postgres pool = 8). Interactive p99 is flat below the pool size,
+then climbs steeply once concurrency crosses the knee `N*` — ~12 ms (N=1) → ~1451 ms (N=64).*
+
 ## 2.4 The part that makes it a *QoS* problem: contention migration
 
 Here is the subtlety that byte-level thinking misses. Suppose you *do* put a proxy in front of

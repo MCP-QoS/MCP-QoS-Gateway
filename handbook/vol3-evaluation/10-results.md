@@ -21,6 +21,11 @@ Flat below the pool size, then a steep climb once concurrency crosses `N* = c(1+
 queue-dominated cliff, ~120× across the sweep. Figure F1 (`f1_degradation`); F2 is the interactive
 latency CDF. **Licenses:** *the problem is real and sharp.*
 
+![Figure F2 — interactive latency CDF](../assets/f2_latency_cdf.png)
+
+*Figure F2 — interactive latency CDF. Under load the distribution's tail stretches far past the
+150 ms SLO target, visualizing the cliff as a whole-distribution shift, not just a mean move.*
+
 ## 10.2 E4 — the mechanism protects interactive (C-C)
 
 Run all three tiers concurrently against one proxy + shared backend, once baseline
@@ -98,6 +103,12 @@ being told.** Gate G4 (controller ≥ best static in ≥ 1 regime) **PASSES** �
 static in cliff and uniquely protects interactive in mismatch. **Licenses:** *adaptation without
 foreknowledge — the precise, defensible contribution.* Figure F6 is the headline.
 
+![Figure F6 — QPC vs static placement (headline)](../assets/f6_qpc_vs_static.png)
+
+*Figure F6 (headline) — interactive p99 across both regimes. Baseline blows past the 150 ms SLO
+line in both; the natural static c=8 fails the mismatch regime; QPC holds the SLO in both by
+identifying the pool concurrency online. Error bars are bootstrap 95% CIs.*
+
 ## 10.5 E8 — it scales (Gate G5)
 
 Two validations then extrapolation (Chapter 8): **engine sanity 0.6%** (sim vs. exact MVA),
@@ -108,6 +119,16 @@ API workload grows while Postgres stays isolated (per-backend caps working), and
 noisy neighbour cannot break a victim tier's SLO (tier isolation). Figures F8 (scale), F9
 (utilization). **Licenses:** *the mechanism holds at scales far beyond the physical rig, on a model
 validated to 5.5%.*
+
+![Figure F8 — simulated scale to 2000 agents](../assets/f8_sim_scale.png)
+
+*Figure F8 — simulated scale (twin, validated to 5.5% MAPE). With QoS, interactive compliance
+holds ~100% from 50 to 2000 agents; baseline collapses to ~40%.*
+
+![Figure F9 — per-backend utilization](../assets/f9_utilization.png)
+
+*Figure F9 — per-backend utilization as the workload grows: the bottleneck migrates
+Postgres→external-API while per-backend caps keep the backends isolated.*
 
 ## 10.6 E9 — it survives a capacity shift (C-D, Gate G6)
 
@@ -127,6 +148,12 @@ is also where the SFQ start-tag bug (§6.3.3) was found and fixed, exposed by th
 **Licenses:** *the controller adapts to capacity it was never told changed — the strongest single
 differentiator from reactive baselines.*
 
+![Figure F7 — adaptation under a mid-run capacity shift](../assets/f7_shift_timeline.png)
+
+*Figure F7 — E9 shift timeline. At the cut (C 8→2) both policies spike; static stays elevated
+(SLO fails), while QPC re-identifies the new capacity and recovers. The QPC re-probing transient
+is shown honestly, not airbrushed.*
+
 ## 10.7 E11 — it works on real MCP servers (external validity)
 
 MCP-QoS fronts the *official* `@modelcontextprotocol` filesystem + postgres MCP servers (via the
@@ -144,6 +171,11 @@ real-world grounding (Chapter 3). ⚖️ **Honest scope:** the workload is the r
 generator issuing *real* tool calls — not a live agent *framework* (no API keys; live agents
 aren't reproducible for a p99 table). Figure F10. **Licenses:** *the approach is not an artifact of
 the synthetic server — it works on off-the-shelf MCP servers unchanged.*
+
+![Figure F10 — real off-the-shelf MCP servers](../assets/f10_real_mcp.png)
+
+*Figure F10 — E11 on the official filesystem + postgres MCP servers (real Postgres). MCP-QoS cuts
+interactive p99 ~8× (573→72 ms) and restores the SLO (21%→100%); QPC matches without hand-tuning.*
 
 ## 10.8 The results as one argument
 
