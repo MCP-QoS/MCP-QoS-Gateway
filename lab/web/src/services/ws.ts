@@ -3,40 +3,54 @@ import { useTelemetryStore } from '../store/telemetryStore';
 import { Frame } from '../types';
 
 let socket: WebSocket | null = null;
-let reconnectTimer: any = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let keepAlive: ReturnType<typeof setInterval> | null = null;
+let backoff = 1000; // grows on repeated failure so a down backend doesn't spin the console
 
 export function connectTelemetry() {
-  if (socket) return;
+  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
 
   const url = `${getWsBaseUrl()}/ws/telemetry`;
   socket = new WebSocket(url);
 
+  socket.onopen = () => {
+    backoff = 1000;
+    // Keepalive: the backend's receive loop treats any client message as a no-op ping.
+    // This stops dev proxies / load balancers from idle-closing the socket.
+    if (keepAlive) clearInterval(keepAlive);
+    keepAlive = setInterval(() => {
+      if (socket?.readyState === WebSocket.OPEN) socket.send('ping');
+    }, 15000);
+  };
+
   socket.onmessage = (event) => {
     try {
       const frame: Frame = JSON.parse(event.data);
-      // setFrame handles backpressure internally by keeping only the latest frame 
-      // in the store and maintaining bounded history buffers.
-      useTelemetryStore.getState().setFrame(frame);
-    } catch (e) {
-      console.error('Failed to parse telemetry frame', e);
+      useTelemetryStore.getState().setFrame(frame); // store keeps only the latest + bounded history
+    } catch {
+      /* ignore malformed frame */
     }
   };
 
-  socket.onclose = () => {
+  const cleanupAndReconnect = () => {
+    if (keepAlive) { clearInterval(keepAlive); keepAlive = null; }
     socket = null;
-    clearTimeout(reconnectTimer);
-    reconnectTimer = setTimeout(connectTelemetry, 2000); // auto-reconnect
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connectTelemetry, backoff);
+    backoff = Math.min(backoff * 1.6, 10000);
   };
 
-  socket.onerror = (err) => {
-    console.error('Telemetry WebSocket Error:', err);
-    socket?.close();
-  };
+  socket.onclose = cleanupAndReconnect;
+  socket.onerror = () => { socket?.close(); }; // close → onclose → reconnect (no console spam)
 }
 
 export function disconnectTelemetry() {
-  clearTimeout(reconnectTimer);
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  if (keepAlive) { clearInterval(keepAlive); keepAlive = null; }
   if (socket) {
+    socket.onclose = null; // don't reconnect on an intentional close
     socket.close();
     socket = null;
   }

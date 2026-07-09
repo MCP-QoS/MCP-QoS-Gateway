@@ -15,6 +15,7 @@ import { ControllerNode }     from './nodes/ControllerNode'
 import { ServerNode }         from './nodes/ServerNode'
 import { BackendNode }        from './nodes/BackendNode'
 import { ModeledNode }        from './nodes/ModeledNode'
+import { FlowEdge }           from './edges/FlowEdge'
 import { TelemetryHUD }       from './overlays/TelemetryHUD'
 import { ControllerBadge }    from './overlays/ControllerBadge'
 import { Legend }             from './overlays/Legend'
@@ -29,6 +30,12 @@ const nodeTypes = {
   server:          ServerNode,
   backend:         BackendNode,
   modeled:         ModeledNode,
+}
+
+const edgeTypes = { flow: FlowEdge }
+
+const TIER_COLOR: Record<string, string> = {
+  interactive: '#4ee39b', batch: '#54a6ff', background: '#98a2b3',
 }
 
 const edgeStyle = {
@@ -59,13 +66,19 @@ function makeRFEdges() {
   return TOPOLOGY_EDGES.map(e => {
     const type = (e.type ?? 'default') as 'default' | 'control' | 'tap'
     const style = edgeStyle[type]
+    // default + animated → the custom FlowEdge with travelling packets, coloured by tier.
+    const isFlow = type === 'default' && (e.animated ?? false)
     return {
       id: e.id,
       source: e.source,
       target: e.target,
-      animated: e.animated ?? false,
+      sourceHandle: e.sourceHandle,
+      targetHandle: e.targetHandle,
+      type: isFlow ? 'flow' : undefined,
+      animated: !isFlow && (e.animated ?? false),
       style,
-      markerEnd: type === 'default' ? {
+      data: isFlow ? { color: e.tier ? TIER_COLOR[e.tier] : 'var(--accent)' } : undefined,
+      markerEnd: type === 'default' && !isFlow ? {
         type: MarkerType.ArrowClosed,
         color: style.stroke,
         width: 10,
@@ -87,6 +100,7 @@ export function DigitalTwin() {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         fitView
         fitViewOptions={{ padding: 0.12 }}
         minZoom={0.25}

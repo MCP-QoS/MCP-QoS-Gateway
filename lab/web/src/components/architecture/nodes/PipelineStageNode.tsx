@@ -44,10 +44,10 @@ export function PipelineStageNode({ data, id }: NodeProps) {
         <span className="text-[10px] tabular-nums" style={{ color: 'var(--muted)' }}>p99 {p99.toFixed(0)} ms</span>
       )}
       {waiting > 0 && <QueueStack waiting={waiting} />}
-      <Handle type="target" position={Position.Left}  style={{ opacity: 0 }} />
-      <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
+      <Handle type="target" position={Position.Left}   id="in"     style={{ opacity: 0 }} />
+      <Handle type="source" position={Position.Right}  id="out"    style={{ opacity: 0 }} />
       <Handle type="source" position={Position.Bottom} id="bottom" style={{ opacity: 0 }} />
-      <Handle type="target" position={Position.Bottom} id="btarget" style={{ opacity: 0 }} />
+      <Handle type="target" position={Position.Top}    id="top-in" style={{ opacity: 0 }} />
     </div>
   )
 }

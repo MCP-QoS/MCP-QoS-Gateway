@@ -41,13 +41,13 @@ export const TOPOLOGY_EDGES: TopologyEdge[] = [
   { id: 'e-bat-gw', source: 'batch',       target: 'gateway', type: 'default', animated: true, tier: 'batch' },
   { id: 'e-bgt-gw', source: 'background',  target: 'gateway', type: 'default', animated: true, tier: 'background' },
 
-  // gateway → QoS stages (Classifier → WFQ → Admission)
-  { id: 'e-gw-cls',  source: 'gateway',    target: 'classifier', type: 'default', animated: true },
-  { id: 'e-cls-wfq', source: 'classifier', target: 'wfq',        type: 'default', animated: true },
-  { id: 'e-wfq-adm', source: 'wfq',        target: 'admission',  type: 'default', animated: true },
+  // gateway → QoS stages, flowing straight DOWN the pipeline (bottom → top handles)
+  { id: 'e-gw-cls',  source: 'gateway',    target: 'classifier', targetHandle: 'in',     type: 'default', animated: true },
+  { id: 'e-cls-wfq', source: 'classifier', target: 'wfq',        sourceHandle: 'bottom', targetHandle: 'top-in', type: 'default', animated: true },
+  { id: 'e-wfq-adm', source: 'wfq',        target: 'admission',  sourceHandle: 'bottom', targetHandle: 'top-in', type: 'default', animated: true },
 
   // admission → runtime → tools
-  { id: 'e-adm-srv',  source: 'admission',  target: 'mcp_server',   type: 'default', animated: true },
+  { id: 'e-adm-srv',  source: 'admission',  sourceHandle: 'out', target: 'mcp_server',   type: 'default', animated: true },
   { id: 'e-srv-pg',   source: 'mcp_server', target: 'postgres',     type: 'default', animated: true },
   { id: 'e-srv-api',  source: 'mcp_server', target: 'external_api', type: 'default', animated: true },
   { id: 'e-srv-fs',   source: 'mcp_server', target: 'fs',           type: 'default', animated: true },
@@ -56,9 +56,9 @@ export const TOPOLOGY_EDGES: TopologyEdge[] = [
   { id: 'e-srv-search', source: 'mcp_server', target: 'search', type: 'default' },
 
   // Adaptive Controller steers WFQ + Admission (control), tapping Admission's telemetry
-  { id: 'e-ctrl-wfq', source: 'controller', target: 'wfq',        type: 'control' },
-  { id: 'e-ctrl-adm', source: 'controller', target: 'admission',  type: 'control' },
-  { id: 'e-adm-ctrl', source: 'admission',  target: 'controller', type: 'tap' },
+  { id: 'e-ctrl-wfq', source: 'controller', sourceHandle: 'top', target: 'wfq',       targetHandle: 'in', type: 'control' },
+  { id: 'e-ctrl-adm', source: 'controller', sourceHandle: 'top', target: 'admission', targetHandle: 'in', type: 'control' },
+  { id: 'e-adm-ctrl', source: 'admission',  sourceHandle: 'bottom', target: 'controller', targetHandle: 'ttarget', type: 'tap' },
 ]
 
 export const TOPOLOGY: Topology = {
