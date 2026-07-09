@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="MCP-QoS" width="120" />
+  <img src="lab/web/public/logo.png" alt="MCP-QoS" width="120" />
 </p>
 
 # MCP-QoS — Cross-Layer QoS Placement for MCP Tool Serving
