@@ -19,12 +19,18 @@ Placement Controller for Model Context Protocol Tool Serving under Multi-Agent L
 
 ## What runs today
 - **Stateless reference MCP server** (`mcp_servers/reference_server.py`) — JSON-RPC
-  `tools/call` with configurable-latency tools and effect classes.
-- **MCP-QoS proxy** (`dataplane/proxy.py`) — classifier + per-component latency
-  decomposer + forwarder. Token bucket / WFQ / backend admission are explicit
-  PASS-THROUGH stubs (Phases 2–3).
-- **Load generator** (`load_generator/runner.py`) — N concurrent agents, tier
-  profiles, CSV + p50/p95/p99 summary (E1 driver).
+  `tools/call` with real backends (Postgres, API stub) or configurable-latency fallbacks.
+- **MCP-QoS proxy** (`dataplane/proxy.py`) — payload-semantic classifier + per-component
+  latency decomposer + **virtual-time WFQ/SFQ scheduler + per-backend admission** +
+  runtime `/control` API (all implemented; `qos_enabled` toggles enforcement).
+- **Control plane** — online estimator + queueing model + placement optimizer + the
+  **QoS Placement Controller** (`control/`), which identifies backend capacity by probing
+  and re-places QoS online.
+- **Simulator** — calibrated SimPy digital twin (`simulator/`), validated to the rig (G5).
+- **Research Lab** — React app (`lab/web/`) + FastAPI backend (`lab/server.py`).
+- **Paper pipeline** — `analysis/` + `make paper` regenerates all figures + stats from
+  saved `results/`.
+- **Load generators** — `load_generator/` (async + one-process-per-agent for measured runs).
 
 ## Quick start (single machine, no Docker)
 ```bash
@@ -200,17 +206,32 @@ exposed (interactive protection is now correct under high-rate floods, not just 
 which also sharpened the E7 result (QPC now delivers the best interactive p99 of any policy in
 the hard mismatch regime).
 
+## Paper artifacts (figures + statistics)
+Everything the paper cites is **generated from saved data** — no screenshots, no hand-typed
+numbers:
+```bash
+make paper       # → paper/figures/*.{pdf,png} + paper/tables/evaluation.md
+make figures     # figures only     make stats   # stats table only
+python -m experiments.repeat --exp e7 --reps 5   # multi-rep across-run CIs (needs testbed)
+```
+`analysis/stats.py` (bootstrap CIs, Mann–Whitney U, Cliff's δ), `analysis/figures.py` (6
+publication figures, warmup-honest), `analysis/report.py` (evaluation table),
+`experiments/repeat.py` (multi-rep runner). See [`docs/07-experiments-and-gates.md`](docs/07-experiments-and-gates.md).
+
 ## Research Laboratory
 A control center for the whole project — boot the stack, drive load, run the controller,
-inject failures, launch the gate experiments, and watch everything live in one browser page
-(dependency-light: a FastAPI backend + a self-contained vanilla-JS page, no npm/build):
+inject failures, launch experiments, **design QoS pipelines**, and watch everything live.
+It's a **React app** (`lab/web/`: React + TypeScript + Vite + Tailwind + React Flow) served by
+a FastAPI backend:
 ```bash
-make lab        # then open http://127.0.0.1:8100
+make lab-build && make lab     # serve UI + telemetry at http://127.0.0.1:8100
+make lab-web                   # or: Vite dev server on :5175 (hot reload)
 ```
-Live architecture canvas with animated per-tier request dots, click-through node internals
-(WFQ weights, admission caps + queue depth, controller probe state), rolling telemetry
-(interactive p99 vs SLO, throughput, gate occupancy), one-click experiments with streamed
-console output, and a results notebook. See [`docs/13-research-lab.md`](docs/13-research-lab.md).
+Pages: **Dashboard** (live KPIs + harness actuations), **Digital Twin** (React-Flow topology +
+telemetry HUD + controller inspector), **Workflow Studio** (n8n-style drag-connect editor →
+Compile & Deploy → live-sync → experiment runner → controller inspector), **Results** (the
+generated figures + stats + saved results). Single monochrome theme. See
+[`docs/13-research-lab.md`](docs/13-research-lab.md).
 
 ## Full stack (alternative)
 ```bash
@@ -224,11 +245,16 @@ mcp_servers/ stateless reference MCP server(s)
 load_generator/ tier profiles + async runner (E1) + multi-process runner (mp_runner.py)
 control/     control plane: estimator + queueing model + optimizer + QPC/MPC controller
 simulator/   calibrated discrete-event twin: des_model + calibrate + sweeps (Phase 5, C-E)
-lab/         Research Laboratory: FastAPI backend + self-contained web control center
-analysis/    figure/table generation from traces (plot_degradation, e4_compare)
+lab/         Research Lab: FastAPI backend (server.py) + React app (web/)
+analysis/    paper pipeline: stats.py, figures.py, report.py (+ legacy plot_degradation, e4_compare)
+experiments/ e1/e4/e6/e7/e8/e9 gate harnesses + repeat.py (multi-rep statistics runner)
+paper/       generated figures/ (PDF+PNG) + tables/ (evaluation.md) — rebuilt by `make paper`
 deploy/      Dockerfile, compose, k8s/helm (added per phase)
 scripts/     smoke_test.py (G0), validate_model.sh (G3), run_e7.sh (G4), validate_sim.sh (G5), run_e9.sh (G6)
 ```
+
+See [`CLAUDE.md`](CLAUDE.md) for the full from-scratch-to-deep project reference, and
+[`docs/14-related-work.md`](docs/14-related-work.md) for the scoop-check + novelty positioning.
 
 ## Roadmap (gates)
 G0 stateless round-trip ✓ · G1 reproduce known characterization (real cliff shown;

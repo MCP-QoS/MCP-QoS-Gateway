@@ -52,12 +52,32 @@ contextual-bandit comparison the plan lists as optional is left as future work.
 
 ## What's next: Phase 8 — write-up + artifact (Gate G7)
 
-The critical path is complete (P0–P5) and both stretch demonstrations that build on it (P6 shift,
-P7 sweeps via the simulator) are in place. What remains for submission: the formal statistics pass
-(3–5 reps, randomized order, bootstrap CIs, Mann–Whitney U, Cliff's δ), the pre-submission
-scoop-check re-run, the Helm artifact, and the thesis/paper. The single-class placement-model gap
-(the multi-class closed-network model that lets `optimizer.solve(search_caps=True)` switch on)
-remains the main open modeling item.
+The critical path is complete (P0–P5) and both stretch demonstrations (P6 shift, P7 sweeps via
+the simulator) are in place. The **paper pipeline is now built** — figures and statistics are
+generated from saved `results/` with `make paper` (see
+[07 — Experiments & Gates](07-experiments-and-gates.md#paper-artifacts)):
+
+- `analysis/stats.py` — bootstrap CIs, Mann–Whitney U, Cliff's δ, Wilson/t CIs, MAPE.
+- `analysis/figures.py` → `paper/figures/*.{pdf,png}` (6 publication figures, measured/post-warmup
+  windows matching the gates).
+- `analysis/report.py` → `paper/tables/evaluation.md` (per-policy p99 + CIs, compliance, objective J).
+- `experiments/repeat.py` — the multi-rep runner + aggregator (randomized policy order per rep →
+  mean ± t-CI); the *run* phase needs the testbed.
+
+What remains for submission:
+1. **Statistics reps** — run `experiments/repeat.py --exp e7 --reps 5` and `--exp e9 --reps 5`
+   on the testbed for across-run CIs, then `make paper`.
+2. **The paper/thesis** — no `.tex` yet; figures + `evaluation.md` are ready to drop in.
+3. **Related Work + scoop-check** — a first sweep is done (2025–2026: HiveMind, AgentRM, CONCUR,
+   SLOs-Serve, HexAGenT, Aequitas, FairBatching); see [14 — Related Work](14-related-work.md) for
+   the neighbourhood, the precise defensible delta, and the required **HiveMind head-to-head**.
+   Re-run right before submission.
+4. **Artifact** — Helm/Docker packaging; the repo already reproduces figures/tables via `make paper`.
+
+Open modeling item: the single-class placement-model gap (the multi-class closed-network model
+that lets `optimizer.solve(search_caps=True)` switch on). Deferred, non-blocking. **Semantic
+elision** (a third QoS lever using MCP effect semantics) is scoped as future work / Paper 2 —
+see [14 — Related Work](14-related-work.md#semantic-elision--deferred-future-work--paper-2).
 
 ## Known limitations (carried forward honestly)
 

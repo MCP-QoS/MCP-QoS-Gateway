@@ -79,22 +79,28 @@ Two cross-cutting narrower claims recur in the code as `CN2` (payload-semantic v
 
 ## Honest novelty position
 
-This is deliberately *not* overclaimed. The plan tracks what is already known and not
-re-claimed:
+The agent-serving / agent-QoS space filled up fast in 2025–2026, so the novelty is a
+**precise delta**, not the broad topic. A scoop-check (see [14 — Related Work](14-related-work.md))
+found close neighbours — **HiveMind** (arXiv:2604.17111), AgentRM, CONCUR (transparent proxies
+that *reactively* admit/backpressure concurrent agents on a shared API), **SLOs-Serve** /
+HexAGenT / FairBatching (SLO-aware serving at the LLM/GPU layer), and **Aequitas** (SIGCOMM'22,
+WFQ+admission for RPC SLOs). What is therefore **not** claimed novel:
 
-- **WFQ / WF2Q+** virtual-time fair queuing is textbook (Parekh–Gallager); used here for
-  internal correctness, not claimed novel.
-- **Token bucket** rate policing is classic.
-- **Load-dependent Mean Value Analysis** for closed queueing networks is textbook
-  (Reiser–Lavenberg); its value here is that it predicts *this* system's cliff within a
-  bounded error and is fast enough to call inside the controller loop.
-- Opaque request scheduling exists (e.g. HiveMind-style API-layer schedulers); the honest
-  comparison is *payload-semantic vs opaque*, not "first scheduler."
+- **WFQ / SFQ** virtual-time fair queuing (Parekh–Gallager; Aequitas) — building block.
+- **Token bucket** rate policing — classic.
+- **Load-dependent MVA** for closed networks (Reiser–Lavenberg) — textbook; its value here is
+  predicting *this* system's cliff within a bounded error, fast enough to call in the loop.
+- **Admission / priority scheduling for agent contention** — HiveMind/AgentRM/CONCUR do this.
+- **"First QoS for MCP"** — the space is active; do not claim it.
 
-The defensible novelty is the **cross-layer placement controller (C-A)** plus the
-**model (C-B)** applied to the MCP tool layer, with the payload-semantic data plane (C-C)
-as the enabling mechanism. The plan mandates a pre-submission scoop-check; claims are
-hedged accordingly.
+The **defensible novelty** is the specific *combination*, unclaimed at the MCP tool layer:
+cross-layer QoS **placement** (C-A) + **online backend-capacity identification by active
+probing** (C-A′/C-D, the strongest differentiator — neighbours are reactive, not identifying) +
+the calibrated **model/twin** (C-B/C-E) + **runtime adaptation under capacity shift**, with the
+payload-semantic data plane (C-C) as the enabler. The one-sentence claim, plus per-paper deltas
+and the required HiveMind head-to-head, live in [14 — Related Work](14-related-work.md).
+Semantic *elision* (a third lever using MCP effect semantics) is deferred there as future work
+(Paper 2), not this paper's headline.
 
 ## Where to go next
 

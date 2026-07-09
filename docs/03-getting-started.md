@@ -117,11 +117,20 @@ the primary dev loop. See [`../docker-compose.yml`](../docker-compose.yml).
 | `make e1` | E1 degradation sweep + F1 table |
 | `make e6` | Gate G3 queueing-model validation (self-contained) |
 | `make e7` | Gate G4 controller vs static (self-contained) |
+| `make e8` | Gate G5 simulator validation (engine sanity + sim-vs-rig) |
+| `make e9` | Gate G6 adaptation under a mid-run capacity shift |
+| `make sim` | Large-scale simulator sweeps → `results/sim_*.csv` |
 | `make pg` | Start + seed Postgres in Docker (`:5433`) |
 | `make pg-down` | Stop the Docker Postgres |
 | `make pg-local` | Start + seed a Docker-free local Postgres cluster (`:5433`) |
 | `make pg-local-down` | Stop and remove the local cluster |
 | `make api` | Run the rate-limited API stub (`:8002`) |
+| `make lab-build` | Build the React lab (`lab/web` → `dist`) |
+| `make lab` | Serve the built lab UI + telemetry at `http://127.0.0.1:8100` |
+| `make lab-web` | Vite dev server (hot reload) on `:5175`, proxies `/api /ws /paper` → backend |
+| `make figures` | Regenerate `paper/figures/*.{pdf,png}` from saved `results/` |
+| `make stats` | Regenerate `paper/tables/evaluation.md` (bootstrap CIs, MWU, Cliff's δ) |
+| `make paper` | `figures` + `stats` (all paper artifacts) |
 | `make clean` | Remove `.venv`, `results`, caches |
 
 ## Troubleshooting

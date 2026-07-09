@@ -24,8 +24,12 @@ something in five minutes, jump to [03 — Getting Started](03-getting-started.m
 | 10 | [Roadmap](10-roadmap.md) | Phase plan, gate status, risks, future work |
 | 11 | [Simulator](11-simulator.md) | The SimPy twin (C-E): model, validation (Gate G5), large-scale sweeps |
 | 12 | [Learning Under Shift](12-learning-under-shift.md) | Adaptation to a mid-run capacity shift (C-D, Gate G6) |
-| 13 | [Research Laboratory](13-research-lab.md) | The live control center: `make lab` — canvas, telemetry, experiments |
+| 13 | [Research Laboratory](13-research-lab.md) | The React control center: Dashboard, Digital Twin, Workflow Studio, Results |
+| 14 | [Related Work](14-related-work.md) | Scoop-check (HiveMind, AgentRM, …), the defensible novelty delta, elision deferred |
 | — | [Glossary](glossary.md) | WFQ, MVA, tiers, effect class, the knee, and other terms |
+
+> Also at the repo root: [`../CLAUDE.md`](../CLAUDE.md) — a single from-scratch-to-deep reference,
+> and [`../MCP-QoS_Implementation_Plan.md`](../MCP-QoS_Implementation_Plan.md) — the full plan.
 
 ## Project status at a glance
 
@@ -42,8 +46,12 @@ load generator → runtime-controllable proxy (classify + decompose + WFQ/admiss
         large-scale sweeps the single node can't reach.
 ```
 
-See [10 — Roadmap](10-roadmap.md) for the gate ledger and what comes next (P6 — learning
-under distribution shift).
+Also built: the **React Research Lab** (`lab/web/`, see [13](13-research-lab.md)) and the
+**paper pipeline** — `make paper` regenerates all figures + the statistics table from saved
+`results/` (`analysis/`, `experiments/repeat.py`). A first **scoop-check** is done ([14](14-related-work.md)).
+
+**Remaining (P8 / G7):** across-run statistics reps + the paper write-up. See
+[10 — Roadmap](10-roadmap.md) for the gate ledger and next steps.
 
 ## Source of truth
 

@@ -228,5 +228,38 @@ Driver: [`scripts/run_e9.sh`](../scripts/run_e9.sh) (`make e9`). Env: `C_HI`, `C
 - The controller writes a per-interval JSONL decision log (`results/qpc_log_<regime>.jsonl`)
   that explains every placement move (probe phase, estimates, proposal, action).
 - The plan calls for 3–5 reps, randomized order, fixed seeds, bootstrap 95% CIs, Mann–Whitney
-  U, and Cliff's δ for the thesis-grade evaluation; the current harness runs single reps with
-  fresh-backend isolation.
+  U, and Cliff's δ for the thesis-grade evaluation. The **statistics primitives and the
+  multi-rep runner now exist** (below); the last step is running the reps on the testbed.
+
+## Paper artifacts
+
+Everything the paper cites is regenerated from saved `results/` — no screenshots, no
+hand-typed numbers. One command rebuilds it all:
+
+```bash
+make paper       # → paper/figures/*.{pdf,png} + paper/tables/evaluation.md
+make figures     # figures only
+make stats       # the evaluation statistics table only
+```
+
+- **`analysis/stats.py`** — non-parametric rigor: bootstrap percentile/mean CIs, Wilson
+  proportion CIs, Student-t CI, **Mann–Whitney U**, **Cliff's δ** (+ magnitude), MAPE.
+- **`analysis/figures.py`** → `paper/figures/` — F1 cliff, F2 interactive latency CDF,
+  **F6 QPC-vs-static (headline)**, F7 shift timeline, F8 sim scale, F9 utilization. Serif paper
+  style, colourblind-safe palette, bootstrap-CI error bars. **Uses the measured (post-warmup)
+  window matching the gates** — including warmup inflates QPC's p99 by the probing transient.
+- **`analysis/report.py`** → `paper/tables/evaluation.md` — per-policy/tier p99 (bootstrap CI),
+  SLO compliance (Wilson CI), objective J, Mann–Whitney significance + Cliff's δ.
+- **`experiments/repeat.py`** — the multi-rep runner: wraps the gate scripts, **randomizes
+  policy order per rep**, snapshots each rep under `results/reps/…`, and aggregates to **mean ±
+  Student-t 95% CI** over reps. The *run* phase needs the testbed; the *aggregate* phase runs
+  anywhere.
+
+```bash
+python -m experiments.repeat --exp e7 --reps 5        # run + aggregate on the testbed
+python -m experiments.repeat --exp e9 --reps 5
+python -m experiments.repeat --exp e7 --aggregate-only # tables from existing reps
+```
+
+The **Results page** of the [Research Lab](13-research-lab.md) serves these figures + the stats
+table + the saved results list (`/api/figures`).
