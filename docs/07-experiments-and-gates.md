@@ -27,6 +27,8 @@ test them, how to run each, and the current results.
 | **E7** | RQ3 / C-A | QPC controller vs static placements across regimes | F6 (headline) |
 | **E8** | RQ7 / C-E | Simulator calibrated + validated to the rig, then large-scale sweeps | F8, F9 |
 | **E9** | RQ6 / C-D | QPC vs static across a mid-run capacity shift (adaptation) | F7 |
+| **E11** | external validity | MCP-QoS in front of the *official* filesystem + postgres MCP servers | F10 |
+| **E12** | external validity / C-A | QPC identifies the off-the-shelf server's *own* pool capacity blind | F11 |
 
 (E2/E5 are further model-validation and contention-migration experiments planned for later
 phases; see the plan §8.)
@@ -248,6 +250,47 @@ keys; live agents aren't reproducible for a p99 table). See [14 — Related Work
 Driver: [`scripts/run_e11.sh`](../scripts/run_e11.sh) (`make e11`; needs Node/npx + local Postgres).
 Env: `I`, `B`, `BG`, `HEAVY`, `DURATION`, `WARMUP`.
 
+## E12 — blind capacity identification on a real MCP server (external validity, C-A)
+
+E11 shows MCP-QoS *works* on real servers, but there the Postgres pool was one **we** configured.
+E12 removes even that. The ground-truth limit is the off-the-shelf
+`@modelcontextprotocol/server-postgres`'s **own** pool: it builds `new pg.Pool({connectionString})`
+with no `max`, so node-pg's default `max=10` governs. **The controller is never told this.** This is
+the sharpest test of the headline contribution (C-A): does the QPC identify a backend's real
+concurrency *online, by probing*, on hardware it has never seen?
+
+Two independent measurements pin the answer:
+
+- **Ground-truth knee (the sweep)** — [`experiments/e12_blind_id.py`](../experiments/e12_blind_id.py)
+  `--sweep` drives a saturating batch `pg_sleep` load through the proxy and, for a fine grid of
+  per-backend admission caps, measures backend throughput `X(cap)` from `/control/state`. Below the
+  real pool the *gate* binds and `X` rises ~linearly with the cap; at/above the pool the *real
+  backend* binds and `X` flattens. The knee sits at **c ≈ 10** — node-pg's default, recovered without
+  reading its docs.
+- **Blind probe** — the QPC (run by the E11 `qpc` policy), told only `budget_cap=32`, descends the
+  cap and settles at the smallest lossless cap it can enforce: **c = 8**.
+
+**Result:**
+
+| Quantity | Value |
+|---|--:|
+| Real pool (node-pg default, unconfigured) | c = 10 |
+| Controller's only hint (`budget_cap`) | 32 |
+| Independent swept knee `X(cap)` | c ≈ 10 |
+| **Blind probe — settled/enforced cap** | **c = 8** |
+
+The blind identification lands **20% below ground truth — a conservative, SLO-safe undershoot** (it
+protects the latency-critical tier instead of over-admitting into the real pool), and the sweep
+confirms the true knee is exactly where node-pg's default puts it. Honest scope: the headline is the
+probe's *actuated settled cap* (stable across runs); `estimator.capacity_est` (a secondary diagnostic
+that flips at its 0.80 ratio threshold when the true knee falls between grid points) reads 32 here and
+is **recorded, not claimed**. Figure **F11**.
+
+Driver: [`scripts/run_e12.sh`](../scripts/run_e12.sh) (`make e12`; needs Node/npx + local Postgres) —
+stacks up PG + bridge + real MCP servers, runs the blind QPC pass, sweeps the knee, then emits F11 and
+prints the verdict. `python -m experiments.e12_blind_id --rebuild` recomputes F11's meta from saved
+results with no stack up.
+
 ## Reproducibility
 
 - All experiments write CSV + JSON metadata to `results/` (gitignored).
@@ -273,9 +316,10 @@ make stats       # the evaluation statistics table only
 - **`analysis/stats.py`** — non-parametric rigor: bootstrap percentile/mean CIs, Wilson
   proportion CIs, Student-t CI, **Mann–Whitney U**, **Cliff's δ** (+ magnitude), MAPE.
 - **`analysis/figures.py`** → `paper/figures/` — F1 cliff, F2 interactive latency CDF,
-  **F6 QPC-vs-static (headline)**, F7 shift timeline, F8 sim scale, F9 utilization. Serif paper
-  style, colourblind-safe palette, bootstrap-CI error bars. **Uses the measured (post-warmup)
-  window matching the gates** — including warmup inflates QPC's p99 by the probing transient.
+  **F6 QPC-vs-static (headline)**, F7 shift timeline, F8 sim scale, F9 utilization, F10 real MCP
+  servers (E11), F11 blind capacity identification (E12). Serif paper style, colourblind-safe
+  palette, bootstrap-CI error bars. **Uses the measured (post-warmup) window matching the gates** —
+  including warmup inflates QPC's p99 by the probing transient.
 - **`analysis/report.py`** → `paper/tables/evaluation.md` — per-policy/tier p99 (bootstrap CI),
   SLO compliance (Wilson CI), objective J, Mann–Whitney significance + Cliff's δ.
 - **`experiments/repeat.py`** — the multi-rep runner: wraps the gate scripts, **randomizes
