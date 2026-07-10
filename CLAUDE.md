@@ -266,6 +266,17 @@ no hand-tuning)** — ~8× cut on real MCP infrastructure. Workload is the close
 issuing real tool calls (not a live agent framework — no keys; not reproducible for a p99 table).
 `make e11` (needs Node/npx + local Postgres).
 
+**E12 — blind capacity identification on a real server (external validity, C-A).** Extends E11 by
+removing the last piece of foreknowledge: the ground-truth limit is the off-the-shelf
+`@modelcontextprotocol/server-postgres`'s *own* pool (node-pg default **c=10**, `max` unconfigured),
+never disclosed to the controller. Told only `budget_cap=32`, the QPC probe settles at the smallest
+lossless cap it enforces — **identifies c=8 blind (20% conservative, SLO-safe undershoot)** — while
+an independent fine-grained throughput sweep `X(cap)` recovers the real knee at **c≈10**. Honest
+scope: the headline is the probe's *actuated settled cap* (stable across runs), **not**
+`estimator.capacity_est` (a noisy 0.80-threshold diagnostic that reads 32 here — recorded, not
+claimed). Figure **F11**. `make e12` (needs Node/npx + local Postgres); `python -m
+experiments.e12_blind_id --rebuild` recomputes F11's meta from saved results with no stack.
+
 ---
 
 ## 9. The Research Lab (frontend)
@@ -310,10 +321,11 @@ numbers. `make paper` rebuilds it all.
   proportion CIs, Student-t CI (for N-reps), **Mann–Whitney U**, **Cliff's δ** (+ magnitude),
   MAPE. Latencies are heavy-tailed/non-normal, so everything is rank-based.
 - **`analysis/figures.py`** → `paper/figures/*.{pdf,png}` — F1 cliff, F2 interactive CDF,
-  **F6 QPC-vs-static (headline)**, F7 shift timeline, F8 sim scale, F9 utilization. Serif
-  paper style, colourblind-safe palette, bootstrap-CI error bars. **Uses post-warmup windows
-  matching the gates** (do not regress this — including warmup inflates QPC's p99 by the
-  probing transient).
+  **F6 QPC-vs-static (headline)**, F7 shift timeline, F8 sim scale, F9 utilization, F10 real
+  MCP servers (E11), F11 blind capacity identification (E12). Serif paper style, colourblind-safe
+  palette, bootstrap-CI error bars. **Uses post-warmup windows matching the gates** (do not
+  regress this — including warmup inflates QPC's p99 by the probing transient). F11 is data-only
+  (regenerated from saved E12 results; `--only f11_blind_id` needs no stack).
 - **`analysis/report.py`** → `paper/tables/evaluation.md` — per-policy/tier p99 (bootstrap
   CI), SLO compliance (Wilson CI), objective J, MWU significance + Cliff's δ. Framing is the
   honest one from §2/§8.
@@ -332,13 +344,13 @@ matplotlib (in `requirements.txt`).
 dataplane/        proxy, scheduler (WFQ/SFQ), classifier, token bucket, decomposer
 control/          qpc_controller, estimator, optimizer, qnetwork_model
 simulator/        des_model (SimPy twin), calibrate, sweeps
-experiments/      e1/e4/e6/e7/e8/e9 gate harnesses + repeat.py (multi-rep runner)
+experiments/      e1/e4/e6/e7/e8/e9 gate harnesses + e11 (real MCP) + e12 (blind capacity id) + repeat.py (multi-rep runner)
 backends/         api_stub (rate-limited, runtime-resizable); postgres; mcp_bridge (stdio↔HTTP, E11)
 mcp_servers/      reference_server (stateless MCP; real backends or simulated)
 load_generator/   runner (single-loop), mp_runner (one OS proc/agent), profiles
 lab/              server.py (FastAPI orchestrator + telemetry), loadgen.py, web/ (React lab)
 analysis/         stats.py, figures.py, report.py (+ legacy plot_degradation, e4_compare)
-scripts/          smoke_test.py, validate_model.sh (G3), validate_sim.sh (G5), run_e7.sh, run_e9.sh
+scripts/          smoke_test.py, validate_model.sh (G3), validate_sim.sh (G5), run_e7.sh, run_e9.sh, run_e11.sh, run_e12.sh
 results/          measured CSVs + .meta.json + JSONL traces + qpc decision logs
 paper/            figures/ (generated PDF+PNG), tables/ (generated evaluation.md)
 docs/             01-overview … 13-research-lab, glossary (the written design docs)

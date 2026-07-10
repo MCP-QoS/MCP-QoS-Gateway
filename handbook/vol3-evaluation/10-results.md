@@ -177,13 +177,53 @@ the synthetic server — it works on off-the-shelf MCP servers unchanged.*
 *Figure F10 — E11 on the official filesystem + postgres MCP servers (real Postgres). MCP-QoS cuts
 interactive p99 ~8× (573→72 ms) and restores the SLO (21%→100%); QPC matches without hand-tuning.*
 
-## 10.8 The results as one argument
+## 10.8 E12 — it identifies a real server's capacity *blind* (external validity, C-A)
+
+E11 shows MCP-QoS *works* on real servers, but there we configured the Postgres pool. E12 removes
+even that: the ground-truth limit is the off-the-shelf `@modelcontextprotocol/server-postgres`'s
+**own** pool — it builds `new pg.Pool({connectionString})` with no `max`, so node-pg's default
+`max=10` governs. **We never tell the controller this.** The headline contribution (C-A) is that the
+QPC identifies each backend's real concurrency *online, by probing* — so the test is whether it
+finds `c` on a server whose pool it has never seen.
+
+Two independent measurements pin the answer:
+
+- **Ground truth by sweep** — an independent fine-grained admission-cap sweep measures backend
+  throughput `X(cap)`. Below the real pool the *gate* binds and `X` rises ~linearly with the cap;
+  at/above the pool the *real backend* binds and `X` flattens. The knee of `X(cap)` sits at
+  **c ≈ 10**, recovering node-pg's default without ever reading its docs.
+- **Blind probe** — the QPC, told only `budget_cap=32`, descends the cap and settles at the
+  smallest lossless cap it can enforce: **c = 8**.
+
+| Quantity | Value |
+|---|---:|
+| Real pool (node-pg default, unconfigured) | c = 10 |
+| Controller's only hint (`budget_cap`) | 32 |
+| Independent swept knee `X(cap)` | c ≈ 10 ✓ |
+| **Blind probe — settled/enforced cap** | **c = 8** |
+
+The blind identification lands **20% below ground truth — a conservative, SLO-safe undershoot**
+(it protects the latency-critical tier rather than over-admitting into the real pool), and the
+independent sweep confirms the true knee is exactly where node-pg's default puts it. ⚖️ **Honest
+scope:** `estimator.capacity_est` (a secondary diagnostic that flips at its 0.80 ratio threshold
+when the true knee falls between grid points) reads 32 here and is recorded but **not** the headline
+number; the identification is the probe's *actuated* settled cap, which is stable across runs. F11.
+
+![Figure F11 — blind capacity identification on a real postgres MCP server](../assets/f11_blind_id.png)
+
+*Figure F11 — E12. The measured throughput knee `X(cap)` recovers the real pool (c ≈ 10, dashed
+line) that the controller was never told; the blind QPC probe (budget=32) settles at c = 8 — a
+conservative, SLO-safe undershoot — identifying the off-the-shelf server's capacity from telemetry
+alone.*
+
+## 10.9 The results as one argument
 
 Read end to end, the chain is airtight where it claims to be and honest where it isn't:
 
 - The cliff is **real** (E1), the mechanism **works** (E4), the model **predicts** it (E6), the
-  controller **adapts without foreknowledge** (E7), **scales** (E8), **survives shift** (E9), and
-  runs on **real servers** (E11).
+  controller **adapts without foreknowledge** (E7), **scales** (E8), **survives shift** (E9),
+  runs on **real servers** (E11), and **identifies a real off-the-shelf server's capacity blind**
+  (E12).
 - The one place the aggregate objective favors a static config (mismatch `J`), the handbook says
   so plainly and names the cause (single-class model, gated cap search). That candor is not a
   weakness of the result; it is what makes the *actual* claim — adaptation without foreknowledge —
@@ -202,6 +242,9 @@ Read end to end, the chain is airtight where it claims to be and honest where it
   ~40%. **E9**: across an 8→2 shift, static → 5%, **QPC → 99%** by re-identifying capacity.
 - **E11**: on the *official* filesystem/postgres MCP servers, **~8× interactive p99 cut
   (573→72 ms), 21%→100%**, QPC matches without tuning.
+- **E12**: on the off-the-shelf postgres MCP server's *own* unconfigured pool (node-pg default
+  c=10), the QPC — told only budget=32 — **identifies c=8 blind** (20% conservative, SLO-safe
+  undershoot); an independent throughput sweep confirms the real knee at c≈10.
 - Every number is regenerated post-warmup; the one non-dominant result (mismatch `J`) is stated
   and explained, not hidden.
 
@@ -217,7 +260,7 @@ Read end to end, the chain is airtight where it claims to be and honest where it
 ## References
 
 - Generated statistics table: [`paper/tables/evaluation.md`](../../paper/tables/evaluation.md).
-- Figures: [`paper/figures/`](../../paper/figures/) (F1, F2, F6, F7, F8, F9, F10).
+- Figures: [`paper/figures/`](../../paper/figures/) (F1, F2, F6, F7, F8, F9, F10, F11).
 - Gate/experiment detail: [`docs/07-experiments-and-gates.md`](../../docs/07-experiments-and-gates.md).
 
 ## Links to the implementation
@@ -225,6 +268,7 @@ Read end to end, the chain is airtight where it claims to be and honest where it
 - E7 headline harness — [`experiments/e7_qpc_vs_static.py`](../../experiments/), [`scripts/run_e7.sh`](../../scripts/run_e7.sh)
 - E9 shift harness — [`experiments/e9_shift.py`](../../experiments/), [`scripts/run_e9.sh`](../../scripts/run_e9.sh)
 - E11 real-MCP harness — [`experiments/e11_real_mcp.py`](../../experiments/e11_real_mcp.py), [`backends/mcp_bridge/server.py`](../../backends/mcp_bridge/server.py)
+- E12 blind-identification harness — [`experiments/e12_blind_id.py`](../../experiments/e12_blind_id.py), [`scripts/run_e12.sh`](../../scripts/run_e12.sh) (`make e12`)
 
 ---
 

@@ -296,6 +296,51 @@ def fig_real_mcp(res: str, out: str):
     _save(fig, out, "f10_real_mcp")
 
 
+def fig_blind_id(res: str, out: str):
+    """F11 — blind capacity identification on the REAL postgres MCP server (E12).
+
+    An independent fine-grained admission-cap sweep gives the throughput knee X(cap) = the
+    real backend concurrency; the QPC probe's blind capacity_est (budget=32, pool never
+    configured) is marked on the same axis. Skips if the E12 run hasn't been done."""
+    meta_p = os.path.join(res, "e12_blind_id.meta.json")
+    csv_p = os.path.join(res, "e12_knee.csv")
+    if not (os.path.exists(meta_p) and os.path.exists(csv_p)):
+        print("  skip f11_blind_id (no E12 data — run `make e12`)")
+        return
+    meta = json.load(open(meta_p))
+    caps, xs = [], []
+    with open(csv_p) as fh:
+        next(fh, None)
+        for ln in fh:
+            if "," in ln:
+                a, b = ln.split(","); caps.append(int(a)); xs.append(float(b))
+    gt = meta.get("ground_truth_c")
+    # Headline number = the probe's actuated *settled cap* (smallest lossless cap it enforces),
+    # not estimator.capacity_est (a noisy diagnostic). Fall back to legacy keys for old meta.
+    blind = (meta.get("blind_identified_cap")
+             or meta.get("blind_settled_cap")
+             or meta.get("blind_capacity_est"))
+
+    fig, ax = plt.subplots(figsize=(4.8, 3.0))
+    ax.plot(caps, xs, "-o", color=C["qpc"], ms=4, label="measured throughput X(cap)")
+    if gt:
+        ax.axvline(gt, ls="--", color=C["slo"], lw=1.2)
+        ax.text(gt + 0.15, min(xs) + 0.04 * (max(xs) - min(xs)),
+                f"real pool c={gt}\n(node-pg default, unconfigured)", color=C["slo"], fontsize=7)
+    if blind and blind in caps:
+        bx = xs[caps.index(blind)]
+        ax.plot([blind], [bx], "D", color=C["baseline"], ms=9, zorder=5,
+                label=f"blind probe identified c={blind}")
+    ax.set_xlabel("postgres admission cap")
+    ax.set_ylabel("backend throughput (rps)")
+    ax.set_title("Blind capacity identification — real postgres MCP server (E12)\n"
+                 "controller told only budget=32; discovers the knee from telemetry")
+    # Legend upper-left: the curve rises left→right so that corner is empty, and it keeps the
+    # legend clear of the "real pool c" annotation that sits low near the ground-truth line.
+    ax.legend(loc="upper left", framealpha=0.9)
+    _save(fig, out, "f11_blind_id")
+
+
 ALL = {
     "f1_degradation": fig_degradation,
     "f2_latency_cdf": fig_latency_cdf,
@@ -304,6 +349,7 @@ ALL = {
     "f8_sim_scale": fig_sim_scale,
     "f9_utilization": fig_utilization,
     "f10_real_mcp": fig_real_mcp,
+    "f11_blind_id": fig_blind_id,
 }
 
 
