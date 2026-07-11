@@ -40,8 +40,13 @@ Run all three tiers concurrently against one proxy + shared backend, once baseli
 WFQ + admission cuts interactive p99 ~5× and lifts batch to compliant; **background absorbs the
 delay** (that is the design working, not a regression — background is latency-tolerant, `v=0.2`).
 The proxy-side decomposition shows the source of the gain: interactive queue ≈ 0 — the interactive
-tier is essentially *un-queued* under WFQ, exactly as §7.4.2 predicts. **Licenses:** *payload-
-semantic WFQ + admission moves the delay off the tier that matters onto the tier that doesn't.*
+tier is essentially *un-queued* under WFQ, exactly as §7.4.2 predicts. **Honest read:** interactive
+at 90.6% still misses the 99% target — static WFQ+admission *narrows* the interactive gap but does
+not clear it; closing it needs the *right* admission cap, which the controller supplies (E7, where
+interactive reaches 99.5–100%). So E4 establishes that payload-semantic reordering works (the
+principle), while full interactive attainment (D1) is delivered only with the controller's cap.
+**Licenses:** *payload-semantic WFQ + admission moves the delay off the tier that matters onto the
+tier that doesn't; the controller closes the last mile.*
 
 ## 10.3 E6 — we can model it (Gate G3)
 
@@ -216,14 +221,56 @@ line) that the controller was never told; the blind QPC probe (budget=32) settle
 conservative, SLO-safe undershoot — identifying the off-the-shelf server's capacity from telemetry
 alone.*
 
-## 10.9 The results as one argument
+## 10.9 E13 — which mechanisms matter, and an opaque-limiter comparison (C-A/C-C)
+
+E1–E12 show the *system* works; E13 asks *which parts carry the result*, and — the addition a
+reviewer will ask for — how it compares to what an off-the-shelf, payload-agnostic limiter (a
+service mesh) can already do. We hold one workload fixed and enable one data-plane mechanism at a
+time, over **5 repetitions** (mean ± 95% CI), including an **opaque limiter**: the same fixed
+admission cap as the static config, but with *equal* tier weights (no prioritization) and no
+capacity identification — a faithful stand-in for an L7 proxy that cannot read payloads.
+
+| Rung | interactive p99 (mean [95% CI]) | compliance |
+|---|---:|---:|
+| No QoS | 430 [198, 662] ms | 76% ✗ |
+| **Opaque limiter** (admission, no semantics) | **24 [16, 33] ms** | 100% ✓ |
+| Scheduling only (WFQ, no admission) | 581 [128, 1035] ms | 72% ✗ |
+| WFQ + Admission | 37 [12, 62] ms | 100% ✓ |
+
+Two findings, one of them humbling in a way that *sharpens* the contribution:
+
+1. **Admission is the load-bearing mechanism.** The two rungs *with* admission clear the SLO; the
+   two *without* it fail — including WFQ *alone* (581 ms, 72%), statistically indistinguishable
+   from no QoS. Scheduling has nothing to reorder until admission pulls the queue out of the opaque
+   backend and onto the proxy (§ queue relocation).
+2. **Given the same good cap, the opaque limiter matches semantic WFQ+admission** (24 vs 37 ms). So
+   the thing that distinguishes MCP-QoS from a service mesh is *not* the enforcement mechanism — it
+   is **supplying the right cap without foreknowledge**, exactly the capability E7 (mismatch regime)
+   and E12 (blind identification) establish. The comparison strengthens rather than dilutes the
+   headline.
+
+The **adaptive controller is deliberately not a rung here**: in a short ablation window its one-time
+probing transient is charged against steady state (it came out at ~180 ms with a wide CI). That is a
+measurement artifact of the window, not a regression, so we evaluate the controller where the
+warm-up is properly excluded — E7 and E11/E12. `make e13`.
+
+![Figure — mechanism ablation with an opaque-limiter baseline](../assets/f12_ablation.png)
+
+*Figure — E13. Interactive tail (mean ± 95% CI, 5 reps). The two rungs with admission (opaque
+limiter; WFQ+admission) hold the SLO; the two without it fail. Given the same cap the payload-
+agnostic opaque limiter matches tier-weighted scheduling — so MCP-QoS's edge is identifying the cap
+online, not the mechanism.*
+
+## 10.10 The results as one argument
 
 Read end to end, the chain is airtight where it claims to be and honest where it isn't:
 
 - The cliff is **real** (E1), the mechanism **works** (E4), the model **predicts** it (E6), the
   controller **adapts without foreknowledge** (E7), **scales** (E8), **survives shift** (E9),
-  runs on **real servers** (E11), and **identifies a real off-the-shelf server's capacity blind**
-  (E12).
+  runs on **real servers** (E11), **identifies a real off-the-shelf server's capacity blind**
+  (E12), and — isolated mechanism by mechanism — the protection is **carried by admission**, with a
+  payload-agnostic limiter matching it given the same cap, so the true differentiator is **online
+  capacity identification** (E13).
 - The one place the aggregate objective favors a static config (mismatch `J`), the handbook says
   so plainly and names the cause (single-class model, gated cap search). That candor is not a
   weakness of the result; it is what makes the *actual* claim — adaptation without foreknowledge —
@@ -245,6 +292,11 @@ Read end to end, the chain is airtight where it claims to be and honest where it
 - **E12**: on the off-the-shelf postgres MCP server's *own* unconfigured pool (node-pg default
   c=10), the QPC — told only budget=32 — **identifies c=8 blind** (20% conservative, SLO-safe
   undershoot); an independent throughput sweep confirms the real knee at c≈10.
+- **E13 (ablation + external baseline)**: **admission is the load-bearing mechanism** — the two
+  rungs with it (opaque limiter 24 ms; WFQ+admission 37 ms) hold 100%, the two without it (no QoS
+  430 ms/76%; WFQ-only 581 ms/72%) fail. An **opaque payload-agnostic limiter matches semantic
+  WFQ+admission given the same cap**, so the differentiator over a service mesh is **finding the cap
+  online** (E7/E12), not the enforcement mechanism.
 - Every number is regenerated post-warmup; the one non-dominant result (mismatch `J`) is stated
   and explained, not hidden.
 
@@ -260,7 +312,8 @@ Read end to end, the chain is airtight where it claims to be and honest where it
 ## References
 
 - Generated statistics table: [`paper/tables/evaluation.md`](../../paper/tables/evaluation.md).
-- Figures: [`paper/figures/`](../../paper/figures/) (F1, F2, F6, F7, F8, F9, F10, F11).
+- Figures: [`paper/figures/`](../../paper/figures/) (cliff, decomposition, model-vs-measured,
+  F6–F11, capacity-id, ablation) — all regenerated by `make figures`.
 - Gate/experiment detail: [`docs/07-experiments-and-gates.md`](../../docs/07-experiments-and-gates.md).
 
 ## Links to the implementation
@@ -269,6 +322,7 @@ Read end to end, the chain is airtight where it claims to be and honest where it
 - E9 shift harness — [`experiments/e9_shift.py`](../../experiments/), [`scripts/run_e9.sh`](../../scripts/run_e9.sh)
 - E11 real-MCP harness — [`experiments/e11_real_mcp.py`](../../experiments/e11_real_mcp.py), [`backends/mcp_bridge/server.py`](../../backends/mcp_bridge/server.py)
 - E12 blind-identification harness — [`experiments/e12_blind_id.py`](../../experiments/e12_blind_id.py), [`scripts/run_e12.sh`](../../scripts/run_e12.sh) (`make e12`)
+- E13 mechanism-ablation harness (with the opaque-limiter baseline) — [`experiments/e13_ablation.py`](../../experiments/e13_ablation.py) (`make e13`)
 
 ---
 

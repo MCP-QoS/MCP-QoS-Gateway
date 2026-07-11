@@ -45,11 +45,15 @@ Each experiment targets a research question and a contribution (the C-A…C-E la
 | **E8** | RQ7 / C-E | simulator calibrated + validated, then large-scale sweeps | F8, F9 |
 | **E9** | RQ6 / C-D | QPC vs. static across a mid-run capacity shift | F7 |
 | **E11** | external validity | QoS in front of *real* off-the-shelf MCP servers | F10 |
+| **E12** | external validity / C-A | QPC identifies the real server's *own* undisclosed pool blind | F11 |
+| **E13** | RQ8 / C-A,C-C | mechanism ablation + opaque-limiter baseline: which parts carry the result | ablation |
 
 The logical arc: **E1** establishes the problem, **E4** shows the mechanism works, **E6** shows we
 can *model* it, **E7** shows the controller *adapts* it, **E8** shows it *scales*, **E9** shows it
-*survives shift*, **E11** shows it works on *real* MCP infrastructure. Each is a link in a chain
-from "there is a problem" to "the controller solves it without foreknowledge, at scale, on real
+*survives shift*, **E11** shows it works on *real* MCP infrastructure, **E12** shows it *identifies a
+real server's capacity blind*, and **E13** *attributes* the protection to admission and shows an
+opaque limiter matches it given the cap — so the edge is online identification. Each is a link in a
+chain from "there is a problem" to "the controller solves it without foreknowledge, at scale, on real
 servers."
 
 ## 9.3 The workload

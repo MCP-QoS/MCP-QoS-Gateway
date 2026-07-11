@@ -19,7 +19,7 @@ export PYTHONPATH="$PWD"
 PY=.venv/bin/python
 
 REGIMES="${REGIMES:-cliff:8 mismatch:1}"
-POLICIES="${POLICIES:-baseline static8 static4 qpc}"
+POLICIES="${POLICIES:-baseline static8 static4 adaptive qpc}"
 I="${I:-8}"; B="${B:-28}"; BG="${BG:-28}"
 DURATION="${DURATION:-25}"; WARMUP="${WARMUP:-18}"
 # Dedicated ports: the default 8000 is a popular dev port and a foreign server already

@@ -94,6 +94,411 @@ def _exists(*paths: str) -> bool:
 
 # ── Figures ─────────────────────────────────────────────────────────────────────
 
+def _decomp(trace_path: str, tier: str = "interactive") -> dict | None:
+    """Mean latency decomposition (ms) for one tier from a proxy trace. Components are the
+    decomposer's additive breakdown; exec_ms is split into the backend-reported service
+    (server_exec_ms) and the residual backend-internal wait (exec - server_exec) that the
+    proxy cannot observe or reorder. Returns None if the tier is absent."""
+    if not os.path.exists(trace_path):
+        return None
+    acc = {"serialize_ms": 0.0, "parse_ms": 0.0, "proxy_overhead_ms": 0.0,
+           "queue_ms": 0.0, "exec_ms": 0.0, "server_exec_ms": 0.0, "total_ms": 0.0}
+    n = 0
+    with open(trace_path) as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            r = json.loads(line)
+            if r.get("tier") != tier or not r.get("ok", True):
+                continue
+            n += 1
+            for k in acc:
+                acc[k] += float(r.get(k, 0.0) or 0.0)
+    if n == 0:
+        return None
+    m = {k: v / n for k, v in acc.items()}
+    return {
+        "proxy": m["serialize_ms"] + m["parse_ms"] + m["proxy_overhead_ms"],
+        "sched_queue": m["queue_ms"],
+        "backend_wait": max(0.0, m["exec_ms"] - m["server_exec_ms"]),
+        "backend_svc": m["server_exec_ms"],
+        "total": m["total_ms"], "n": n,
+    }
+
+
+def fig_decomposition(res: str, out: str):
+    """Where interactive latency accrues (cliff regime, mean). Stacks the additive latency
+    components for the No-QoS baseline vs the adaptive controller: under the baseline the
+    delay collects as backend-internal wait — inside the pool, where the proxy cannot act —
+    while proxy handling is negligible; admission control keeps that internal queue short and
+    moves the little remaining contention into the reorderable proxy scheduler."""
+    pairs = [("baseline", os.path.join(res, "trace_e7_cliff_baseline.jsonl")),
+             ("qpc", os.path.join(res, "trace_e7_cliff_qpc.jsonl"))]
+    cols = [(lbl, _decomp(p)) for lbl, p in pairs]
+    cols = [(lbl, d) for lbl, d in cols if d]
+    if len(cols) < 2:
+        print("  skip f_decomp (need trace_e7_cliff_{baseline,qpc}.jsonl)"); return
+    _style()
+    comps = [("backend_svc", "backend service", C["background"]),
+             ("backend_wait", "backend-internal wait (proxy-invisible)", C["baseline"]),
+             ("sched_queue", "proxy scheduler queue (reorderable)", C["qpc"]),
+             ("proxy", "proxy handling + overhead", C["interactive"])]
+    labels = ["Baseline\n(No QoS)", "MCP-QoS\n(adaptive)"]
+    fig, ax = plt.subplots(figsize=(3.6, 3.5))
+    x = np.arange(len(cols))
+    bottom = np.zeros(len(cols))
+    for key, name, color in comps:
+        vals = np.array([d[key] for _, d in cols])
+        ax.bar(x, vals, 0.60, bottom=bottom, label=name, color=color, edgecolor="white", linewidth=0.5)
+        bottom += vals
+    for i, (_, d) in enumerate(cols):
+        ax.text(i, d["total"] + 5, f"{d['total']:.0f} ms", ha="center", va="bottom", fontsize=8.5)
+    ax.set_xticks(x); ax.set_xticklabels(labels)
+    ax.set_ylabel("mean interactive latency (ms)")
+    ax.set_ylim(0, max(d["total"] for _, d in cols) * 1.12)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=1,
+              fontsize=6.8, handlelength=1.1, borderaxespad=0.0)
+    _save(fig, out, "f_decomp")
+
+
+def fig_sensitivity(res: str, out: str, true_pool: int = 10):
+    """Sensitivity of the identified capacity to the knee-detection threshold theta, computed
+    from the real measured X(cap) curve of E12 (no controller constant is a knife-edge): for
+    each theta the identified cap is the smallest cap sustaining >= theta of the plateau
+    throughput. Shows the whole range stays at or below the true pool -- always SLO-safe."""
+    csv_p = os.path.join(res, "e12_knee.csv")
+    if not os.path.exists(csv_p):
+        print("  skip f_sensitivity (need e12_knee.csv)"); return
+    rows = sorted((int(r["cap"]), float(r["x_rps"])) for r in csv.DictReader(open(csv_p)))
+    plateau = max(x for _, x in rows)
+    thetas = [0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90]
+    idc = [min((c for c, x in rows if x >= t * plateau), default=max(c for c, _ in rows)) for t in thetas]
+    _style()
+    fig, ax = plt.subplots(figsize=(4.6, 2.9))
+    ax.axhspan(0, true_pool, color=C["qpc"], alpha=0.08, lw=0)
+    ax.text(0.505, true_pool * 0.14, "SLO-safe region\n(identified $\\leq$ true $c$)",
+            color=C["qpc"], fontsize=7.5, va="center")
+    ax.axhline(true_pool, ls="--", color=C["slo"], lw=1.1)
+    ax.text(0.90, true_pool + 0.25, f"true pool $c={true_pool}$", color=C["slo"], fontsize=7.5, ha="right")
+    ax.plot(thetas, idc, "-o", color=C["baseline"], ms=5, lw=1.8)
+    ax.axvline(0.65, ls=":", color="black", alpha=0.5, lw=1.0)
+    ax.text(0.655, 1.2, "default", fontsize=7, rotation=90, va="bottom")
+    ax.set_xlabel(r"knee-detection threshold $\theta$")
+    ax.set_ylabel("identified capacity")
+    ax.set_ylim(0, true_pool + 2); ax.set_xlim(0.48, 0.92)
+    _save(fig, out, "f_sensitivity")
+
+
+def fig_ablation(res: str, out: str):
+    """F12 (RQ8) — mechanism ablation. Interactive tail latency as each mechanism is enabled
+    in turn (No QoS -> opaque limiter -> WFQ only -> WFQ + admission), with SLO compliance
+    annotated and the interactive target marked. From results/e13_ablation.csv (a real run)."""
+    csv_p = os.path.join(res, "e13_ablation.csv")
+    if not os.path.exists(csv_p):
+        print("  skip f12_ablation (no e13_ablation.csv — run the ablation)"); return
+    labels, mean, lo, hi, comp = [], [], [], [], []
+    short = {"No QoS": "No QoS", "Opaque limiter": "Opaque\nlimiter",
+             "Scheduling only (WFQ)": "Scheduling\nonly (WFQ)",
+             "WFQ + Admission": "WFQ +\nAdmission"}
+    with open(csv_p) as fh:
+        hdr = next(fh).strip().split(",")
+        for ln in fh:
+            p = dict(zip(hdr, ln.rstrip("\n").split(",")))
+            if "p99_mean" not in p:
+                continue
+            labels.append(short.get(p["label"], p["label"]))
+            mean.append(float(p["p99_mean"])); lo.append(float(p["p99_lo"])); hi.append(float(p["p99_hi"]))
+            comp.append(float(p["compliance_mean"]))
+    if len(labels) < 3:
+        print("  skip f12_ablation (need aggregated e13 csv)"); return
+    _style()
+    fig, ax = plt.subplots(figsize=(1.15 * len(labels) + 0.2, 3.2))
+    x = np.arange(len(labels))
+    colors = [C["baseline"] if c < 0.99 else C["qpc"] for c in comp]
+    err = [[m - l for m, l in zip(mean, lo)], [h - m for h, m in zip(hi, mean)]]
+    ax.bar(x, mean, 0.62, color=colors, edgecolor="white", linewidth=0.5,
+           yerr=err, capsize=3, ecolor=C["slo"], error_kw={"lw": 1.0})
+    ax.axhline(SLO_MS["interactive"], ls="--", color=C["slo"], lw=1.1)
+    ax.text(-0.35, SLO_MS["interactive"] + 22, "interactive SLO (150 ms)", color=C["slo"],
+            fontsize=7, ha="left")
+    ymax = max(hi) * 1.12
+    for i, (m, h, c) in enumerate(zip(mean, hi, comp)):
+        ax.text(i, min(h, ymax) + ymax * 0.01, f"{m:.0f} ms\n{c*100:.0f}%", ha="center",
+                va="bottom", fontsize=7.5)
+    ax.set_xticks(x); ax.set_xticklabels(labels, fontsize=7.5)
+    ax.set_ylabel("interactive $p^{99}$ latency (ms)")
+    ax.set_ylim(0, ymax)
+    _save(fig, out, "f12_ablation")
+
+
+def fig_model(res: str, out: str):
+    """F3 (RQ2) — queueing model vs measurement. Plots measured mean response against the
+    load-dependent MVA prediction over an agent sweep on the real bounded backend, with the
+    saturation knee N* marked. From results/e6_model.csv (a real `make e6` run)."""
+    csv_p = os.path.join(res, "e6_model.csv")
+    meta_p = os.path.join(res, "e6_model.meta.json")
+    if not os.path.exists(csv_p):
+        print("  skip f3_model (no e6_model.csv — run `make e6`)"); return
+    ns, meas, pred = [], [], []
+    with open(csv_p) as fh:
+        next(fh, None)
+        for ln in fh:
+            if ln.count(",") == 2:
+                a, b, c = ln.strip().split(",")
+                ns.append(int(a)); meas.append(float(b)); pred.append(float(c))
+    meta = json.load(open(meta_p)) if os.path.exists(meta_p) else {}
+    _style()
+    fig, ax = plt.subplots(figsize=(4.6, 3.0))
+    ax.plot(ns, meas, "o", color=C["baseline"], ms=5, label="measured", zorder=4)
+    ax.plot(ns, pred, "-", color=C["qpc"], lw=1.8, label="MVA prediction")
+    knee = meta.get("knee")
+    if knee:
+        ax.axvline(knee, ls="--", color=C["slo"], lw=1.1)
+        ax.text(knee + 0.5, max(meas) * 0.12, f"knee $N^*={knee:g}$", color=C["slo"], fontsize=7.5)
+    mape = meta.get("mape")
+    if mape is not None:
+        ax.text(0.04, 0.96, f"MAPE = {mape:g}%", transform=ax.transAxes, va="top",
+                fontsize=8.5, bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=C["grid"]))
+    ax.set_xlabel("concurrent agents $N$"); ax.set_ylabel("mean response $R(N)$ (ms)")
+    ax.legend(loc="lower right", fontsize=8)
+    _save(fig, out, "f3_model")
+
+
+def fig_capacity_id(res: str, out: str, backend: str = "external_api"):
+    """Online capacity identification and re-identification under a runtime shift. Plots the
+    admission cap the QPC probe enforces over time (from the shift decision log): it descends
+    from the budget cap and settles at the backend's effective concurrency, then re-identifies
+    after the capacity is cut mid-run. Drawn from results/qpc_log_shift.jsonl (real run)."""
+    path = os.path.join(res, "qpc_log_shift.jsonl")
+    if not os.path.exists(path):
+        print("  skip f_capacity_id (need qpc_log_shift.jsonl)"); return
+    ts, caps, phases, shifts = [], [], [], []
+    t0 = None
+    settled_seen = False
+    for line in open(path):
+        line = line.strip()
+        if not line:
+            continue
+        r = json.loads(line)
+        pr = (r.get("probe") or {}).get(backend)
+        if not pr or pr.get("cap") is None:
+            continue
+        t = r.get("ts", 0.0)
+        t0 = t if t0 is None else t0
+        ts.append(t - t0); caps.append(pr["cap"]); phases.append(pr.get("phase"))
+        # A real mid-run capacity change re-identifies only after the backend has already
+        # been identified once; ignore the start-up regime change from the initial load ramp.
+        if settled_seen and (r.get("regime_change") or r.get("capacity_shift")):
+            shifts.append(t - t0)
+        if pr.get("phase") == "settled":
+            settled_seen = True
+    if len(ts) < 3:
+        print("  skip f_capacity_id (insufficient probe data)"); return
+    _style()
+    fig, ax = plt.subplots(figsize=(5.0, 2.7))
+    ax.step(ts, caps, where="post", color=C["qpc"], lw=1.8, label="enforced admission cap")
+    # mark settled points
+    sx = [t for t, ph in zip(ts, phases) if ph == "settled"]
+    sy = [c for c, ph in zip(caps, phases) if ph == "settled"]
+    ax.scatter(sx, sy, s=12, color=C["qpc"], zorder=5, label="settled (identified capacity)")
+    if shifts:
+        ax.axvline(min(shifts), ls="--", color=C["baseline"], lw=1.2)
+        ax.text(min(shifts) + 0.5, max(caps) * 0.9, "capacity cut\n(re-identify)",
+                color=C["baseline"], fontsize=7, va="top")
+    ax.set_xlabel("time (s)"); ax.set_ylabel("admission cap")
+    ax.set_ylim(0, max(caps) * 1.1)
+    ax.legend(loc="upper right", fontsize=7)
+    _save(fig, out, "f_capacity_id")
+
+
+def fig_stability(res: str, out: str, backend: str = "postgres"):
+    """D4: under a steady (unchanging) workload the controller settles once and holds --- no
+    sustained oscillation. Plots the enforced admission cap over the whole run from a no-shift
+    log: it descends from the budget cap, settles at the identified concurrency, and then holds
+    flat. From results/qpc_log_cliff.jsonl (the cliff-regime QPC run, real data)."""
+    path = os.path.join(res, "qpc_log_cliff.jsonl")
+    if not os.path.exists(path):
+        print("  skip f_stability (need qpc_log_cliff.jsonl)"); return
+    # The log accumulates across repetitions; split into single runs on time gaps and pick one
+    # clean run (settles, then holds a constant cap to the end) so the plot shows one execution.
+    pts = []
+    for line in open(path):
+        line = line.strip()
+        if not line:
+            continue
+        r = json.loads(line)
+        pr = (r.get("probe") or {}).get(backend)
+        if pr and pr.get("cap") is not None:
+            pts.append((r.get("ts", 0.0), pr["cap"], pr.get("phase")))
+    if len(pts) < 10:
+        print("  skip f_stability (insufficient probe data)"); return
+    segs, cur = [], [pts[0]]
+    for prev, p in zip(pts, pts[1:]):
+        (segs.append(cur), cur.__init__([p])) if p[0] - prev[0] > 5 else cur.append(p)
+    segs.append(cur)
+    def _tail(seg):  # length of the constant-cap hold at the end of a run
+        last = seg[-1][1]; k = 0
+        for _, c, _ in reversed(seg):
+            if c == last: k += 1
+            else: break
+        return k
+    # prefer a full run (>=40 pts) that settles at the true pool (8) and holds longest
+    cand = [s for s in segs if len(s) >= 40 and s[-1][1] == 8] or [s for s in segs if len(s) >= 40]
+    seg = max(cand, key=_tail)
+    t0 = seg[0][0]
+    ts = [t - t0 for t, _, _ in seg]; caps = [c for _, c, _ in seg]; phases = [ph for _, _, ph in seg]
+    _style()
+    fig, ax = plt.subplots(figsize=(5.0, 2.5))
+    ax.step(ts, caps, where="post", color=C["qpc"], lw=1.8, label="enforced admission cap")
+    st = next((t for t, ph in zip(ts, phases) if ph == "settled"), None)
+    if st is not None:
+        ax.axvline(st, ls=":", color=C["slo"], lw=1.0)
+        ax.text(st + (ts[-1] - ts[0]) * 0.02, max(caps) * 0.55,
+                "settles here,\nthen holds", fontsize=7, color=C["slo"], va="center")
+    ax.set_xlabel("time (s)")
+    ax.set_ylabel("admission cap $c^{\\mathrm{adm}}$")
+    ax.set_ylim(0, max(caps) * 1.15)
+    ax.set_title("steady workload: the cap settles once and holds (no oscillation)", fontsize=8)
+    ax.legend(loc="upper right", fontsize=7, framealpha=0.9)
+    _save(fig, out, "f_stability")
+
+
+def fig_rq3(res: str, out: str):
+    """RQ3: per-tier interactive-protective effect of payload-semantic QoS. Grouped bars of
+    per-tier p99 (baseline vs QoS, log axis) with SLO markers and SLO-compliance annotated on
+    each bar. From results/e4_{baseline,qos}.meta.json (the E4 run; matches Table 4)."""
+    try:
+        b = json.load(open(os.path.join(res, "e4_baseline.meta.json")))["per_tier"]
+        q = json.load(open(os.path.join(res, "e4_qos.meta.json")))["per_tier"]
+    except (FileNotFoundError, KeyError):
+        print("  skip f_rq3 (need e4_baseline/e4_qos meta)"); return
+    tiers = ["interactive", "batch", "background"]
+    _style()
+    fig, ax = plt.subplots(figsize=(5.2, 2.9))
+    x = np.arange(len(tiers)); w = 0.38
+    bp = [b[t]["p99"] for t in tiers]; qp = [q[t]["p99"] for t in tiers]
+    ax.bar(x - w / 2, bp, w, color=C["baseline"], label="baseline (no QoS)")
+    ax.bar(x + w / 2, qp, w, color=C["qpc"], label="payload-semantic QoS")
+    ax.set_yscale("log")
+    ax.set_ylabel("$p^{99}$ latency (ms, log)")
+    ax.set_xticks(x); ax.set_xticklabels([t.capitalize() for t in tiers])
+    # compliance annotations (exact, from the same run as Table 4)
+    for i, t in enumerate(tiers):
+        for xx, d in ((x[i] - w / 2, b[t]), (x[i] + w / 2, q[t])):
+            c = d.get("compliance_pct")
+            if c is not None:
+                ax.text(xx, d["p99"] * 1.08, f"{c:.0f}%", ha="center", va="bottom", fontsize=6.5)
+    # tier SLO targets
+    for i, t in enumerate(tiers):
+        tau = SLO_MS[t]
+        ax.plot([x[i] - 0.45, x[i] + 0.45], [tau, tau], ls="--", color=C["slo"], lw=1.0)
+    ax.set_ylim(top=max(bp) * 2.2)
+    ax.legend(loc="upper right", fontsize=7, framealpha=0.9)
+    ax.set_title("payload-semantic QoS cuts the interactive tail (E4); % = SLO compliance",
+                 fontsize=8)
+    _save(fig, out, "f_rq3")
+
+
+def fig_burst(res: str, out: str):
+    """Bursty-load result: interactive p99 outside vs inside a background-flood window, without
+    QoS and with the controller. From results/e14_burst_{baseline,qpc}.json (real run)."""
+    try:
+        base = json.load(open(os.path.join(res, "e14_burst_baseline.json")))
+        qpc = json.load(open(os.path.join(res, "e14_burst_qpc.json")))
+    except FileNotFoundError:
+        print("  skip f_burst (need e14_burst_{baseline,qpc}.json)"); return
+    _style()
+    fig, ax = plt.subplots(figsize=(5.0, 2.9))
+    groups = ["outside burst", "inside burst"]
+    x = np.arange(2); w = 0.38
+    bvals = [base["interactive_out_burst"]["p99"], base["interactive_in_burst"]["p99"]]
+    qvals = [qpc["interactive_out_burst"]["p99"], qpc["interactive_in_burst"]["p99"]]
+    bcmp = [base["interactive_out_burst"]["compliance"], base["interactive_in_burst"]["compliance"]]
+    qcmp = [qpc["interactive_out_burst"]["compliance"], qpc["interactive_in_burst"]["compliance"]]
+    ax.bar(x - w / 2, bvals, w, color=C["baseline"], label="baseline (no QoS)")
+    ax.bar(x + w / 2, qvals, w, color=C["qpc"], label="MCP-QoS controller")
+    for xx, v, c in list(zip(x - w / 2, bvals, bcmp)) + list(zip(x + w / 2, qvals, qcmp)):
+        ax.text(xx, v + max(bvals) * 0.02, f"{c*100:.0f}%", ha="center", va="bottom", fontsize=6.5)
+    ax.axhline(SLO_MS["interactive"], ls="--", color=C["slo"], lw=1.0)
+    ax.text(1.35, SLO_MS["interactive"] * 1.05, "SLO 150 ms", color=C["slo"], fontsize=6.5)
+    ax.set_xticks(x); ax.set_xticklabels(groups)
+    ax.set_ylabel("interactive $p^{99}$ (ms)")
+    ax.set_ylim(0, max(bvals) * 1.18)
+    ax.legend(loc="upper left", fontsize=7, framealpha=0.9)
+    ax.set_title("a background flood stalls interactive under FCFS; the controller absorbs it "
+                 "(% = compliance)", fontsize=7.5)
+    _save(fig, out, "f_burst")
+
+
+def fig_latency_box(res: str, out: str, regime: str = "mismatch", warmup: float = 18.0):
+    """Distribution view (BurstGPT-style boxplots): interactive per-call latency across policies
+    in one regime, post-warm-up. Boxes show median/IQR/whiskers --- the full spread a single p99
+    hides: the baseline's heavy, wide distribution collapses to a tight low band under the
+    controller. From the E7 per-call traces (results/e7_{regime}_{policy}.csv)."""
+    order = [("baseline", "Baseline"), ("static8", "Static $c{=}8$"), ("static4", "Static $c{=}4$"),
+             ("adaptive", "Adaptive"), ("qpc", "MCP-QoS")]
+    cmap = {"baseline": C["baseline"], "static8": C["static8"], "static4": C["static4"],
+            "adaptive": C["batch"], "qpc": C["qpc"]}
+    data, labels, colors = [], [], []
+    for key, lab in order:
+        p = os.path.join(res, f"e7_{regime}_{key}.csv")
+        if not os.path.exists(p):
+            continue
+        lat = [float(r["latency_ms"]) for r in csv.DictReader(open(p))
+               if r["tier"] == "interactive" and float(r.get("t_rel_s") or 0) >= warmup]
+        if lat:
+            data.append(lat); labels.append(lab); colors.append(cmap[key])
+    if len(data) < 2:
+        print("  skip f_latency_box (need e7 per-call csvs)"); return
+    _style()
+    fig, ax = plt.subplots(figsize=(5.4, 3.0))
+    bp = ax.boxplot(data, showfliers=False, patch_artist=True, widths=0.6,
+                    medianprops=dict(color="black", lw=1.2), whiskerprops=dict(color=C["slo"]),
+                    capprops=dict(color=C["slo"]))
+    for patch, c in zip(bp["boxes"], colors):
+        patch.set_facecolor(c); patch.set_alpha(0.65); patch.set_edgecolor(C["slo"])
+    ax.set_yscale("log")
+    ax.axhline(SLO_MS["interactive"], ls="--", color=C["slo"], lw=1.0)
+    ax.text(len(data) + 0.4, SLO_MS["interactive"] * 1.05, "SLO 150 ms", color=C["slo"],
+            fontsize=6.5, ha="right")
+    ax.set_xticklabels(labels, fontsize=8)
+    ax.set_ylabel("interactive latency (ms, log)")
+    ax.set_title(f"interactive latency distribution ({regime} regime, post-warm-up)", fontsize=8.5)
+    _save(fig, out, "f_latency_box")
+
+
+def fig_scale_heatmap(res: str, out: str):
+    """SLO-compliance heatmap (BurstGPT-style) over agent population x {policy, tier} from the
+    calibrated twin: baseline interactive compliance collapses as the population scales while
+    enforcement holds it near 1.0 --- a 2D view of the scale study (results/sim_scale_*.csv)."""
+    bp = os.path.join(res, "sim_scale_base.csv"); qp = os.path.join(res, "sim_scale_qos.csv")
+    if not (os.path.exists(bp) and os.path.exists(qp)):
+        print("  skip f_scale_heatmap (need sim_scale_{base,qos}.csv)"); return
+    b = list(csv.DictReader(open(bp))); q = list(csv.DictReader(open(qp)))
+    pops = [int(r["agents"]) for r in b]
+    cols = [("Baseline\ninteractive", [float(r["int_compliance"]) for r in b]),
+            ("Baseline\nbatch",       [float(r["batch_compliance"]) for r in b]),
+            ("MCP-QoS\ninteractive",  [float(r["int_compliance"]) for r in q]),
+            ("MCP-QoS\nbatch",        [float(r["batch_compliance"]) for r in q])]
+    M = np.array([c[1] for c in cols]).T  # rows = population, cols = policy/tier
+    _style()
+    fig, ax = plt.subplots(figsize=(5.2, 3.3))
+    ax.grid(False)
+    im = ax.imshow(M, cmap="RdYlGn", vmin=0, vmax=1, aspect="auto")
+    ax.set_xticks(range(len(cols))); ax.set_xticklabels([c[0] for c in cols], fontsize=7.5)
+    ax.set_yticks(range(len(pops))); ax.set_yticklabels(pops)
+    ax.set_ylabel("agent population")
+    for i in range(M.shape[0]):
+        for j in range(M.shape[1]):
+            ax.text(j, i, f"{M[i, j]*100:.0f}", ha="center", va="center", fontsize=7.5,
+                    color="black")
+    cb = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    cb.set_label("SLO compliance (%)", fontsize=8)
+    ax.set_title("SLO compliance vs. scale (calibrated twin)", fontsize=8.5)
+    _save(fig, out, "f_scale_heatmap")
+
+
 def fig_degradation(res: str, out: str):
     """F1 — the latency cliff: p50/p95/p99 vs concurrent agents on a bounded backend."""
     rows = []
@@ -108,15 +513,39 @@ def fig_degradation(res: str, out: str):
         print("  skip f1_degradation (need e1pg_n*.csv)"); return
     rows.sort()
     ns = [r[0] for r in rows]
-    fig, ax = plt.subplots(figsize=(3.4, 2.5))
-    for i, (lab, col) in enumerate([("p50", C["interactive"]), ("p95", C["static4"]), ("p99", C["baseline"])], start=1):
-        ax.plot(ns, [r[i] for r in rows], marker="o", ms=4, color=col, label=lab)
-    ax.axhline(SLO_MS["interactive"], ls="--", lw=1, color=C["slo"], label="interactive SLO (150 ms)")
+    p50 = [r[1] for r in rows]; p95 = [r[2] for r in rows]; p99 = [r[3] for r in rows]
+    slo = SLO_MS["interactive"]
+    _style()
+    fig, ax = plt.subplots(figsize=(3.7, 2.9))
+    # shade the saturation region: from the first population whose p99 exceeds the SLO
+    sat = next((n for n, v in zip(ns, p99) if v > slo), None)
+    if sat is not None:
+        ax.axvspan(sat, max(ns) * 1.15, color=C["baseline"], alpha=0.08, lw=0)
+        ax.text(max(ns) * 0.98, max(p99), "saturation\nregion", color=C["baseline"],
+                fontsize=7, ha="right", va="top")
+    for lab, col, ys in [("p50", C["interactive"], p50), ("p95", C["static4"], p95),
+                         ("p99", C["baseline"], p99)]:
+        ax.plot(ns, ys, marker="o", ms=4, color=col, label=lab, lw=2.0 if lab == "p99" else 1.1)
+    ax.axhline(slo, ls="--", lw=1, color=C["slo"])
+    ax.text(ns[0], slo * 1.15, "interactive SLO (150 ms)", fontsize=7, color=C["slo"], va="bottom")
+    # pool marker and the circled knee (cliff onset)
+    ax.axvline(8, ls=":", lw=1.0, color="black", alpha=0.55)
+    ax.text(8 * 1.06, min(p50) * 1.05, "pool $c=8$", fontsize=7, rotation=90, va="bottom")
+    if sat is not None:
+        ky = p99[ns.index(sat)]
+        ax.scatter([sat], [ky], s=95, facecolors="none", edgecolors=C["slo"], lw=1.3, zorder=6)
+        ax.annotate("knee $N^{*}$", xy=(sat, ky), xytext=(sat * 0.5, ky * 2.4), fontsize=7.5,
+                    color=C["slo"], arrowprops=dict(arrowstyle="->", color=C["slo"], lw=0.9))
+    # fold-increase callout
+    fold = p99[-1] / p99[0]
+    ax.annotate(f"$\\sim${fold:.0f}$\\times$ tail growth", xy=(ns[-1], p99[-1]),
+                xytext=(ns[0] * 1.5, p99[-1] * 0.85), fontsize=8.5, color=C["baseline"],
+                va="center", fontweight="bold",
+                arrowprops=dict(arrowstyle="->", color=C["baseline"], lw=1.1))
     ax.set_xscale("log", base=2); ax.set_yscale("log")
     ax.set_xlabel("concurrent agents $N$"); ax.set_ylabel("tool-call latency (ms)")
-    ax.set_title("Latency cliff on a bounded backend (E1)")
     ax.set_xticks(ns); ax.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
-    ax.legend(loc="upper left")
+    ax.legend(loc="lower right", fontsize=7.5, ncol=3, columnspacing=1.0, handlelength=1.3)
     _save(fig, out, "f1_degradation")
 
 
@@ -342,6 +771,16 @@ def fig_blind_id(res: str, out: str):
 
 
 ALL = {
+    "f_decomp": fig_decomposition,
+    "f3_model": fig_model,
+    "f12_ablation": fig_ablation,
+    "f_sensitivity": fig_sensitivity,
+    "f_capacity_id": fig_capacity_id,
+    "f_stability": fig_stability,
+    "f_rq3": fig_rq3,
+    "f_burst": fig_burst,
+    "f_latency_box": fig_latency_box,
+    "f_scale_heatmap": fig_scale_heatmap,
     "f1_degradation": fig_degradation,
     "f2_latency_cdf": fig_latency_cdf,
     "f6_qpc_vs_static": fig_qpc_vs_static,

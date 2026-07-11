@@ -11,11 +11,9 @@ results/
 *.csv
 *.parquet
 *.jsonl
-paper/figures/*.png
 
-# Handbook — local, regenerable artifacts (the Markdown source IS tracked; these are not)
-handbook/MCP-QoS-Handbook.pdf
-handbook/build_pdf.py
+# Paper draft — kept local, not part of the open-source release
+paper/
 
 # Throwaway local Postgres cluster (make pg-local)
 .localpg/

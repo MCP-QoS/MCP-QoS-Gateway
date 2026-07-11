@@ -38,7 +38,7 @@ table-driven breadth elsewhere). Authored in Markdown; renders to PDF (see *Buil
 | 8 | Digital twin — the calibrated simulator | [vol2-architecture/08-digital-twin.md](vol2-architecture/08-digital-twin.md) | 2 |
 | **Volume III — Evaluation** | | | **14** |
 | 9 | Methodology, gates, workload | [vol3-evaluation/09-methodology.md](vol3-evaluation/09-methodology.md) | 4 |
-| 10 | Results — E1, E6, E7, E8, E9, E11 | [vol3-evaluation/10-results.md](vol3-evaluation/10-results.md) | 7 |
+| 10 | Results — E1, E4, E6–E9, E11, E12 (blind cap-id), E13 (ablation + opaque limiter) | [vol3-evaluation/10-results.md](vol3-evaluation/10-results.md) | 7 |
 | 11 | Statistics & threats to validity | [vol3-evaluation/11-statistics-threats.md](vol3-evaluation/11-statistics-threats.md) | 3 |
 | **Volume IV — Lab, Deployment, Future** | | | **10** |
 | 12 | The Research Lab (frontend) | [vol4-lab-ops/12-research-lab.md](vol4-lab-ops/12-research-lab.md) | 4 |

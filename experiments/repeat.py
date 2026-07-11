@@ -34,7 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXP = {
     "e7": {
         "script": "scripts/run_e7.sh",
-        "policies": ["baseline", "static8", "static4", "qpc"],
+        "policies": ["baseline", "static8", "static4", "adaptive", "qpc"],
         "result_glob": "e7_*",
         "regimes": ["cliff", "mismatch"],
     },

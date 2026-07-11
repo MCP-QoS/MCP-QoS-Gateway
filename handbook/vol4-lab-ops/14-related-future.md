@@ -85,8 +85,9 @@ Each direction follows directly from a limitation or a deferred lever.
   lever is **effect-typed, controller-integrated, SLO-optimizing elision** — coalesce/cache safe
   idempotent reads, shape writes. Because coalescing/caching is decades old (CDNs, RPC collapsing),
   the novelty must be the effect-typed, controller-integrated framing — a full second contribution,
-  carried as *Paper 2 — "Semantic QoS for MCP Tool Serving"*, or an optional ablation
-  (`WFQ → +Admission → +Elision`) on duplicate-heavy workloads.
+  carried as *Paper 2 — "Semantic QoS for MCP Tool Serving"*. (The mechanism ablation itself is now
+  built — E13, `No QoS → Opaque limiter → WFQ → +Admission` — so the remaining lever is the
+  `+Elision` rung on duplicate-heavy workloads.)
 
 - **Distributed / federated QPC (fixes L3).** Multi-proxy fairness via a shared virtual-time layer
   (Redis) and a Redis-Lua token bucket; a federated controller identifying capacity across a fleet
@@ -107,9 +108,12 @@ MCP-QoS starts from a sharp, real failure — the latency cliff when many agents
 backend through the Model Context Protocol — and answers it with a control system that does the one
 thing the neighbours don't: it **discovers each backend's true concurrency online by probing, and
 re-places QoS to protect the interactive tail** without being told the capacity, recovering even
-when that capacity is cut mid-run. The evidence chain (E1→E11) is honest about its one non-dominant
-case and validated on real MCP servers. The research core is complete through Gates G0–G6; what
-remains is statistical reps and the write-up (G7 / P8). This handbook exists so that whoever picks
+when that capacity is cut mid-run. The evidence chain (E1→E13) is honest about its one non-dominant
+case, validated on real MCP servers, ablated mechanism-by-mechanism, and compared against an
+opaque payload-agnostic limiter — which matches it given the cap, so the differentiator is the
+online identification. The research core is complete through Gates G0–G6, the E13 ablation carries
+across-run 95% CIs, and a full formal + figure-complete paper draft exists; what remains is broader
+multi-rep CIs on E7/E9 and finalizing the write-up (G7 / P8). This handbook exists so that whoever picks
 the project up next — including a future version of its author — can reconstruct not just *what* was
 built, but *why every piece is the way it is*, and where the edges are.
 

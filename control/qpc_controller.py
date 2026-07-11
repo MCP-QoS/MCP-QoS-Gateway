@@ -49,6 +49,20 @@ from control import optimizer
 from control.estimator import Estimator
 
 
+# Knee-detection tolerance: settle when a level's throughput drops below this fraction of the
+# nearest lossless level above. Wide (0.65) to absorb ±20-30% ramp/mix noise. Env-overridable
+# for the sensitivity study (Section 6, RQ8) that shows identification is robust across it.
+KNEE_RATIO = float(os.environ.get("QOS_KNEE_RATIO", "0.65"))
+
+# Capacity-shift detection in the settled phase must be robust to throughput noise: only a
+# LARGE, SUSTAINED deviation from the anchor is a real shift, not run-to-run jitter. Too
+# sensitive a detector false-fires and triggers a spurious re-probe that floods the backend and
+# inflates the interactive tail (the transient that dominated early RQ4 variance). Threshold
+# 0.40 (a real cut is >=50%; RQ6 cuts 8->2, a 75% drop) over a 5-interval streak.
+SHIFT_RATIO = float(os.environ.get("QOS_SHIFT_RATIO", "0.40"))
+SHIFT_STREAK = int(os.environ.get("QOS_SHIFT_STREAK", "5"))
+
+
 class _Probe:
     """Per-backend capacity identification state machine."""
 
@@ -95,7 +109,7 @@ class _Probe:
                 return self.cap
             above = [c for c in x if c > self.cap]
             prev = min(above) if above else None
-            if prev is not None and x[prev] > 0 and x[self.cap] < 0.65 * x[prev]:
+            if prev is not None and x[prev] > 0 and x[self.cap] < KNEE_RATIO * x[prev]:
                 self.cap = prev                      # decisive drop: prev was lossless
                 self.phase, self.age = "settled", 0
                 self.settled_x = x.get(self.cap)
@@ -115,13 +129,20 @@ class _Probe:
         # the stale X(cap) table and re-identify from scratch.
         cur = est_backend.xput_by_cap.get(self.cap)
         if self.settled_x and self.settled_x > 0 and cur:
-            if abs(cur - self.settled_x) > 0.30 * self.settled_x:
+            if abs(cur - self.settled_x) > SHIFT_RATIO * self.settled_x:
                 self._shift_streak += 1
             else:
                 self._shift_streak = 0
-            if self._shift_streak >= 3:
+            if self._shift_streak >= SHIFT_STREAK:
+                # Confirmed shift: re-identify, but WARM-START from just above the old cap
+                # rather than the full budget. A cold reset to budget re-floods the backend on
+                # every re-probe (the interactive-tail transient that dominated early RQ4
+                # variance); the new capacity is almost always near the old one, so descending
+                # from 2x the old cap converges without over-admitting. Clears the stale table.
                 est_backend.xput_by_cap.clear()
-                self.reset()
+                warm = max(2, min(self.budget, self.cap * 2))
+                self.cap, self.phase, self.age = warm, "down", 0
+                self.settled_x, self._shift_streak = None, 0
                 self.reidentified = True
         return self.cap
 

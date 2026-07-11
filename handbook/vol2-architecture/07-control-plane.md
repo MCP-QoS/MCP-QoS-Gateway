@@ -28,7 +28,31 @@ at `--interval` seconds:
 ```
 
 Steps 3 and 4 are deliberately **separated**, and understanding *why* is the key to the whole
-design (§7.3.1).
+design (§7.3.1). Stated as the paper's **Algorithm 1**, with the stability rules of §7.5 made
+explicit:
+
+```
+Algorithm 1 — QoS Placement Controller (one interval)
+  input:  proxy; budget cap C; hysteresis ε; dwell D
+  state:  x_cur (current placement); d (dwell counter)
+
+  s ← GetState()                          # telemetry over the rolling window
+  est.Update(s)                           # EWMA λ_π, S_b, N_b; saturation; change-point
+  if est.regimeChange:
+      clear X(c_adm) tables; reset all probes; d ← 0
+  for each backend b:                     # capacity identification — Prop 7.2
+      c_adm[b] ← Probe_b.Step(est_b.saturated, est_b)
+  x* ← Optimize(est, c_adm, C)            # argmax J over {e, weights}; separable over backends
+  if probing or (any saturated and not enforcing):
+      e ← 1                               # gates are load-bearing while contended
+  elif d ≤ 0 and J(x*) > J(x_cur) + ε:    # re-place only on a strict predicted gain
+      x_cur ← x*;  d ← D                  # and hold it for D intervals
+  else:
+      d ← max(0, d − 1)
+  SetConfig(e, weights, c_adm)            # actuate via /control/config
+```
+
+(The `Probe_b.Step` sub-procedure is the state machine of §7.3.2 — the paper's Algorithm 2.)
 
 ## 7.2 The estimator: telemetry → model inputs
 
@@ -113,6 +137,29 @@ as system identification in control theory: you cannot observe a parameter the i
 excites, so you deliberately perturb the input. Here the perturbation is sweeping the cap
 downward. That is why step 3 (identify) is separate from step 4 (optimize): while probing, the
 estimates are transient and congested — precisely the ones the optimizer must *not* act on.
+
+The paper states these two facts formally; we reproduce them here.
+
+> **Lemma 7.1 (Single-point unidentifiability).** *At a saturated operating point with cap
+> `c_adm ≥ c`, the admission gate's utilization is 1 independent of the true concurrency `c`. Hence
+> `c` cannot be recovered from a single operating point.*
+>
+> *Proof sketch.* Backend-limited ⇒ `X = c/S` (Prop 4.1). Each admitted call holds a gate slot for
+> its full sojourn, whose mean is `S_obs = S·(c_adm/c)` because the internal queue inflates observed
+> service by the over-admission factor. Utilization `= X·S_obs/c_adm = (c/S)(S·c_adm/c)/c_adm = 1`
+> for every `c_adm ≥ c` — constant in `c`. ∎
+
+> **Proposition 7.2 (Identifiability by probing).** *Under work conservation the saturated
+> throughput is `X(c_adm) = min(c_adm, c)/S` — strictly increasing for `c_adm < c`, flat for
+> `c_adm ≥ c`. The smallest cap attaining the plateau equals `c`, so descending the cap from any
+> budget `≥ c` identifies `c` to the resolution of the cap grid.*
+>
+> *Proof sketch.* Below `c` the gate binds and `X = c_adm/S` (rising); at/above `c` the backend binds
+> and `X = c/S` (flat). The pieces meet at `c_adm = c`, so the plateau value `c/S` is first reached
+> exactly there. Descending, throughput holds until the cap crosses below `c`, then drops. ∎
+>
+> *Fluid-limit caveat:* in practice variance smooths the transition near the knee; the probe does not
+> assume a hard kink — its **0.65×** knee test (§7.3.2) is exactly the slack that absorbs this.
 
 ### 7.3.2 The state machine
 
@@ -218,6 +265,30 @@ decisions that matter (where waiting happens, who absorbs it). Absolute accuracy
 validated queueing model (Gate G3); this model only has to rank candidates correctly.
 
 ### 7.4.3 The search, and what is (and isn't) searched
+
+**The placement optimization, formally.** Each interval the controller solves
+
+```
+maximize    J(x) = Σ_π v_π · β_π(x)
+over        x = (e, w, c_adm)
+subject to  e ∈ {0,1},   w ∈ W  (finite weight presets),
+            1 ≤ c_adm[b] ≤ min(C_budget, ĉ_b)   for every backend b
+```
+
+with `β_π = σ( (τ_π − p̂99_π) / (0.2·τ_π) )` the sigmoid attainment and `ĉ_b` the identified
+capacity. The cap search (implemented, but gated off today — the probe owns the caps) is cheap
+because of separability:
+
+> **Remark 7.3 (Separability of the mean predictor).** *Fix `(e, w)`. Under the additive
+> per-station mean predictor (§7.4.2), `c_adm[b]` enters only backend `b`'s terms, so `argmax_c J`
+> factorizes over backends and the cap search costs `O(|B|·G)` model evaluations — not `O(G^|B|)` —
+> where `G` is the per-backend grid size.*
+
+This is a property of the predictor **by construction**, not a theorem about the true joint tail
+(which can couple through an agent that visits several backends in one cycle); it is what makes the
+search cheap, while the *ranking* model — validated in Ch. 10 — is what makes acting on it sound. A
+control step evaluates `|W|·|B|·G` candidates, each an `O(N)` MVA-and-water-fill solve, well under a
+millisecond.
 
 `solve()` ([`optimizer.py:214`](../../control/optimizer.py)) evaluates `2 × |presets|`
 candidates in closed-form arithmetic (well under 1 ms). It searches `qos_on/off` and, **behind a

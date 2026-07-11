@@ -93,6 +93,43 @@ corollaries drive the whole controller:
 2. `c` is not observable from outside and it changes at runtime — hence *identify it by probing*
    (§4.5, Ch. 7).
 
+**The formal statements.** The prose above is the intuition; the paper states the same results
+as propositions with proof sketches, reproduced here. We use this notation throughout:
+
+| Symbol | Meaning |
+|---|---|
+| `N`, `Z` | closed-loop agent population; mean think time |
+| `c`, `ĉ` | backend's true effective concurrency (unknown); its online estimate |
+| `S`, `μ(k)` | backend mean service time; load-dependent rate `min(k,c)/S` |
+| `R(N)`, `X(N)`, `N*` | modeled response, throughput; migration knee `c(1+Z/S)` |
+| `c_adm` | admission cap the proxy enforces |
+| `τ_π`, `v_π`, `β_π`, `J` | tier target p99, SLO value, predicted attainment; objective `Σ_π v_π β_π` |
+
+> **Proposition 4.1 (Cliff location).** *Throughput obeys `X(N) ≤ min( N/(Z+S), c/S )` and response
+> `R(N) ≥ max( S, N·S/c − Z )`. The two throughput bounds meet at `N* = c(1+Z/S)`, the population at
+> which the system turns from think-time-limited to backend-limited.*
+>
+> *Proof sketch.* The `N/(Z+S)` bound is Little's law on the closed loop (each cycle ≥ `Z+S`); the
+> `c/S` bound is the `c`-server station's max rate. Below the crossover the first binds and `X` rises
+> ~linearly; above it the second binds, `X` is flat, the surplus queues, and `R` grows linearly.
+> Equate the two to get `N*`. ∎
+
+> **Proposition 4.2 (No universally optimal static cap).** *If a backend's concurrency may be either
+> `c < c'` under the same load, no single static cap meets the interactive objective at both: a cap
+> `= c'` over-admits when the truth is `c`, so the excess `c'−c` queues invisibly inside the backend
+> (`β_interactive → 0`); any cap `≤ c` caps throughput below `c'/S` when the truth is `c'`, wasting
+> capacity.*
+>
+> *Proof sketch.* At cap `c' > c` (truth `c`), admission lets `c'` calls into a `c`-server station; by
+> Prop 4.1 the excess contributes wait `≥ (c'−c)·S/c` to every admitted call, invisible to WFQ, so
+> under load `p99_interactive` exceeds `τ`. At cap `≤ c`, throughput is pinned at `c_adm/S < c'/S`. The
+> feasible caps are disjoint. ∎
+
+*These are fluid-limit results:* variance smooths the knee, and a real multi-server station's mean
+wait follows an Erlang-C-type expression that can exceed the `(c'−c)S/c` floor. The probe's
+knee-detection threshold (0.65× of the plateau; Ch. 7) is exactly the slack that absorbs this, and
+the measurements of Chapter 10 (model error ~4–7% MAPE) carry the results to the real system.
+
 ## 4.3 Scheduling: GPS → WFQ → SFQ, and the one subtlety that matters
 
 **The ideal: GPS.** Generalized Processor Sharing is a fluid model in which the server splits

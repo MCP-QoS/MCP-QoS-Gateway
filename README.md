@@ -263,3 +263,14 @@ multi-impl pending) · G2 proxy overhead <5ms ✓ (0.35ms) · G3 queueing-model 
 interactive SLO in the mismatch regime) · **G5 simulator within error ✓** (MAPE 5.5%) · **G6 MPC
 holds SLO under shift ✓** (static drops to 5%, QPC holds 99%) · G7 submission (next). See the
 plan's §11 / §15.
+
+## Open source
+
+MCP-QoS is open source under the [MIT License](LICENSE). Contributions are welcome —
+see [CONTRIBUTING.md](CONTRIBUTING.md) for the dev setup, repository map, ground rules
+(never fabricate data; warm-up stays excluded; verify with the gates), and the PR
+checklist. Community standards: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+The **Research Handbook** — a ~70-page, four-volume deep reference (foundations,
+architecture, evaluation, lab operations) — lives in [`handbook/`](handbook/README.md),
+with the built PDF included.

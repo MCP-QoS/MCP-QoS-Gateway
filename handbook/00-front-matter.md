@@ -48,8 +48,9 @@ Four volumes, fourteen chapters, ~70 pages.
 - **Volume II — Architecture & Implementation.** The system as built: the payload-semantic
   data plane, the QoS Placement Controller (the headline contribution), and the calibrated
   digital twin. Code walkthroughs at `file:line`.
-- **Volume III — Evaluation.** The gates (G0–G7), the experiments (E1–E11), the results, and
-  the statistical method — including an honest account of what the results do *not* show.
+- **Volume III — Evaluation.** The gates (G0–G7), the experiments (E1–E13, including blind
+  capacity identification and a mechanism ablation with an opaque-limiter baseline), the results,
+  and the statistical method — including an honest account of what the results do *not* show.
 - **Volume IV — Lab, Deployment, Future.** The React Research Lab, how to operate and deploy
   the system, related work, limitations, and open research directions.
 

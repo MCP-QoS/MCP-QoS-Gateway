@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import multiprocessing as mp
+import os
 import time
 
 import httpx
@@ -93,16 +94,30 @@ def main() -> None:
     print(f"{'N':>5}{'measured R':>13}{'predicted R':>13}{'abs % err':>11}")
 
     errs = []
+    rows: list[tuple[int, float, float]] = []
     for n in ns:
         meas = _mean(_measure(n, args.tool, args.calls, args.think_ms, args.target))
         pred = qnetwork_model.predict(n, args.c, S, args.think_ms).response_ms
         err = abs(meas - pred) / meas * 100 if meas else float("nan")
         errs.append(err)
+        rows.append((n, meas, pred))
         flag = "  <- knee" if abs(n - knee) <= max(2, 0.15 * knee) else ""
         print(f"{n:>5}{meas:>11.1f}ms{pred:>11.1f}ms{err:>10.1f}%{flag}")
 
     mape = sum(errs) / len(errs)
     print(f"\nMAPE = {mape:.1f}%   GATE G3: {'PASS (<=20%)' if mape <= 20 else 'FAIL (>20%) — report correction factor'}")
+
+    # Persist for the paper figure (F3, model vs measured).
+    import json
+    os.makedirs("results", exist_ok=True)
+    with open("results/e6_model.csv", "w") as fh:
+        fh.write("n,measured_ms,predicted_ms\n")
+        for n, me, pr in rows:
+            fh.write(f"{n},{me:.3f},{pr:.3f}\n")
+    with open("results/e6_model.meta.json", "w") as fh:
+        json.dump({"tool": args.tool, "c": args.c, "think_ms": args.think_ms,
+                   "S_ms": round(S, 3), "knee": round(knee, 2), "mape": round(mape, 2)}, fh, indent=2)
+    print(f"wrote results/e6_model.csv + .meta.json")
 
 
 if __name__ == "__main__":

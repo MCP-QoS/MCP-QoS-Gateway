@@ -62,6 +62,10 @@ POLICIES: dict[str, dict | None] = {
                 "weights": {"interactive": 8, "batch": 5, "background": 1},
                 "caps": {"postgres": 4, "external_api": 8}},
     "qpc": None,
+    # Payload-agnostic adaptive concurrency limiter (Netflix Gradient2 / AIMD stand-in):
+    # moves the cap online from a latency gradient, no model, no probe, no tier semantics.
+    # The baseline the online-identification claim must beat (see experiments/adaptive_limiter).
+    "adaptive": None,
 }
 
 
@@ -170,6 +174,14 @@ def run_one(args) -> None:
             controller = subprocess.Popen(
                 [sys.executable, "-m", "control.qpc_controller", "--proxy", base,
                  "--interval", str(args.qpc_interval), "--dwell", "4", "--log", log],
+                env={**os.environ, "PYTHONPATH": os.getcwd()})
+        elif args.policy == "adaptive":
+            # Payload-agnostic gradient limiter: same budget ceiling (32) and warmup window
+            # as QPC, but reacts to a latency gradient instead of identifying capacity.
+            log = f"results/adaptive_log_{args.regime}.jsonl"
+            controller = subprocess.Popen(
+                [sys.executable, "-m", "experiments.adaptive_limiter", "--proxy", base,
+                 "--interval", str(args.qpc_interval), "--budget", "32", "--log", log],
                 env={**os.environ, "PYTHONPATH": os.getcwd()})
         else:
             client.post(f"{base}/control/config", json=POLICIES[args.policy])
