@@ -8,8 +8,9 @@
 
 *When many agents share bounded backends, the backend — not the model — is the scarce resource. MCP-QoS keeps the interactive tier fast under contention by identifying each backend's real capacity online and placing QoS where it matters.*
 
-[![Paper](https://img.shields.io/badge/paper-43pp%20draft-8A1538)](paper/)
+[![Paper](https://img.shields.io/badge/paper-43pp%20draft-8A1538)](#-research-highlights)
 [![Docs](https://img.shields.io/badge/docs-mkdocs-blue)](docs/README.md)
+[![Handbook](https://img.shields.io/badge/handbook-4%20volumes-8A1538)](handbook/README.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures/ci.yml?label=build)](../../actions)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
