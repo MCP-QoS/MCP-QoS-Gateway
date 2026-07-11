@@ -1,0 +1,50 @@
+site_name: MCP-QoS
+site_description: A QoS Runtime and Adaptive Capacity-Identification Framework for MCP Tool Serving
+site_url: https://mcp-qos.github.io/
+repo_url: https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
+repo_name: MCP-QoS
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  logo: ../assets/logo.png
+  palette:
+    - scheme: default
+      primary: teal
+      accent: teal
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - scheme: slate
+      primary: teal
+      accent: teal
+      toggle: { icon: material/weather-sunny, name: Light mode }
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - toc.integrate
+
+markdown_extensions:
+  - admonition
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - tables
+  - toc: { permalink: true }
+
+nav:
+  - Home: README.md
+  - Overview: 01-overview.md
+  - Getting started: 03-getting-started.md
+  - Architecture: 02-architecture.md
+  - Data plane: 04-data-plane.md
+  - Control plane: 05-control-plane.md
+  - Scheduler & admission: 04-data-plane.md
+  - Theory & models: 08-theory-and-models.md
+  - Simulator (digital twin): 11-simulator.md
+  - Learning under shift: 12-learning-under-shift.md
+  - Backends & workload: 06-backends-and-workload.md
+  - Experiments & gates: 07-experiments-and-gates.md
+  - Configuration: 09-configuration.md
+  - Research Lab: 13-research-lab.md
+  - Related work: 14-related-work.md
+  - Roadmap: 10-roadmap.md
+  - Glossary: glossary.md
