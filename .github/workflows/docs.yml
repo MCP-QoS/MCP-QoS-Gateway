@@ -29,8 +29,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
 
+  # Deploy is skipped by default so CI stays green on a private repo / before Pages is enabled.
+  # To publish the site: make the repo public, then in Settings -> Pages set Source = GitHub
+  # Actions, and add a repository variable ENABLE_PAGES = true (Settings -> Variables).
   deploy:
     needs: build
+    if: ${{ vars.ENABLE_PAGES == 'true' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

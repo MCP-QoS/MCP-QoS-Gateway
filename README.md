@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="assets/logo.png" alt="MCP-QoS" width="140"/>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-white.png">
+  <img src="assets/logo-black.png" alt="MCP-QoS" width="130"/>
+</picture>
 
 # MCP-QoS
 
@@ -8,15 +11,14 @@
 
 *When many agents share bounded backends, the backend — not the model — is the scarce resource. MCP-QoS keeps the interactive tier fast under contention by identifying each backend's real capacity online and placing QoS where it matters.*
 
-[![Paper](https://img.shields.io/badge/paper-43pp%20draft-8A1538)](#-research-highlights)
-[![Docs](https://img.shields.io/badge/docs-mkdocs-blue)](docs/README.md)
+[![Paper](https://img.shields.io/badge/paper-43pp%20draft-8A1538)](#research-highlights)
 [![Handbook](https://img.shields.io/badge/handbook-4%20volumes-8A1538)](handbook/README.md)
-[![CI](https://img.shields.io/github/actions/workflow/status/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures/ci.yml?label=build)](../../actions)
+[![Docs](https://img.shields.io/badge/docs-mkdocs-blue)](docs/README.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Artifact](https://img.shields.io/badge/artifact-reproducible-success)](#-reproducibility)
+[![Artifact](https://img.shields.io/badge/artifact-reproducible-success)](#reproducibility)
 [![DOI](https://img.shields.io/badge/DOI-pending-lightgrey)](CITATION.cff)
-[![Status](https://img.shields.io/badge/gates-G0%E2%80%93G6%20PASS-success)](#-research-highlights)
+[![Gates](https://img.shields.io/badge/gates-G0%E2%80%93G6%20PASS-success)](#research-highlights)
 
 </div>
 
@@ -38,20 +40,20 @@ React **Research Lab**.
 
 ---
 
-## ✨ Key Features
+## Key features
 
 | | | |
 |---|---|---|
-| 🧭 **Semantic Classification** | 🎛️ **Adaptive QoS Placement** | 🔎 **Blind Capacity Identification** |
+| **Semantic classification** | **Adaptive QoS placement** | **Blind capacity identification** |
 | Reads the MCP `tools/call` + tier header to classify by tier, backend, and read/write effect — what an opaque L4/L7 proxy cannot do. | A receding-horizon controller re-derives the enforcement config `(e, w, c)` every interval, with hysteresis + dwell for stability. | Discovers a backend's real concurrency by *actively probing* the admission cap for the throughput knee — no configuration, on pools **and** rate limits. |
-| ⚖️ **Weighted Fair Queueing** | 🚪 **Per-Backend Admission** | 🧪 **Digital Twin** |
+| **Weighted fair queueing** | **Per-backend admission** | **Digital twin** |
 | Start-time fair queueing per backend, tuned so a low-weight flood cannot erase interactive priority. | Relocates contention out of the opaque backend queue into the reorderable proxy queue. | Calibrated SimPy model (MAPE ≤ 20%) for scale sweeps beyond the physical rig. |
-| 🌐 **Real MCP Validation** | 📊 **Statistical Evaluation** | 🔁 **Reproducible Pipeline** |
+| **Real MCP validation** | **Statistical evaluation** | **Reproducible pipeline** |
 | Runs in front of the *unmodified* official filesystem + PostgreSQL MCP servers. | Bootstrap / Wilson / Mann–Whitney / Cliff's δ within runs; Student-t across 5 reps. | Every figure and table regenerates from saved data — `make paper`. |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 <div align="center">
 <img src="assets/architecture.svg" alt="MCP-QoS architecture" width="880"/>
@@ -64,7 +66,7 @@ React **Research Lab**.
 
 ---
 
-## 🚀 Quick start (single machine, no Docker)
+## Quick start (single machine, no Docker)
 
 ```bash
 git clone https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures.git
@@ -72,7 +74,7 @@ cd MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
 
 make venv          # Python 3.11+ venv + dependencies
 make smoke         # Gate G0: end-to-end round trip — your setup works
-make lab-build && make lab   # Research Lab → http://127.0.0.1:8100
+make lab-build && make lab   # Research Lab -> http://127.0.0.1:8100
 ```
 
 Run the headline experiments (needs a local PostgreSQL; no Docker):
@@ -89,7 +91,7 @@ make paper         # regenerate every figure + stats table from results/
 
 ---
 
-## 📈 Results (measured, this repo)
+## Results (measured, this repo)
 
 Interactive tail latency and SLO attainment, in front of the **unmodified official PostgreSQL
 MCP server** (5 repetitions, warm-up excluded):
@@ -115,7 +117,7 @@ collapses to **57 %** (1245 ms). See the paper (§6) for the full evaluation.
 
 ---
 
-## 🔬 Research highlights
+## Research highlights
 
 <div align="center">
 
@@ -132,7 +134,7 @@ controller vs static; simulator MAPE 5.5 %; adaptation under shift). See
 
 ---
 
-## 📁 Repository structure
+## Repository structure
 
 ```
 dataplane/     payload-semantic proxy: classifier · WFQ/SFQ scheduler · per-backend admission · latency decomposer
@@ -140,7 +142,7 @@ control/       control plane: estimator · capacity probe · queueing model (MVA
 simulator/     calibrated SimPy digital twin: des_model · calibrate · sweeps
 experiments/   E1–E15 harnesses + multi-rep runners (repeat.py, agg_*.py)
 analysis/      reproducible paper pipeline: figures.py · stats.py · report.py
-backends/      api_stub (rate-limited) · postgres schema · mcp_bridge (stdio↔HTTP)
+backends/      api_stub (rate-limited) · postgres schema · mcp_bridge (stdio<->HTTP)
 mcp_servers/   stateless reference MCP server (real backends or simulated latency)
 load_generator/ closed-loop generators (one OS process per agent)
 lab/           Research Lab: FastAPI backend (server.py) + React app (web/)
@@ -151,7 +153,7 @@ scripts/       stack + experiment drivers (run_e7/e9/e11/e12/e15, gates)
 
 ---
 
-## 🧩 Installation
+## Installation
 
 **Requirements:** Python 3.11+, `make`; PostgreSQL (optional, for measured experiments);
 Node/npx (optional, for the real-MCP-server experiments); Node 18+ (optional, for the Lab UI).
@@ -166,7 +168,7 @@ Docker-free local Postgres (`make pg-local`) and the real-MCP-server bridge.
 
 ---
 
-## 🧪 Examples
+## Examples
 
 ```bash
 # 1. Bring up the stack and drive load through the proxy
@@ -175,7 +177,7 @@ make proxy &                       # MCP-QoS proxy (:8010)
 make load                          # closed-loop mixed-tier agents
 
 # 2. Watch the controller identify capacity and adapt (Research Lab)
-make lab                           # http://127.0.0.1:8100 → Workflow Studio / Digital Twin
+make lab                           # http://127.0.0.1:8100 -> Workflow Studio / Digital Twin
 
 # 3. Reproduce a result end-to-end
 make e15                           # blind capacity ID on a rate-limited API backend
@@ -186,7 +188,7 @@ live in [`examples/`](examples/).
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 The full documentation set is in [`docs/`](docs/README.md): overview, architecture, data plane,
 control plane, backends/workload, experiments & gates, theory, configuration, roadmap, glossary.
@@ -194,7 +196,7 @@ The deep reference is the four-volume [**Research Handbook**](handbook/README.md
 
 ---
 
-## 📖 Citation
+## Citation
 
 If you use MCP-QoS in your research, please cite it (see [`CITATION.cff`](CITATION.cff)):
 
@@ -210,7 +212,7 @@ If you use MCP-QoS in your research, please cite it (see [`CITATION.cff`](CITATI
 
 ---
 
-## 🔁 Reproducibility
+## Reproducibility
 
 Every data figure and table is regenerated from saved measurements by a single pipeline
 (`make figures`, `make stats`, `make paper`) — no hand-entered numbers. Each experiment has a
@@ -220,7 +222,7 @@ Wilson, Mann–Whitney, Cliff's δ; Student-t over repeated runs).
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup, the repository
 map, ground rules (never fabricate data; warm-up stays excluded; verify with the gates), and the
@@ -229,11 +231,11 @@ PR checklist. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security 
 
 ---
 
-## 📄 License
+## License
 
 MIT — see [LICENSE](LICENSE).
 
-## 🙏 Acknowledgements
+## Acknowledgements
 
 Built on the Model Context Protocol and its official reference servers, FastAPI/uvicorn, SimPy,
 and the queueing-theory and datacenter-QoS literature that MCP-QoS stands on (see the paper's

@@ -25,7 +25,6 @@ import random
 import shutil
 import subprocess
 
-import numpy as np
 
 from analysis.stats import mean_t_ci
 

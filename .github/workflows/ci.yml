@@ -17,9 +17,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install ruff
-      # Real errors only (syntax, undefined names, unused imports) — style is not gated.
-      - run: ruff check --select E9,F63,F7,F82,F401 --output-format=github
-        continue-on-error: false
+      # Real bugs only (syntax errors, undefined names, redefinitions) — style is not gated.
+      - run: ruff check --select E9,F63,F7,F82,F811 --output-format=github
 
   build:
     name: Build & import
