@@ -155,10 +155,25 @@ BENCHMARKS = {
 }
 
 
+def _needs_repo(marker: str) -> bool:
+    """Benchmarks and the Lab live in the source repo (scripts/, experiments/, lab/), not in the
+    pip wheel. Return True (and print guidance) if the source tree is not available."""
+    if os.path.exists(os.path.join(ROOT, marker)):
+        return False
+    print(f"{YEL}This command needs the MCP-QoS source repo{RST} (not shipped in the wheel).\n"
+          "  git clone https://github.com/MCP-QoS/"
+          "MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures\n"
+          "  cd MCPQoS-* && pip install -e .\n"
+          f"{DIM}(the runtime — `mcpqos serve` — works from the pip install alone.){RST}")
+    return True
+
+
 def cmd_benchmark(args) -> int:
     name = args.name
     if name not in BENCHMARKS:
         print(f"unknown benchmark '{name}'. Choices: {', '.join(BENCHMARKS)}"); return 2
+    if _needs_repo("scripts/smoke_test.py"):
+        return 2
     driver, desc = BENCHMARKS[name]
     print(f"{DIM}running {name}: {desc}{RST}\n")
     env = {**os.environ, "PYTHONPATH": ROOT}
@@ -173,6 +188,8 @@ def cmd_benchmark(args) -> int:
 
 # ------------------------------------------------------------------------------ lab
 def cmd_lab(args) -> int:
+    if _needs_repo("lab/server.py"):
+        return 2
     env = {**os.environ, "PYTHONPATH": ROOT}
     print(f"{DIM}MCP-QoS Research Lab -> http://127.0.0.1:{args.port}{RST}")
     print(f"{DIM}(run `make lab-build` once to build the React app){RST}\n")

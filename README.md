@@ -11,6 +11,7 @@
 
 *When many agents share bounded backends, the backend — not the model — is the scarce resource. MCP-QoS keeps the interactive tier fast under contention by identifying each backend's real capacity online and placing QoS where it matters.*
 
+[![PyPI](https://img.shields.io/pypi/v/mcp-qos?color=3775A9&label=pypi)](https://pypi.org/project/mcp-qos/)
 [![Paper](https://img.shields.io/badge/paper-43pp%20draft-8A1538)](#research-highlights)
 [![Handbook](https://img.shields.io/badge/handbook-4%20volumes-8A1538)](handbook/README.md)
 [![Docs](https://img.shields.io/badge/docs-mkdocs-blue)](docs/README.md)
@@ -68,13 +69,21 @@ React **Research Lab**.
 
 ## Quick start
 
+Install the runtime + CLI from PyPI:
+
+```bash
+pip install mcp-qos        # installs the `mcpqos` CLI
+
+mcpqos doctor              # check your environment is ready
+mcpqos serve               # runtime up -> MCP endpoint at http://127.0.0.1:8010/mcp
+```
+
+Or clone the repo for the full artifact (experiments, Research Lab, figures):
+
 ```bash
 git clone https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures.git
 cd MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
 pip install -e .           # installs the `mcpqos` CLI  (or: make venv)
-
-mcpqos doctor              # check your environment is ready
-mcpqos serve               # runtime up -> MCP endpoint at http://127.0.0.1:8010/mcp
 ```
 
 Point your agents' MCP client at `http://127.0.0.1:8010/mcp` and the proxy classifies,

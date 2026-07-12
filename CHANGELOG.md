@@ -11,6 +11,9 @@ All notable changes to MCP-QoS are documented here. The format follows
   experiments end to end.
 - **Docker**: root `Dockerfile` (defaults to `mcpqos serve`) + a clean `docker compose up`
   (runtime + Postgres; observability behind a `--profile observability`).
+- **PyPI packaging**: the runtime + CLI ship as the `mcp-qos` wheel (`pip install mcp-qos`);
+  `benchmark`/`lab` degrade gracefully to a "clone the repo" hint when the research trees are
+  absent. A tag-triggered `release.yml` builds and publishes via PyPI trusted publishing (OIDC).
 - CI now byte-compiles and smoke-tests the CLI.
 - `RELEASE_NOTES_v1.0.0.md`.
 

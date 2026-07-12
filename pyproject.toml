@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp-qos"
-version = "0.9.0"
+version = "1.0.0"
 description = "A QoS runtime and adaptive capacity-identification framework for Model Context Protocol (MCP) tool serving"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -45,9 +45,11 @@ Documentation = "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Age
 Repository = "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
 Issues = "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures/issues"
 
-[tool.setuptools]
-# Research artifact: import the packages in-place; no wheel packaging of experiments/lab yet.
-packages = ["cli", "dataplane", "control", "simulator", "analysis", "load_generator"]
+[tool.setuptools.packages.find]
+# Package the runtime + CLI into the wheel. Research-only trees (experiments, scripts, lab,
+# handbook, docs, paper) stay in the repo and are not shipped in the wheel.
+include = ["cli*", "dataplane*", "control*", "simulator*", "analysis*",
+           "load_generator*", "mcp_servers*", "backends*"]
 
 [tool.ruff]
 line-length = 100
