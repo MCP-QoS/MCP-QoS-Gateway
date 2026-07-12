@@ -182,11 +182,14 @@ policy that holds the SLO when it isn't — without being told the backend's rea
   without ever seeing the true value (E15).
 
 <div align="center">
-<img src="assets/figures/f6_qpc_vs_static.png" width="46%"/>
-<img src="assets/figures/f_scale_heatmap.png" width="46%"/>
-<br/>
-<img src="assets/figures/f_latency_box.png" width="46%"/>
-<img src="assets/figures/f_burst.png" width="46%"/>
+
+| | |
+|:---:|:---:|
+| <img src="assets/figures/f6_qpc_vs_static.png" width="420"/> | <img src="assets/figures/f_scale_heatmap.png" width="420"/> |
+| <sub>**F6** — QPC vs. static placement, interactive SLO (E7)</sub> | <sub>SLO compliance vs. scale, calibrated twin (E8)</sub> |
+| <img src="assets/figures/f_latency_box.png" width="420"/> | <img src="assets/figures/f_burst.png" width="420"/> |
+| <sub>Interactive latency distribution, mismatch regime</sub> | <sub>Background burst — interactive protection (E14)</sub> |
+
 </div>
 
 > All numbers above are single-run figures from the scripted gates (`scripts/run_e*.sh`), cited
