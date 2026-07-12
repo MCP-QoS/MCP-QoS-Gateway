@@ -36,17 +36,18 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["ruff>=0.5", "pytest>=8.0"]
 
+[project.scripts]
+mcpqos = "cli.main:main"
+
 [project.urls]
 Homepage = "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
 Documentation = "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures/tree/main/docs"
 Repository = "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
 Issues = "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures/issues"
 
-# A console entry point (mcpqos doctor/serve/benchmark) is planned for v1.0; see ROADMAP.md.
-
 [tool.setuptools]
 # Research artifact: import the packages in-place; no wheel packaging of experiments/lab yet.
-packages = ["dataplane", "control", "simulator", "analysis", "load_generator"]
+packages = ["cli", "dataplane", "control", "simulator", "analysis", "load_generator"]
 
 [tool.ruff]
 line-length = 100

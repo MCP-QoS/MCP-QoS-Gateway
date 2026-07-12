@@ -1,0 +1,217 @@
+"""
+mcpqos — the MCP-QoS command-line interface.
+
+A thin, honest wrapper over the runtime and the experiment harnesses. Standard-library only.
+
+    mcpqos doctor              # check your environment is ready
+    mcpqos serve               # run the runtime: reference server + proxy + controller
+    mcpqos benchmark e7        # run an experiment end to end (smoke|e7|e9|e13|e15|...)
+    mcpqos lab                 # launch the Research Lab UI
+    mcpqos version
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+from importlib import import_module
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VERSION = "1.0.0"
+
+# component -> (module:app, default port, env)
+PROXY_PORT = int(os.environ.get("MCPQOS_PROXY_PORT", "8010"))
+SERVER_PORT = int(os.environ.get("MCPQOS_SERVER_PORT", "8001"))
+API_PORT = int(os.environ.get("MCPQOS_API_PORT", "8002"))
+
+GREEN, RED, YEL, DIM, RST = "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
+
+
+def _tick(ok: bool) -> str:
+    return f"{GREEN}✓{RST}" if ok else f"{RED}✗{RST}"
+
+
+def _port_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        return s.connect_ex(("127.0.0.1", port)) != 0
+
+
+def _py() -> str:
+    """The interpreter to run components with — prefer the repo venv if present."""
+    venv = os.path.join(ROOT, ".venv", "bin", "python")
+    return venv if os.path.exists(venv) else sys.executable
+
+
+# --------------------------------------------------------------------------- doctor
+def cmd_doctor(_args) -> int:
+    print(f"{DIM}MCP-QoS {VERSION} — environment check{RST}\n")
+    ok = True
+
+    pyok = sys.version_info >= (3, 11)
+    print(f"  {_tick(pyok)} Python {sys.version.split()[0]} (need ≥ 3.11)")
+    ok &= pyok
+
+    for mod in ("fastapi", "uvicorn", "httpx"):
+        present = _module_present(mod)
+        print(f"  {_tick(present)} import {mod}")
+        ok &= present
+    for mod in ("numpy", "scipy", "matplotlib", "simpy"):
+        present = _module_present(mod)
+        tag = "" if present else f"  {DIM}(needed for experiments/figures){RST}"
+        print(f"  {_tick(present)} import {mod}{tag}")
+
+    for name, port in (("proxy", PROXY_PORT), ("reference server", SERVER_PORT), ("api stub", API_PORT)):
+        free = _port_free(port)
+        print(f"  {_tick(free)} port {port} free ({name}){'' if free else f'  {YEL}in use{RST}'}")
+
+    for tool, why in (("psql", "measured PostgreSQL experiments"), ("npx", "real MCP-server experiments"),
+                      ("node", "Research Lab UI")):
+        have = shutil.which(tool) is not None
+        print(f"  {_tick(have)} {tool} on PATH  {DIM}(optional: {why}){RST}")
+
+    print()
+    if ok:
+        print(f"{GREEN}Ready.{RST} Try:  mcpqos serve   or   mcpqos benchmark smoke")
+        return 0
+    print(f"{YEL}Some core checks failed.{RST} Run  make venv  to install dependencies.")
+    return 1
+
+
+def _module_present(mod: str) -> bool:
+    try:
+        import_module(mod); return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# ---------------------------------------------------------------------------- serve
+def cmd_serve(args) -> int:
+    """Bring up the runtime: reference MCP server + MCP-QoS proxy + (optionally) the controller."""
+    env = {**os.environ, "PYTHONPATH": ROOT}
+    if args.api_stub:
+        env["API_STUB_URL"] = f"http://127.0.0.1:{API_PORT}/call"
+    procs: list[subprocess.Popen] = []
+
+    def spawn(name, argv, extra_env=None):
+        e = {**env, **(extra_env or {})}
+        p = subprocess.Popen(argv, cwd=ROOT, env=e)
+        procs.append(p)
+        print(f"  {GREEN}✓{RST} {name}  (pid {p.pid})")
+        return p
+
+    print(f"{DIM}MCP-QoS {VERSION} — starting runtime{RST}\n")
+    u = [_py(), "-m", "uvicorn", "--host", args.host]
+    if args.api_stub:
+        spawn(f"api stub        :{API_PORT}", u + ["backends.api_stub.server:app", "--port", str(API_PORT)],
+              {"API_CONCURRENCY": str(args.api_concurrency)})
+    spawn(f"reference server :{SERVER_PORT}", u + ["mcp_servers.reference_server:app", "--port", str(SERVER_PORT)])
+    time.sleep(1.0)
+    spawn(f"MCP-QoS proxy    :{PROXY_PORT}", u + ["dataplane.proxy:app", "--port", str(PROXY_PORT)],
+          {"QOS_ENABLED": "1" if args.qos else "0",
+           "MCP_SERVER_URL": f"http://127.0.0.1:{SERVER_PORT}/mcp"})
+    if args.controller:
+        time.sleep(1.0)
+        spawn("QPC controller", [_py(), "-m", "control.qpc_controller", "--proxy",
+                                  f"http://127.0.0.1:{PROXY_PORT}", "--interval", "1.0", "--dwell", "3"])
+
+    print(f"\n  MCP endpoint:  {GREEN}http://{args.host}:{PROXY_PORT}/mcp{RST}")
+    print(f"  control API:   http://{args.host}:{PROXY_PORT}/control/state")
+    print(f"\n{DIM}Point your agents' MCP client at the endpoint above. Ctrl-C to stop.{RST}")
+
+    def shutdown(*_):
+        for p in procs:
+            p.terminate()
+        for p in procs:
+            try:
+                p.wait(timeout=5)
+            except Exception:  # noqa: BLE001
+                p.kill()
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, shutdown)
+    signal.signal(signal.SIGTERM, shutdown)
+    while True:
+        time.sleep(1)
+        if any(p.poll() is not None for p in procs):
+            print(f"{RED}a component exited; shutting down.{RST}")
+            shutdown()
+
+
+# ------------------------------------------------------------------------ benchmark
+BENCHMARKS = {
+    "smoke": ("scripts/smoke_test.py", "Gate G0 — end-to-end round trip"),
+    "e6":    ("scripts/validate_model.sh", "RQ2 — queueing-model validation"),
+    "e7":    ("scripts/run_e7.sh", "RQ4 — controller vs static caps"),
+    "e9":    ("scripts/run_e9.sh", "RQ6 — adaptation under a capacity shift"),
+    "e11":   ("scripts/run_e11.sh", "RQ7 — real off-the-shelf MCP servers"),
+    "e12":   ("scripts/run_e12.sh", "RQ7 — blind capacity ID (PostgreSQL pool)"),
+    "e13":   (None, "RQ8 — mechanism ablation"),
+    "e15":   ("scripts/run_e15.sh", "E15 — blind capacity ID (rate-limited API)"),
+}
+
+
+def cmd_benchmark(args) -> int:
+    name = args.name
+    if name not in BENCHMARKS:
+        print(f"unknown benchmark '{name}'. Choices: {', '.join(BENCHMARKS)}"); return 2
+    driver, desc = BENCHMARKS[name]
+    print(f"{DIM}running {name}: {desc}{RST}\n")
+    env = {**os.environ, "PYTHONPATH": ROOT}
+    if name == "e13":
+        argv = [_py(), "-m", "experiments.e13_ablation"]
+    elif driver.endswith(".py"):
+        argv = [_py(), os.path.join(ROOT, driver)]
+    else:
+        argv = ["bash", os.path.join(ROOT, driver)]
+    return subprocess.call(argv, cwd=ROOT, env=env)
+
+
+# ------------------------------------------------------------------------------ lab
+def cmd_lab(args) -> int:
+    env = {**os.environ, "PYTHONPATH": ROOT}
+    print(f"{DIM}MCP-QoS Research Lab -> http://127.0.0.1:{args.port}{RST}")
+    print(f"{DIM}(run `make lab-build` once to build the React app){RST}\n")
+    return subprocess.call([_py(), "-m", "uvicorn", "lab.server:app", "--host", "127.0.0.1",
+                            "--port", str(args.port)], cwd=ROOT, env=env)
+
+
+# ----------------------------------------------------------------------------- main
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="mcpqos", description="MCP-QoS — QoS runtime for MCP tool serving")
+    p.add_argument("-V", "--version", action="version", version=f"mcpqos {VERSION}")
+    sub = p.add_subparsers(dest="cmd")
+
+    sub.add_parser("doctor", help="check your environment is ready").set_defaults(func=cmd_doctor)
+
+    s = sub.add_parser("serve", help="run the runtime (reference server + proxy + controller)")
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--no-controller", dest="controller", action="store_false", help="proxy only, no QPC")
+    s.add_argument("--no-qos", dest="qos", action="store_false", help="start with enforcement off (baseline)")
+    s.add_argument("--api-stub", action="store_true", help="also start the rate-limited API stub backend")
+    s.add_argument("--api-concurrency", type=int, default=8)
+    s.set_defaults(func=cmd_serve, controller=True, qos=True)
+
+    b = sub.add_parser("benchmark", help="run an experiment end to end")
+    b.add_argument("name", nargs="?", default="smoke", choices=list(BENCHMARKS))
+    b.set_defaults(func=cmd_benchmark)
+
+    lab = sub.add_parser("lab", help="launch the Research Lab UI")
+    lab.add_argument("--port", type=int, default=8100)
+    lab.set_defaults(func=cmd_lab)
+
+    sub.add_parser("version", help="print version").set_defaults(
+        func=lambda _a: (print(f"mcpqos {VERSION}"), 0)[1])
+
+    args = p.parse_args(argv)
+    if not getattr(args, "func", None):
+        p.print_help(); return 0
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

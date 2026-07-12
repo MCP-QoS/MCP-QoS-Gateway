@@ -19,12 +19,12 @@ tracked against the validation gates (G0–G7) and the productization milestones
 ## Productization milestones
 
 ### v1.0 — "usable runtime"
-- [ ] `mcpqos` console CLI: `mcpqos doctor` (env check), `mcpqos serve` (proxy+controller),
-      `mcpqos benchmark` (one-command evaluation).
+- [x] `mcpqos` console CLI: `mcpqos doctor` (env check), `mcpqos serve` (server+proxy+controller),
+      `mcpqos benchmark` (one-command evaluation), `mcpqos lab`.
+- [x] Docker image + `docker compose up` (runtime + Postgres; observability behind a profile).
+- [x] GitHub Actions: lint, build, smoke test; docs build.
 - [ ] PyPI package (`pip install mcp-qos`).
-- [ ] Docker image + `docker compose up` (proxy + reference server + controller).
-- [ ] GitHub Actions: build, tests, lint, paper-compile, docs.
-- [ ] `docs/` site on GitHub Pages (mkdocs-material).
+- [ ] `docs/` site on GitHub Pages (mkdocs-material) — needs the repo public + Pages enabled.
 - [ ] Tagged release `v1.0.0` with a paper-artifact asset and a Zenodo DOI.
 
 ### Beyond v1.0

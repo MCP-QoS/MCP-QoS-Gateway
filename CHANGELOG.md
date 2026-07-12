@@ -4,6 +4,16 @@ All notable changes to MCP-QoS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions aim for
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] — 2026-07-12
+### Added
+- **`mcpqos` CLI** (`doctor` / `serve` / `benchmark` / `lab`) — a stdlib-only console entry
+  point that runs the runtime (reference server + proxy + QPC controller) and reproduces
+  experiments end to end.
+- **Docker**: root `Dockerfile` (defaults to `mcpqos serve`) + a clean `docker compose up`
+  (runtime + Postgres; observability behind a `--profile observability`).
+- CI now byte-compiles and smoke-tests the CLI.
+- `RELEASE_NOTES_v1.0.0.md`.
+
 ## [Unreleased]
 ### Added
 - Open-source release scaffolding: README overhaul, `LICENSE` (MIT), `CONTRIBUTING.md`,

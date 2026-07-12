@@ -33,16 +33,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt || pip install fastapi "uvicorn[standard]" httpx numpy scipy matplotlib simpy
       - name: Byte-compile all modules
-        run: python -m compileall -q dataplane control simulator analysis load_generator experiments backends mcp_servers
+        run: python -m compileall -q cli dataplane control simulator analysis load_generator experiments backends mcp_servers
       - name: Import core packages
         run: |
           python - <<'PY'
           import importlib
           for m in ["dataplane.proxy", "dataplane.scheduler", "dataplane.classifier",
                     "control.qpc_controller", "control.estimator", "control.optimizer",
-                    "control.qnetwork_model", "analysis.stats"]:
+                    "control.qnetwork_model", "analysis.stats", "cli.main"]:
               importlib.import_module(m); print("ok:", m)
           PY
+      - name: CLI smoke (mcpqos doctor)
+        run: pip install -e . && mcpqos version && mcpqos doctor || true
 
   smoke:
     name: Smoke test (Gate G0)

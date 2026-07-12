@@ -66,28 +66,35 @@ React **Research Lab**.
 
 ---
 
-## Quick start (single machine, no Docker)
+## Quick start
 
 ```bash
 git clone https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures.git
 cd MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
+pip install -e .           # installs the `mcpqos` CLI  (or: make venv)
 
-make venv          # Python 3.11+ venv + dependencies
-make smoke         # Gate G0: end-to-end round trip — your setup works
-make lab-build && make lab   # Research Lab -> http://127.0.0.1:8100
+mcpqos doctor              # check your environment is ready
+mcpqos serve               # runtime up -> MCP endpoint at http://127.0.0.1:8010/mcp
 ```
 
-Run the headline experiments (needs a local PostgreSQL; no Docker):
+Point your agents' MCP client at `http://127.0.0.1:8010/mcp` and the proxy classifies,
+schedules, and admits every `tools/call` — while the controller identifies backend capacity and
+adapts online. Reproduce any result end to end:
 
 ```bash
-make pg-local      # throwaway Postgres cluster on :5433
-make e7            # controller vs static caps (RQ4)
-make e9            # adaptation under a mid-run capacity shift (RQ6)
-make paper         # regenerate every figure + stats table from results/
+mcpqos benchmark smoke     # Gate G0: end-to-end round trip
+mcpqos benchmark e7        # controller vs static caps (RQ4)   [needs local Postgres]
+mcpqos benchmark e15       # blind capacity ID on a rate-limited API backend
+mcpqos lab                 # Research Lab UI -> http://127.0.0.1:8100
 ```
 
-> A one-command `mcpqos` CLI (`mcpqos doctor / serve / benchmark`) and a PyPI package are on the
-> [roadmap](ROADMAP.md) for v1.0.
+### With Docker
+
+```bash
+docker compose up          # MCP-QoS runtime + Postgres  ->  http://localhost:8010/mcp
+# or just the image:
+docker build -t mcp-qos . && docker run --rm -p 8010:8010 mcp-qos
+```
 
 ---
 
