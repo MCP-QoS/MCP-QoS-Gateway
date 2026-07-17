@@ -53,7 +53,166 @@ export const api = {
   figures: {
     list: (): Promise<{ figures: FigureInfo[]; stats_md: string }> => get('/api/figures'),
   },
+  trust: {
+    state: (limit = 100): Promise<TrustState> => get(`/api/trust/state?limit=${limit}`),
+    scan: (body: ScanRequest): Promise<Scorecard> => post('/api/scan', body),
+    servers: (): Promise<{ servers: GuardedServer[] }> => get('/api/mcp/servers'),
+    connect: (body: ScanRequest): Promise<{ connected: GuardedServer; scorecard: Scorecard }> =>
+      post('/api/mcp/connect', body),
+    disconnect: (name: string): Promise<{ servers: GuardedServer[] }> =>
+      post('/api/mcp/disconnect', { name }),
+  },
+  agents: {
+    discover: (): Promise<{ agents: DiscoveredAgent[]; error?: string }> => get('/api/agents/discover'),
+  },
+  gateway: {
+    upstreams: (): Promise<{ upstreams: Upstream[]; legacy_target: string | null; proxy_online?: boolean }> =>
+      get('/api/gateway/upstreams'),
+    connect: (body: ConnectRequest): Promise<{ upstream: Upstream; scorecard: Scorecard; error?: string }> =>
+      post('/api/gateway/connect', body),
+    disconnect: (id: string): Promise<{ disconnected: boolean; upstreams: Upstream[] }> =>
+      post('/api/gateway/disconnect', { id }),
+    rescan: (): Promise<{ events: RescanEvent[]; upstreams: Upstream[] }> =>
+      post('/api/gateway/rescan'),
+    sessions: (): Promise<{ n: number; recent: AgentSession[]; proxy_online?: boolean }> =>
+      get('/api/gateway/sessions'),
+    assignments: (): Promise<AssignmentState> => get('/api/gateway/assignments'),
+    setAssignment: (agent: string, tool: string, tier: Tier | null): Promise<AssignmentState> =>
+      post('/api/gateway/assignments', { agent, tool, tier }),
+    setAssignmentConfig: (cfg: { enforce?: boolean; agent_defaults?: Record<string, Tier> }): Promise<AssignmentState> =>
+      post('/api/gateway/assignments/config', cfg),
+  },
 };
+
+export interface AssignmentState {
+  enforce: boolean;
+  bindings: Record<string, Record<string, Tier>>;
+  agent_defaults: Record<string, Tier>;
+  updated?: number;
+  agents: string[];
+  tools: string[];
+  servers: { server: string; tools: string[] }[];
+  proxy_online?: boolean;
+}
+
+export interface RescanEvent {
+  server: string;
+  change: string;
+  detail: string;
+}
+
+export type Transport = 'http' | 'stdio';
+
+export interface ConnectRequest {
+  name?: string;
+  transport: Transport;
+  target: string;
+}
+
+export interface Upstream {
+  id: string;
+  name: string;
+  transport: Transport;
+  target: string;
+  status: 'connecting' | 'ready' | 'quarantined' | 'failed';
+  n_tools: number;
+  tools: string[];
+  grade: string | null;
+  score: number | null;
+  n_findings: number;
+  detail: string;
+  added_ts: number;
+  drift?: boolean;
+  last_scan_ts?: number;
+}
+
+export interface AgentSession {
+  ts: number;
+  client: string;
+  version: string;
+  tier: string;
+  count?: number;
+  first_seen?: number;
+  last_seen?: number;
+}
+
+export interface DiscoveredServer {
+  agent: string;
+  scope: string;
+  name: string;
+  transport: 'stdio' | 'http' | 'sse';
+  target: string;
+  source_file: string;
+}
+
+export interface DiscoveredAgent {
+  agent: string;
+  config_path: string;
+  installed: boolean;
+  servers: DiscoveredServer[];
+}
+
+export type ScanSource = 'http' | 'stdio' | 'file';
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
+
+export interface ScanRequest {
+  source: ScanSource;
+  target: string;
+  name?: string;
+  pin?: boolean;
+}
+
+export interface Finding {
+  code: string;
+  severity: Severity;
+  message: string;
+  evidence: string;
+  tool: string;
+}
+
+export interface Scorecard {
+  server: string;
+  grade: 'A' | 'B' | 'C' | 'D' | 'F';
+  score: number;
+  n_tools: number;
+  transport: string;
+  findings_by_severity: Partial<Record<Severity, number>>;
+  findings: Finding[];
+  summary: string;
+  error?: string;
+}
+
+export interface GuardedServer {
+  name: string;
+  source: ScanSource;
+  target: string;
+  grade: string;
+  score: number;
+  n_tools: number;
+  transport: string;
+  summary: string;
+  n_findings: number;
+  added_ts: number;
+}
+
+export interface TrustDecision {
+  ts?: number;
+  action?: 'allow' | 'review' | 'block' | string;
+  tool?: string;
+  risk?: number | string;
+  reason?: string;
+  [k: string]: unknown;
+}
+
+export interface TrustState {
+  trust_enabled: boolean;
+  mode: string;
+  n: number;
+  blocked: number;
+  reviewed: number;
+  recent: TrustDecision[];
+  proxy_online?: boolean;
+}
 
 export interface FigureInfo {
   name: string;

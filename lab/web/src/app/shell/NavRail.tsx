@@ -4,7 +4,7 @@ import { cn } from '../../lib/utils'
 import {
   LayoutDashboard, Network, FlaskConical, BarChart3,
   GitCompare, BookOpen, ImageIcon, Play, Settings,
-  Activity, Box, Workflow
+  Activity, Box, Workflow, ShieldCheck, Server
 } from 'lucide-react'
 
 const navSections = [
@@ -17,6 +17,13 @@ const navSections = [
       { to: '/experiments',icon: FlaskConical,    label: 'Experiments' },
       { to: '/sandbox',    icon: Box,             label: 'Sandbox' },
       { to: '/replay',     icon: Play,            label: 'Replay' },
+    ],
+  },
+  {
+    title: 'Secure',
+    items: [
+      { to: '/gateway',    icon: Server,          label: 'Gateway' },
+      { to: '/security',   icon: ShieldCheck,     label: 'Security' },
     ],
   },
   {
@@ -104,7 +111,7 @@ export function NavRail() {
           className="px-2 pt-3 text-[11px] whitespace-nowrap overflow-hidden"
           style={{ color: 'var(--text-dim)' }}
         >
-          v0.4.0 · G6 PASS
+          v0.5.0 · Trust layer
         </div>
       </div>
     </nav>

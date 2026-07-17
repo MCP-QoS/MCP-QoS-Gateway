@@ -390,6 +390,196 @@ async def figures() -> dict:
     return {"figures": figs, "stats_md": stats_md}
 
 
+# --- trust / security surface (the MCP-QoS trust layer) ----------------------
+# The proxy already scans every tools/list and risk-gates every tools/call (see
+# trust/gate.py); these routes expose that to the Security page. Nothing here fabricates
+# data: /api/trust/state proxies the live proxy log, /api/scan runs the real scanner.
+
+# In-memory registry of servers the operator has scanned/guarded from the UI. This mirrors
+# what `mcpqos scan` pins to disk, but scoped to the lab session so the Security page has a
+# list to render. Live fronting/routing of these servers is done by the proxy at /mcp.
+_MCP_SERVERS: list[dict] = []
+
+
+@app.get("/api/trust/state")
+async def trust_state(limit: int = 100) -> dict:
+    """Live trust decisions from the proxy (scan summaries + risk-gated calls). Degrades to a
+    clear 'proxy offline' shape if the stack isn't running, so the UI never shows fake data."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(2.0)) as client:
+            r = await client.get(f"{PROXY}/trust/state", params={"limit": limit})
+            return r.json()
+    except Exception:  # noqa: BLE001 -- proxy not up yet
+        return {"trust_enabled": False, "mode": "offline", "n": 0,
+                "blocked": 0, "reviewed": 0, "recent": [], "proxy_online": False}
+
+
+@app.post("/api/scan")
+async def scan_server(request: Request) -> JSONResponse:
+    """Run the real trust scanner against an MCP server and return its A–F Scorecard.
+
+    Body: {source: "http"|"stdio"|"file", target: str, name?: str, pin?: bool}
+    The scanner completes the MCP handshake, pulls tools/list, and runs the poisoning +
+    annotation-honesty + rug-pull pipeline. No tool is ever executed (read-only recon)."""
+    body = await request.json()
+    source = (body.get("source") or "http").strip()
+    target = (body.get("target") or "").strip()
+    name = body.get("name") or None
+    pin = bool(body.get("pin", True))
+    if not target:
+        return JSONResponse({"error": "target is required"}, status_code=400)
+    try:
+        from trust.scanner import scan
+        # scan() uses asyncio.run() internally, so it must run off the event loop.
+        card = await asyncio.to_thread(scan, source, target, name=name, pin=pin)
+        return JSONResponse(card.as_dict())
+    except Exception as e:  # noqa: BLE001 -- surface scan failures to the UI verbatim
+        return JSONResponse({"error": f"{type(e).__name__}: {e}",
+                             "source": source, "target": target}, status_code=502)
+
+
+@app.get("/api/gateway/upstreams")
+async def gateway_upstreams() -> dict:
+    """Live upstreams the proxy is fronting (the real multi-server gateway view)."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+            return (await client.get(f"{PROXY}/control/upstreams")).json()
+    except Exception:  # noqa: BLE001
+        return {"upstreams": [], "legacy_target": None, "proxy_online": False}
+
+
+@app.post("/api/gateway/connect")
+async def gateway_connect(request: Request) -> JSONResponse:
+    """Connect a real MCP server through the proxy: handshake + connect-time trust scan +
+    register. Body: {name?, transport: 'http'|'stdio', target}."""
+    body = await request.json()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(60.0)) as client:
+            r = await client.post(f"{PROXY}/control/upstreams", json=body)
+            return JSONResponse(r.json(), status_code=r.status_code)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
+
+
+@app.post("/api/gateway/disconnect")
+async def gateway_disconnect(request: Request) -> JSONResponse:
+    body = await request.json()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as client:
+            r = await client.post(f"{PROXY}/control/upstreams/disconnect", json=body)
+            return JSONResponse(r.json(), status_code=r.status_code)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
+
+
+@app.post("/api/gateway/rescan")
+async def gateway_rescan() -> JSONResponse:
+    """Trigger an immediate rug-pull re-scan of every registered upstream on the proxy."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0)) as client:
+            r = await client.post(f"{PROXY}/control/rescan")
+            return JSONResponse(r.json(), status_code=r.status_code)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
+
+
+@app.get("/api/gateway/sessions")
+async def gateway_sessions() -> dict:
+    """Recent agent connections (MCP initialize handshakes) seen by the proxy."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+            return (await client.get(f"{PROXY}/control/sessions")).json()
+    except Exception:  # noqa: BLE001
+        return {"n": 0, "recent": [], "proxy_online": False}
+
+
+@app.get("/api/gateway/assignments")
+async def gateway_assignments() -> dict:
+    """The agent→tool tier-binding table + the live agent/tool universe for the matrix UI."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+            return (await client.get(f"{PROXY}/control/assignments")).json()
+    except Exception:  # noqa: BLE001
+        return {"enforce": False, "bindings": {}, "agent_defaults": {},
+                "agents": [], "tools": [], "servers": [], "proxy_online": False}
+
+
+@app.post("/api/gateway/assignments")
+async def gateway_set_assignment(request: Request) -> JSONResponse:
+    """Upsert/clear one agent→tool tier binding on the proxy."""
+    body = await request.json()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+            r = await client.post(f"{PROXY}/control/assignments", json=body)
+            return JSONResponse(r.json(), status_code=r.status_code)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
+
+
+@app.post("/api/gateway/assignments/config")
+async def gateway_assignment_config(request: Request) -> JSONResponse:
+    """Set assignment enforce/agent-default config on the proxy."""
+    body = await request.json()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+            r = await client.post(f"{PROXY}/control/assignments/config", json=body)
+            return JSONResponse(r.json(), status_code=r.status_code)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
+
+
+@app.get("/api/agents/discover")
+async def agents_discover(include_empty: bool = False) -> dict:
+    """Discover AI agents installed on this machine and the MCP servers they're configured to
+    trust (read-only parse of their config files)."""
+    try:
+        from trust.discovery import discover_agents
+        return {"agents": await asyncio.to_thread(discover_agents, include_empty)}
+    except Exception as e:  # noqa: BLE001
+        return {"agents": [], "error": f"{type(e).__name__}: {e}"}
+
+
+@app.get("/api/mcp/servers")
+async def mcp_servers() -> dict:
+    """Servers the operator has guarded/scanned from the Security page this session."""
+    return {"servers": _MCP_SERVERS}
+
+
+@app.post("/api/mcp/connect")
+async def mcp_connect(request: Request) -> JSONResponse:
+    """Register + scan an MCP server so it shows up as a guarded server with a live grade.
+
+    Body: {source, target, name?}. Scanning pins the tool definitions (rug-pull baseline),
+    so a later re-scan detects silent tool changes."""
+    body = await request.json()
+    source = (body.get("source") or "http").strip()
+    target = (body.get("target") or "").strip()
+    name = (body.get("name") or target).strip()
+    if not target:
+        return JSONResponse({"error": "target is required"}, status_code=400)
+    try:
+        from trust.scanner import scan
+        card = await asyncio.to_thread(scan, source, target, name=name, pin=True)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"error": f"{type(e).__name__}: {e}"}, status_code=502)
+    d = card.as_dict()
+    entry = {"name": name, "source": source, "target": target,
+             "grade": d["grade"], "score": d["score"], "n_tools": d["n_tools"],
+             "transport": d["transport"], "summary": d["summary"],
+             "n_findings": len(d["findings"]), "added_ts": round(time.time(), 3)}
+    # replace any existing entry with the same name (re-scan updates in place)
+    _MCP_SERVERS[:] = [s for s in _MCP_SERVERS if s["name"] != name] + [entry]
+    return JSONResponse({"connected": entry, "scorecard": d})
+
+
+@app.post("/api/mcp/disconnect")
+async def mcp_disconnect(request: Request) -> dict:
+    body = await request.json()
+    name = (body.get("name") or "").strip()
+    _MCP_SERVERS[:] = [s for s in _MCP_SERVERS if s["name"] != name]
+    return {"servers": _MCP_SERVERS}
+
+
 # --- serve generated paper artifacts (figures PNG/PDF + tables) --------------
 PAPER_DIR = os.path.join(ROOT, "paper")
 if os.path.isdir(PAPER_DIR):
