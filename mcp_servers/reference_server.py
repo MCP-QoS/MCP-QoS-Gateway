@@ -53,15 +53,47 @@ class Tool:
     effect_class: str
     sim_base_ms: float   # used only in fallback (no real backend configured)
     sim_jitter_ms: float
+    description: str = ""
 
 
 TOOLS: dict[str, Tool] = {
-    "file_read":        Tool("file_read",        "READ",     5.0,   2.0),
-    "db_query_simple":  Tool("db_query_simple",  "READ",     30.0,  10.0),
-    "db_query_complex": Tool("db_query_complex", "READ",     150.0, 50.0),
-    "slow_api":         Tool("slow_api",         "EXTERNAL", 500.0, 100.0),
-    "write_record":     Tool("write_record",     "WRITE",    40.0,  15.0),
+    "file_read":        Tool("file_read",        "READ",     5.0,   2.0,
+                             "Read a small local file (fast, no shared backend)."),
+    "db_query_simple":  Tool("db_query_simple",  "READ",     30.0,  10.0,
+                             "Run a point/index lookup against Postgres (read-only)."),
+    "db_query_complex": Tool("db_query_complex", "READ",     150.0, 50.0,
+                             "Run a heavy aggregation against Postgres (read-only)."),
+    "slow_api":         Tool("slow_api",         "EXTERNAL", 500.0, 100.0,
+                             "Call the rate-limited external API stub."),
+    "write_record":     Tool("write_record",     "WRITE",    40.0,  15.0,
+                             "Insert a record into Postgres (effectful write)."),
 }
+
+# JSON-Schema for each tool so real MCP clients can construct calls. Kept minimal and honest.
+_TOOL_SCHEMAS: dict[str, dict] = {
+    "file_read":        {"type": "object",
+                         "properties": {"path": {"type": "string", "description": "file path"}}},
+    "db_query_simple":  {"type": "object",
+                         "properties": {"q": {"type": "string", "description": "lookup key"}}},
+    "db_query_complex": {"type": "object", "properties": {}},
+    "slow_api":         {"type": "object", "properties": {}},
+    "write_record":     {"type": "object",
+                         "properties": {"q": {"type": "string", "description": "agent id / payload"}}},
+}
+
+
+def _tool_defs() -> list[dict]:
+    """Full MCP tool definitions (name + description + inputSchema + effect annotation)."""
+    out = []
+    for name, t in TOOLS.items():
+        out.append({
+            "name": name,
+            "description": t.description,
+            "inputSchema": _TOOL_SCHEMAS.get(name, {"type": "object", "properties": {}}),
+            "annotations": {"readOnlyHint": t.effect_class == "READ",
+                            "destructiveHint": t.effect_class == "WRITE"},
+        })
+    return out
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
 PG_POOL_MAX = int(os.environ.get("PG_POOL_MAX", "10"))
@@ -116,8 +148,13 @@ async def mcp(request: Request) -> JSONResponse:
     req_id = body.get("id")
     method = body.get("method")
 
+    if method == "initialize":
+        return JSONResponse(_ok(req_id, {
+            "protocolVersion": "2024-11-05",
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "reference-mcp-server", "version": "0.2.0"}}))
     if method == "tools/list":
-        return JSONResponse(_ok(req_id, {"tools": list(TOOLS.keys())}))
+        return JSONResponse(_ok(req_id, {"tools": _tool_defs()}))
     if method != "tools/call":
         return JSONResponse(_err(req_id, -32601, f"method not found: {method}"))
 

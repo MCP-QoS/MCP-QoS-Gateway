@@ -123,8 +123,33 @@ mcpqos doctor              # environment check (Python, deps, free ports, option
 mcpqos serve               # reference server + proxy + controller -> http://127.0.0.1:8010/mcp
 ```
 
-Point your agents' MCP client at that endpoint — the proxy classifies, schedules, and admits
-every `tools/call` while the controller identifies backend capacity and adapts online.
+Point your agents' MCP client at that endpoint — the proxy speaks the full MCP handshake, so
+a real client (Claude Code, Cursor, Claude Desktop via `mcp-remote`) connects directly:
+
+```bash
+claude mcp add --transport http guarded http://127.0.0.1:8010/mcp
+```
+
+The proxy classifies, schedules, and admits every `tools/call` while the controller
+identifies backend capacity and adapts online.
+
+### Trust & security (opt-in)
+
+The same payload-semantic choke point can also *judge* calls, not just schedule them. Turn on
+the trust layer to scan advertised tools for **poisoning / prompt-injection**, score each call
+for **risk** (destructive ops, secrets in arguments, path traversal, SQL-through-a-read-tool),
+detect **rug-pulls** (a tool definition silently changing after approval), and enforce a policy
+inline:
+
+```bash
+TRUST_ENABLED=1 TRUST_MODE=guard mcpqos serve   # guard = block CRITICAL, review HIGH
+mcpqos scan http://127.0.0.1:8010/mcp           # A–F trust scorecard for any MCP server
+mcpqos scan examples/poisoned_tools.json        # a bundled malicious server → grade F
+```
+
+It is fully opt-in (`TRUST_ENABLED=0` by default), so the QoS experiments are unaffected. See
+[docs/15 — Trust & Security](docs/15-trust-and-security.md).
+
 Reproduce any result end to end:
 
 ```bash
@@ -234,6 +259,7 @@ command and full write-up, and [`ROADMAP.md`](ROADMAP.md) for what's left before
 
 ```
 dataplane/      payload-semantic proxy: classifier · WFQ/SFQ scheduler · per-backend admission · latency decomposer
+trust/          trust & safety layer: tool-poisoning scan · per-call risk · rug-pull pinning · A–F scorecard · policy gate
 control/        control plane: estimator · capacity probe · queueing model (MVA) · placement optimizer · QPC loop
 simulator/      calibrated SimPy digital twin: des_model · calibrate · sweeps
 experiments/    E1–E15 harnesses + multi-rep runners (repeat.py, agg_*.py)

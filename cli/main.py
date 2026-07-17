@@ -5,6 +5,7 @@ A thin, honest wrapper over the runtime and the experiment harnesses. Standard-l
 
     mcpqos doctor              # check your environment is ready
     mcpqos serve               # run the runtime: reference server + proxy + controller
+    mcpqos scan <target>       # trust-score an MCP server (poisoning / rug-pull / A-F grade)
     mcpqos benchmark e7        # run an experiment end to end (smoke|e7|e9|e13|e15|...)
     mcpqos lab                 # launch the Research Lab UI
     mcpqos version
@@ -186,6 +187,103 @@ def cmd_benchmark(args) -> int:
     return subprocess.call(argv, cwd=ROOT, env=env)
 
 
+# ----------------------------------------------------------------------------- scan
+def cmd_scan(args) -> int:
+    """Trust-score an MCP server: connect, list tools, scan for poisoning / rug-pull, grade.
+
+    Sources (auto-detected from the target, or forced with --http/--stdio/--file):
+        mcpqos scan http://127.0.0.1:8010/mcp
+        mcpqos scan --stdio "npx -y @modelcontextprotocol/server-filesystem /tmp"
+        mcpqos scan examples/poisoned_tools.json
+    """
+    try:
+        from trust.scanner import scan, render_text
+    except Exception as e:  # noqa: BLE001
+        print(f"{RED}trust layer unavailable:{RST} {e}")
+        return 2
+
+    target = args.target
+    if args.http:
+        source = "http"
+    elif args.stdio:
+        source = "stdio"
+    elif args.file:
+        source = "file"
+    elif target.startswith(("http://", "https://")):
+        source = "http"
+    elif os.path.exists(target):
+        source = "file"
+    else:
+        source = "stdio"
+
+    try:
+        card = scan(source, target, name=args.name, pin=not args.no_pin)
+    except Exception as e:  # noqa: BLE001
+        print(f"{RED}scan failed{RST} ({source} {target}): {e}")
+        return 2
+
+    if args.json:
+        import json as _json
+        print(_json.dumps(card.as_dict(), indent=2))
+    else:
+        print(render_text(card, color=sys.stdout.isatty()))
+
+    # Exit non-zero if the grade is worse than --fail-under (handy for CI gating).
+    order = ["A", "B", "C", "D", "F"]
+    if args.fail_under and order.index(card.grade) > order.index(args.fail_under.upper()):
+        print(f"\n{YEL}grade {card.grade} is below threshold {args.fail_under.upper()}{RST}")
+        return 1
+    return 0
+
+
+# ---------------------------------------------------------------------------- agents
+def cmd_agents(args) -> int:
+    """Discover AI agents installed on this machine and the MCP servers they're configured to
+    trust; optionally trust-scan each one (`--scan`)."""
+    try:
+        from trust.discovery import discover_agents, flat_servers
+    except Exception as e:  # noqa: BLE001
+        print(f"{RED}trust layer unavailable:{RST} {e}")
+        return 2
+
+    agents = discover_agents(include_empty=args.all)
+    if args.json and not args.scan:
+        import json as _json
+        print(_json.dumps(agents, indent=2)); return 0
+
+    if not agents:
+        print(f"{YEL}No agent configs found.{RST} (try --all to list probed locations)")
+        return 0
+
+    for a in agents:
+        mark = _tick(a["installed"])
+        print(f"\n{mark} {a['agent']}  {DIM}{a['config_path']}{RST}")
+        if not a["servers"]:
+            print(f"    {DIM}(no MCP servers configured){RST}")
+        for s in a["servers"]:
+            print(f"    - {s['name']:18} {DIM}{s['transport']:5}{RST} {s['target'][:64]}  {DIM}{s['scope']}{RST}")
+
+    if args.scan:
+        from trust.scanner import scan
+        servers = flat_servers(agents)
+        print(f"\n{DIM}scanning {len(servers)} unique server(s)…{RST}")
+        order = ["A", "B", "C", "D", "F"]
+        worst = "A"
+        for s in servers:
+            src = "stdio" if s["transport"] == "stdio" else "http"
+            try:
+                card = scan(src, s["target"], name=s["name"])
+                gc = GREEN if card.grade in ("A", "B") else (YEL if card.grade in ("C", "D") else RED)
+                print(f"  {gc}{card.grade}{RST}  {s['name']:18} {DIM}{s['agent']}{RST}  "
+                      f"{card.score}/100 · {len(card.findings)} findings")
+                if order.index(card.grade) > order.index(worst):
+                    worst = card.grade
+            except Exception as e:  # noqa: BLE001
+                print(f"  {RED}?{RST}  {s['name']:18} {DIM}scan failed: {e}{RST}")
+        print(f"\n{DIM}worst grade across your agents' servers:{RST} {worst}")
+    return 0
+
+
 # ------------------------------------------------------------------------------ lab
 def cmd_lab(args) -> int:
     if _needs_repo("lab/server.py"):
@@ -212,6 +310,24 @@ def main(argv=None) -> int:
     s.add_argument("--api-stub", action="store_true", help="also start the rate-limited API stub backend")
     s.add_argument("--api-concurrency", type=int, default=8)
     s.set_defaults(func=cmd_serve, controller=True, qos=True)
+
+    sc = sub.add_parser("scan", help="trust-score an MCP server (poisoning / rug-pull / A-F grade)")
+    sc.add_argument("target", help="URL, stdio command, or path to a tools/list JSON")
+    sc.add_argument("--http", action="store_true", help="force HTTP source")
+    sc.add_argument("--stdio", action="store_true", help="force stdio source (spawn the command)")
+    sc.add_argument("--file", action="store_true", help="force file source (saved tools/list JSON)")
+    sc.add_argument("--name", default=None, help="label for the server in the scorecard")
+    sc.add_argument("--json", action="store_true", help="emit the scorecard as JSON")
+    sc.add_argument("--no-pin", action="store_true", help="skip rug-pull pinning/registry update")
+    sc.add_argument("--fail-under", default=None, metavar="GRADE",
+                    help="exit non-zero if the grade is worse than this (A|B|C|D|F)")
+    sc.set_defaults(func=cmd_scan)
+
+    ag = sub.add_parser("agents", help="discover installed agents + their configured MCP servers")
+    ag.add_argument("--scan", action="store_true", help="also trust-scan every discovered server")
+    ag.add_argument("--all", action="store_true", help="list every probed location, even if absent")
+    ag.add_argument("--json", action="store_true", help="emit discovery as JSON")
+    ag.set_defaults(func=cmd_agents)
 
     b = sub.add_parser("benchmark", help="run an experiment end to end")
     b.add_argument("name", nargs="?", default="smoke", choices=list(BENCHMARKS))

@@ -39,6 +39,7 @@ class MCPServer:
         self._pending: dict[int, asyncio.Future] = {}
         self._wlock = asyncio.Lock()
         self.tools: list[str] = []
+        self.tool_defs: list[dict] = []   # full MCP tool definitions (for tools/list + scanning)
         self.ready = False
 
     async def start(self) -> None:
@@ -53,7 +54,8 @@ class MCPServer:
             "clientInfo": {"name": "mcp-qos-bridge", "version": "1"}})
         await self._notify("notifications/initialized")
         listed = await self._request("tools/list", {})
-        self.tools = [t["name"] for t in listed.get("tools", [])]
+        self.tool_defs = listed.get("tools", [])
+        self.tools = [t["name"] for t in self.tool_defs]
         self.ready = True
 
     async def _read_stdout(self) -> None:
@@ -162,9 +164,26 @@ async def healthz() -> dict:
 
 @app.post("/mcp")
 async def mcp(request: Request):
-    """Forward a JSON-RPC tools/call to the real server that owns the tool."""
+    """Forward a JSON-RPC tools/call to the real server that owns the tool. Also answers
+    initialize / tools/list by aggregating across every fronted real server, so an agent (or
+    the MCP-QoS proxy in front of us) sees one unified, scannable tool surface."""
     body = await request.json()
     cid = body.get("id")
+    method = body.get("method")
+
+    if cid is None and method:                       # notification — ack, nothing to route.
+        return JSONResponse({}, status_code=202)
+    if method == "initialize":
+        return JSONResponse({"jsonrpc": "2.0", "id": cid, "result": {
+            "protocolVersion": PROTOCOL_VERSION,
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "mcp-qos-bridge", "version": "1"}}})
+    if method == "tools/list":
+        agg: list[dict] = []
+        for s in STATE["servers"]:
+            agg.extend(s.tool_defs)
+        return JSONResponse({"jsonrpc": "2.0", "id": cid, "result": {"tools": agg}})
+
     params = body.get("params") or {}
     tool = params.get("name")
     server = STATE["route"].get(tool)

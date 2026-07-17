@@ -2,7 +2,8 @@ import React from 'react';
 import { Handle, Position, NodeProps } from '@xyflow/react';
 import { useTelemetryStore, TelemetryState } from '../../../store/telemetryStore';
 import { useUIStore, UIState } from '../../../store/uiStore';
-import { ShieldCheck } from 'lucide-react';
+import { useGatewayStatus } from '../../../lib/useGatewayStatus';
+import { ShieldCheck, ShieldAlert } from 'lucide-react';
 
 interface GatewayData {
   label: string;
@@ -15,10 +16,18 @@ export function GatewayNode({ data, id }: NodeProps) {
   const d = data as GatewayData;
   const frame = useTelemetryStore((s: TelemetryState) => s.latestFrame);
   const setInspectorTarget = useUIStore((s: UIState) => s.setInspectorTarget);
+  const gw = useGatewayStatus();
 
   const totalRps = frame?.state
     ? Object.values(frame.state.per_tier).reduce((a, t) => a + t.rate_rps, 0)
     : 0;
+
+  // Real gateway state: registered servers, their aggregated tools, and agent handshakes.
+  // Falls back to the reference server's 5 tools when nothing is registered (legacy mode).
+  const nServers = gw.ready.length;
+  const nTools = nServers > 0 ? gw.tools : 5;
+  const allVerified = nServers > 0 && gw.servers.every(s => s.status !== 'failed');
+  const anyRisk = gw.servers.some(s => s.status === 'quarantined' || (s.grade && ['D', 'F'].includes(s.grade)));
 
   return (
     <div
@@ -41,18 +50,26 @@ export function GatewayNode({ data, id }: NodeProps) {
 
       <div className="flex flex-col gap-1 text-[9px] font-mono text-muted">
         <div className="flex justify-between">
-          <span>JSON-RPC Sessions</span>
-          <span className="text-controller font-semibold">{totalRps > 0 ? '12 Active' : '0 Idle'}</span>
+          <span>Agent Sessions</span>
+          <span className="text-controller font-semibold">
+            {gw.sessions > 0 ? `${gw.sessions} seen` : (totalRps > 0 ? 'active' : '0 idle')}
+          </span>
         </div>
         <div className="flex justify-between">
           <span>Tool Registry</span>
-          <span className="text-text">5 tools registered</span>
+          <span className="text-text">
+            {nTools} tools{nServers > 0 ? ` · ${nServers} server${nServers === 1 ? '' : 's'}` : ''}
+          </span>
         </div>
         <div className="flex justify-between">
-          <span>Auth & Registry</span>
-          <span className="text-interactive flex items-center gap-0.5">
-            <ShieldCheck size={10} /> Verified
-          </span>
+          <span>Trust Posture</span>
+          {anyRisk ? (
+            <span className="text-hot flex items-center gap-0.5"><ShieldAlert size={10} /> Flagged</span>
+          ) : (
+            <span className="text-interactive flex items-center gap-0.5">
+              <ShieldCheck size={10} /> {allVerified ? 'Scanned' : 'Verified'}
+            </span>
+          )}
         </div>
         <div className="flex justify-between">
           <span>Telemetry Stream</span>

@@ -26,6 +26,7 @@ something in five minutes, jump to [03 — Getting Started](03-getting-started.m
 | 12 | [Learning Under Shift](12-learning-under-shift.md) | Adaptation to a mid-run capacity shift (C-D, Gate G6) |
 | 13 | [Research Laboratory](13-research-lab.md) | The React control center: Dashboard, Digital Twin, Workflow Studio, Results |
 | 14 | [Related Work](14-related-work.md) | Scoop-check (HiveMind, AgentRM, …), the defensible novelty delta, elision deferred |
+| 15 | [Trust & Security](15-trust-and-security.md) | The trust layer: poisoning scan, per-call risk, rug-pull pinning, A–F scorecard, `mcpqos scan`, how agents connect |
 | — | [Glossary](glossary.md) | WFQ, MVA, tiers, effect class, the knee, and other terms |
 
 > Also at the repo root: [`../CLAUDE.md`](../CLAUDE.md) — a single from-scratch-to-deep reference,

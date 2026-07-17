@@ -33,18 +33,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt || pip install fastapi "uvicorn[standard]" httpx numpy scipy matplotlib simpy
       - name: Byte-compile all modules
-        run: python -m compileall -q cli dataplane control simulator analysis load_generator experiments backends mcp_servers
+        run: python -m compileall -q cli dataplane control simulator analysis load_generator experiments backends mcp_servers trust
       - name: Import core packages
         run: |
           python - <<'PY'
           import importlib
           for m in ["dataplane.proxy", "dataplane.scheduler", "dataplane.classifier",
                     "control.qpc_controller", "control.estimator", "control.optimizer",
-                    "control.qnetwork_model", "analysis.stats", "cli.main"]:
+                    "control.qnetwork_model", "analysis.stats", "cli.main",
+                    "trust.poison", "trust.risk", "trust.registry", "trust.scorecard",
+                    "trust.policy", "trust.scanner", "trust.gate"]:
               importlib.import_module(m); print("ok:", m)
           PY
       - name: CLI smoke (mcpqos doctor)
         run: pip install -e . && mcpqos version && mcpqos doctor || true
+
+  trust-tests:
+    name: Trust layer unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pytest
+      - run: python -m pytest tests/test_trust.py -q
 
   smoke:
     name: Smoke test (Gate G0)

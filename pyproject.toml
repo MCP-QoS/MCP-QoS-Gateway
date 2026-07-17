@@ -49,7 +49,7 @@ Issues = "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-
 # Package the runtime + CLI into the wheel. Research-only trees (experiments, scripts, lab,
 # handbook, docs, paper) stay in the repo and are not shipped in the wheel.
 include = ["cli*", "dataplane*", "control*", "simulator*", "analysis*",
-           "load_generator*", "mcp_servers*", "backends*"]
+           "load_generator*", "mcp_servers*", "backends*", "trust*"]
 
 [tool.ruff]
 line-length = 100

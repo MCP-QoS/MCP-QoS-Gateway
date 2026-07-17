@@ -7,6 +7,8 @@ const DigitalTwin  = lazy(() => import('./pages/DigitalTwin').then(m => ({ defau
 const Experiments  = lazy(() => import('./pages/Experiments').then(m => ({ default: m.Experiments })))
 const Sandbox      = lazy(() => import('./pages/Sandbox').then(m => ({ default: m.Sandbox })))
 const WorkflowStudio = lazy(() => import('./pages/WorkflowStudio').then(m => ({ default: m.WorkflowStudio })))
+const Security     = lazy(() => import('./pages/Security').then(m => ({ default: m.Security })))
+const Gateway      = lazy(() => import('./pages/Gateway').then(m => ({ default: m.Gateway })))
 const TraceExplorer = lazy(() => import('./pages/TraceExplorer').then(m => ({ default: m.TraceExplorer })))
 const Metrics      = lazy(() => import('./pages/Metrics').then(m => ({ default: m.Metrics })))
 const Compare      = lazy(() => import('./pages/Compare').then(m => ({ default: m.Compare })))
@@ -34,6 +36,8 @@ export const router = createBrowserRouter([
       { path: '/experiments', element: page(Experiments) },
       { path: '/sandbox',     element: page(Sandbox) },
       { path: '/workflow',    element: page(WorkflowStudio) },
+      { path: '/gateway',     element: page(Gateway) },
+      { path: '/security',    element: page(Security) },
       { path: '/traces',      element: page(TraceExplorer) },
       { path: '/metrics',     element: page(Metrics) },
       { path: '/compare',     element: page(Compare) },
