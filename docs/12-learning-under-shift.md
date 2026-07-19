@@ -79,8 +79,7 @@ Re-identification fires on **either** of two signals, both in
    several intervals, the backend's real concurrency changed even though demand did not (the
    open-loop / gradual case the rate detector would miss), and the probe re-identifies.
 
-Either way the probe re-runs its capacity identification and the optimizer re-places. The MPC
-discipline still holds: hysteresis, minimum dwell (which the change-point overrides), and the
+Either way the probe re-runs its capacity identification and the optimizer re-places. The receding-horizon discipline still holds: hysteresis, minimum dwell (which the change-point overrides), and the
 safe static fallback.
 
 ## Robustness fixes this phase exposed (and fixed)
@@ -118,7 +117,7 @@ fixed, and re-verified (including a full E7/G4 regression run, since these compo
 ## Honest scope
 
 - The **bandit / RL** comparison the plan lists as an *optional* stretch-within-stretch is not
-  implemented; MPC-on-the-estimated-model is the default, and a bandit is a future comparison
+  implemented; QPC on the estimated model is the default, and a bandit is a future comparison
   (a negative result would be fine).
 - Convergence is reported from the decision log, not yet as a formal adaptation-time
   distribution over many reps — that is the P8 statistics pass.

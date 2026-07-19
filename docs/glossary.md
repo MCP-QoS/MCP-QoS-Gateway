@@ -61,8 +61,10 @@ concurrency; caps in-flight forwards so the shared backend isn't driven past its
 **Token bucket** — classic per-tier rate policing (capacity + refill rate); optional, off by
 default so the WFQ + admission effect is measured cleanly.
 
-**MPC (Model-Predictive Control)** — the controller optimizes over a short horizon using the
-model's predicted trajectory, applies the first action, and re-plans each interval.
+**Receding-horizon steady-state optimizer** — the controller re-plans each interval by evaluating
+candidate placements against the current estimator snapshot (no multi-step trajectory prediction).
+Hysteresis, dwell, and safe-fallback prevent oscillation — the stability mechanisms a true MPC
+would provide via its cost-to-go.
 
 **Hysteresis** — only reconfigure when the predicted objective improves by more than ε; prevents
 placement oscillation.

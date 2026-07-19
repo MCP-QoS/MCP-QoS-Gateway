@@ -21,7 +21,7 @@ IS the effective capacity, and the probe settles there. Unsaturated backends get
 budget cap (no reason to throttle). A regime change (estimator's change-point flag)
 clears the identification table and restarts the probe.
 
-MPC discipline (plan section 7.4 — don't oscillate the placement):
+Stability discipline (plan section 7.4 — don't oscillate the placement):
   * hysteresis  — the (e_MCP, w_pi) decision only changes when its predicted objective
     beats the incumbent's (scored under the SAME estimates) by more than EPSILON;
   * min dwell   — probe steps and placement changes hold for DWELL intervals,

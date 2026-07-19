@@ -30,7 +30,7 @@ python -m simulator.sweeps all            # scale / federation / isolation sweep
 
 ## Status
 
-Validated. Engine matches MVA at ~1%; sim matches the real backend at **MAPE ≈ 10%** (light
-query, the G3 regime) — **Gate G5 PASS**. The mixed-tier WFQ behavior reproduces the E4
+Validated. Engine matches MVA at ~1%; sim matches the real backend at **MAPE ≈ 5.5%** (light
+query, the G5 regime) — **Gate G5 PASS**. The mixed-tier WFQ behavior reproduces the E4
 testbed result (interactive protected, volume tiers absorb the delay). See
 [`../docs/11-simulator.md`](../docs/11-simulator.md) for the full write-up.

@@ -125,7 +125,7 @@ Per-tier mean = mix-weighted sum over backends; predicted p99 = `tail_ratio × m
 `β̂_π = sigmoid(p99 margin vs τ)`.
 
 `solve(...)` enumerates a small lattice (enforce on/off × weight preset, per-backend caps
-separable) — a few hundred closed-form evaluations, well under a millisecond, so the MPC loop
+separable) — a few hundred closed-form evaluations, well under a millisecond, so the control loop
 can call it every interval.
 
 **Cap search (behind a flag).** `solve(search_caps=True)` also ranks admission caps per
@@ -154,7 +154,7 @@ Per backend, a small state machine `idle → down → settled`:
   noise-crossed levels, so identification is one-shot until `reset()` (regime change) or the
   backend goes idle.
 
-### MPC discipline (don't oscillate placement)
+### Stability discipline (hysteresis + dwell)
 
 - **Hysteresis** — the `(e_MCP, w_π)` decision only changes when its predicted objective beats
   the incumbent's (scored under the *same* estimates) by more than `epsilon` (default 0.05).

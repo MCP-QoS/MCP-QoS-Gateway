@@ -10,7 +10,7 @@ tracked against the validation gates (G0–G7) and the productization milestones
 | G0 | Stateless round-trip + trace written | ✅ PASS |
 | G1 | Reproduce the latency cliff | ✅ (real cliff shown) |
 | G2 | Proxy overhead < 5 ms p99 | ✅ (0.35 ms) |
-| G3 | Queueing-model error ≤ 20% | ✅ (MAPE 2.7%) |
+| G3 | Queueing-model error ≤ 20% | ✅ (MAPE 7.4%) |
 | G4 | Controller ≥ best static in ≥1 regime | ✅ PASS |
 | G5 | Simulator error ≤ 20% | ✅ (MAPE 5.5%) |
 | G6 | Holds SLO under a capacity shift where static fails | ✅ PASS |
