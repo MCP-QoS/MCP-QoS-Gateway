@@ -1,0 +1,51 @@
+\documentclass[border=6pt]{standalone}
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,
+   st/.style={circle, draw=ink, line width=0.5pt, fill=white, font=\tiny, minimum size=4.6mm, inner sep=0}]
+
+  % ================= controller blocks (top) =================
+  \node[box, minimum width=2.2cm, minimum height=1.05cm] (est) at (0,2.3)
+    {\complabel{Estimator}{$\widehat{\lambda}_\pi,\widehat{S}_b,\widehat{N}_b$; change-point}};
+  \node[box, minimum width=2.55cm, minimum height=1.05cm] (prb) at (3.4,2.3)
+    {\complabel{Capacity probe}{owns $c^{\mathrm{adm}}$ while identifying}};
+  \node[ours, minimum width=2.5cm, minimum height=1.05cm] (opt) at (7.0,2.3)
+    {\complabel{Optimizer}{$\arg\max_e \Jobj(e,\mathbf{w},\mathbf{c})$}};
+  \draw[thin] (est) -- (prb) node[lbl, midway, above] {saturated?};
+  \draw[thin] (prb) -- (opt) node[lbl, midway, above] {$\widehat{c}_b$};
+
+  % probe internal state machine (the identification mechanism, made visible)
+  \node[st] (s1) at (2.45,1.15) {idle};
+  \node[st] (s2) at (3.45,1.15) {down};
+  \node[st, draw=acc, text=acc] (s3) at (4.5,1.15) {settled};
+  \draw[thin] (s1) -- (s2); \draw[thin] (s2) -- (s3);
+  \draw[thin, rounded corners=1.5pt] (s3.south) -- ++(0,-0.22) -| (s1.south);
+  \node[lbl] at (3.45,0.52) {re-identify on capacity shift};
+  \draw[grey, line width=0.4pt, densely dotted] (prb.south) -- (3.45,1.42);
+
+  % ================= plant (bottom) =================
+  \node[plane, minimum width=7.6cm, minimum height=1.25cm, fill=faint] (plant) at (3.5,-1.15) {};
+  \node[planehd, anchor=west] at ([xshift=2mm]plant.west)
+    {\textbf{Plant:} proxy (WFQ + gates) $\rightarrow$ bounded backends};
+  % queue-state glyph inside the plant
+  \qcell{5.6}{-1.15}{tintr}\qcell{5.97}{-1.15}{tbatch}\srvslot{6.5}{-1.15}{tbatch}
+  \draw[acc, line width=0.9pt] (6.82,-1.35) -- (6.82,-0.95);
+
+  % ================= the loop =================
+  % telemetry up (dotted): y(t)
+  \draw[tel] (plant.west) -| (0,1.72) ;
+  \node[lbl, anchor=east, align=right] at (-0.45,0.5)
+    {$y(t)$: per-tier $p^{99}$, rates;\\ per-backend $X$, $S$ \ (\texttt{/control/state})};
+  % actuation down (dashed accent): u(t)
+  \draw[ctl] (opt.east) -| (8.6,-1.15) -- (plant.east);
+  \node[lbl, anchor=west, align=left, text=acc] at (8.75,0.5)
+    {$u(t) = (e,\mathbf{w},\mathbf{c}^{\mathrm{adm}})$\\ apply only if
+     $\Jobj > \Jobj_{\mathrm{inc}}+\epsilon$,\\ hold for dwell $D$ \ (\texttt{/control/config})};
+  % disturbance entering the plant
+  \draw[req, draw=bad] (3.5,-2.35) -- (plant.south);
+  \node[font=\scriptsize, text=bad, anchor=north] at (3.5,-2.42)
+    {$d(t)$: capacity shifts, load bursts, tier-mix changes};
+
+  \node[lbl] at (3.5,3.15) {one control interval $T$ (receding horizon)};
+\end{tikzpicture}
+\end{document}

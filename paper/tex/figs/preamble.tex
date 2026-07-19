@@ -1,0 +1,95 @@
+% Shared preamble for MCP-QoS conceptual figures — v3 "systems-paper" language.
+% Synthesized from the figure conventions of Hermes, HexAgent, SAGA, BurstGPT, ServeGen,
+% Helium, ACES, ClawVM:
+%   * ~90% grayscale line-work, thin strokes, faint plane tints, grayscale-printable
+%   * strict color contract: accent green = OUR system's authority/actions only;
+%     red = THE PROBLEM only; tier hues appear only inside request/queue cells
+%   * arrow grammar by stroke: solid = request/data, dashed = control/config,
+%     dotted = telemetry; arrows labeled with payloads, not verbs
+%   * queues drawn as cell strips, capacity as slot rows, stores as thin cylinders
+%   * contribution-by-shading: ours solid+tinted, unmodified components dashed
+%   * numbered circle waypoints; bold-name + italic-role two-tier component labels
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.90]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amssymb,amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds,
+                decorations.pathreplacing}
+
+% ---- palette (strict contract) ---------------------------------------------
+\definecolor{ink}{HTML}{1A1A1A}      % line-work + primary text
+\definecolor{grey}{HTML}{6E6E6E}     % secondary text, telemetry
+\definecolor{faint}{HTML}{F5F5F5}    % plane tint (neutral)
+\definecolor{faint2}{HTML}{EBEBEB}
+\definecolor{acc}{HTML}{00755E}      % OUR system's authority/actions ONLY
+\definecolor{accbg}{HTML}{E8F2EE}    % tint for contribution-by-shading
+\definecolor{bad}{HTML}{B03A2E}      % THE PROBLEM only (invisible queue, SLO violation)
+\definecolor{badbg}{HTML}{F6E4E1}
+% tier identity — appears ONLY inside request/queue cells and tier glyphs
+\definecolor{tintr}{HTML}{0072B2}
+\definecolor{tbatch}{HTML}{E69F00}
+\definecolor{tbg}{HTML}{9A9A9A}
+
+\newcommand{\sys}{MCP-QoS}
+\newcommand{\qpc}{QPC}
+\newcommand{\Jobj}{J}
+\newcommand{\tier}[1]{\textsf{#1}}
+
+% ---- strokes, boxes, arrows -------------------------------------------------
+\tikzset{
+  >={Stealth[length=1.9mm,width=1.5mm]},
+  every node/.style={font=\small, text=ink},
+  % components: thin ink stroke, near-square corners, white fill
+  box/.style={draw=ink, line width=0.55pt, rounded corners=1.2pt, align=center,
+              inner sep=4pt, minimum height=8mm, fill=white},
+  % contribution-by-shading: OUR components
+  ours/.style={box, draw=acc, line width=0.9pt, fill=accbg},
+  % unmodified / pre-existing components (ClawVM convention)
+  ext/.style={box, densely dashed, draw=ink!75, fill=white},
+  soft/.style={box, fill=faint, draw=ink!70},
+  % plane containers: faint tint, hairline border
+  plane/.style={draw=ink!45, line width=0.4pt, rounded corners=2pt, inner sep=8pt, fill=faint},
+  grp/.style={draw=grey, line width=0.45pt, densely dashed, rounded corners=2pt, inner sep=7pt},
+  % arrow grammar (stroke encodes flow class)
+  req/.style={->, draw=ink, line width=0.7pt},                  % request / data path
+  ctl/.style={->, draw=acc, line width=0.6pt, densely dashed},  % control / config (ours)
+  tel/.style={->, draw=grey, line width=0.5pt, dotted},         % telemetry
+  thin/.style={->, draw=grey, line width=0.45pt},
+  % labels
+  lbl/.style={font=\scriptsize, text=grey, inner sep=1pt},
+  payload/.style={font=\scriptsize\ttfamily, text=ink, inner sep=1pt},
+  hd/.style={font=\footnotesize\bfseries, text=ink},
+  role/.style={font=\scriptsize\itshape, text=grey},
+  planehd/.style={font=\scriptsize\bfseries, text=ink!80},
+  % numbered circle waypoints
+  wp/.style={circle, draw=ink, fill=white, line width=0.55pt, inner sep=0.3pt,
+             font=\tiny\bfseries, minimum size=3.8mm},
+  wpacc/.style={wp, draw=acc, text=acc},
+}
+
+% two-tier component label: \complabel{Name}{role line}
+\newcommand{\complabel}[2]{{\footnotesize\bfseries #1}\\[-1pt]{\scriptsize\itshape\color{grey}#2}}
+
+% ---- queue cells / capacity slots / stores ----------------------------------
+% request cell: \qcell{x}{y}{tiercolor}  (3.2mm, tier fill 25%)
+\newcommand{\qcell}[3]{\node[draw=#3!80!black, fill=#3!25, line width=0.4pt,
+  minimum size=3.2mm, inner sep=0] at (#1,#2) {};}
+% empty queue slot
+\newcommand{\qslot}[2]{\node[draw=grey, line width=0.4pt, minimum size=3.2mm, inner sep=0]
+  at (#1,#2) {};}
+% capacity slot row: c parallel service slots; \srvslot{x}{y}{busycolor or 'none'}
+\newcommand{\srvslot}[3]{\ifthenelse{\equal{#3}{none}}%
+  {\node[draw=ink, line width=0.5pt, minimum size=3.6mm, inner sep=0] at (#1,#2) {};}%
+  {\node[draw=ink, line width=0.5pt, fill=#3!30, minimum size=3.6mm, inner sep=0] at (#1,#2) {};}}
+\usepackage{ifthen}
+% store cylinder (thin stroke, grayscale)
+\tikzset{pics/store/.style n args={1}{code={
+  \draw[#1, line width=0.55pt, fill=white]
+    (-0.16,0.14) -- (-0.16,-0.18) arc (180:360:0.16 and 0.05) -- (0.16,0.14);
+  \draw[#1, line width=0.55pt, fill=white] (0,0.14) ellipse (0.16 and 0.05);
+}}, pics/store/.default=ink}
+% tier glyph legend entry: small labeled cell
+\newcommand{\tierkey}[4]{\node[draw=#3!80!black, fill=#3!25, line width=0.4pt,
+  minimum size=2.8mm, inner sep=0] at (#1,#2) {};\node[lbl, anchor=west] at ($(#1,#2)+(0.22,0)$) {#4};}

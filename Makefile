@@ -5,7 +5,7 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 e11 e12 e13 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper handbook
+.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 e11 e12 e13 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper handbook latex test
 
 # ---- Paper artifacts (regenerate figures + stats tables from saved results/) --------
 # figures -> paper/figures/*.{pdf,png} ; stats -> paper/tables/evaluation.md
@@ -17,6 +17,24 @@ stats:
 
 paper: figures stats
 	@echo "Paper artifacts rebuilt: paper/figures/ + paper/tables/evaluation.md"
+
+# ---- Multi-rep across-run tables (P8 / Gate G7) ----
+stats-all:
+	.venv/bin/python -m experiments.repeat --exp e7  --aggregate-only
+	.venv/bin/python -m experiments.repeat --exp e9  --aggregate-only
+	.venv/bin/python -m experiments.repeat --exp e12 --aggregate-only
+	.venv/bin/python -m experiments.repeat --exp e15 --aggregate-only
+	@echo "All across-rep tables written to paper/tables/reps_*.md"
+
+# ---- LaTeX paper (compile main.tex with tectonic, two passes for cross-references) ----
+latex: paper
+	cd paper/tex && tectonic main.tex && tectonic main.tex
+	@echo "Paper compiled: paper/tex/main.pdf"
+
+# ---- Unit tests ----
+test:
+	.venv/bin/python -m pytest tests/ -v --tb=short
+	@echo "All tests passed"
 
 # ---- Research Handbook (render the ~70-page B&W book from handbook/*.md to a PDF) ----
 # Prefers a local WeasyPrint renderer (handbook/build_pdf.py — greyscale stylesheet, no LaTeX;

@@ -1,0 +1,71 @@
+\documentclass[border=6pt]{standalone}
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+
+  % ================= (a) WITHOUT QoS =================
+  \node[hd] at (2.6,1.55) {(a) Without QoS};
+  \node[box, minimum width=1.35cm, minimum height=0.95cm] (la) at (0,0.3) {Agents};
+  \node[ext, minimum width=1.6cm, minimum height=0.95cm] (lp) at (2.1,0.3)
+    {\complabel{proxy}{forward only}};
+  % empty proxy queue
+  \qslot{1.75}{-0.5}\qslot{2.11}{-0.5}\qslot{2.47}{-0.5}
+  \node[lbl] at (2.1,-0.88) {empty --- no authority};
+  % backend with internal queue + busy slots
+  \node[plane, minimum width=3.4cm, minimum height=1.9cm, fill=badbg!60] (lb) at (5.35,0.12) {};
+  \node[planehd, anchor=north west, text=bad] at ([xshift=1mm,yshift=-0.8mm]lb.north west) {backend};
+  \foreach \i/\c in {0/tbatch,1/tbatch,2/tintr,3/tbatch,4/tbg} {\qcell{{4.25+\i*0.37}}{0.32}{\c}}
+  \node[font=\scriptsize, text=bad] at (5.35,0.72) {internal queue --- FCFS, invisible};
+  \foreach \i in {0,...,3} {\srvslot{{4.4+\i*0.42}}{-0.35}{tbatch}}
+  \node[lbl, anchor=west] at (4.25,-0.72) {$c$ busy};
+  \draw[req] (la) -- (lp);
+  \draw[req] (lp.east) -- (4.05,0.32);
+  % interactive critical path (red): through the whole internal queue
+  \draw[-, bad, line width=1.0pt, densely dotted] (4.99,0.14) -| (5.9,-0.16) -- (5.9,-0.35);
+  \node[font=\scriptsize, text=bad, anchor=west] at (3.6,-1.25)
+    {interactive waits behind every queued batch call};
+
+  % measured decomposition bar (real E7 cliff numbers: 246 ms total, 231 backend wait)
+  \node[lbl, anchor=west] at (0.2,-2.0) {measured interactive mean:};
+  \draw[fill=faint2, draw=ink, line width=0.4pt] (0.2,-2.6) rectangle (0.35,-2.3);
+  \draw[fill=bad!35, draw=bad, line width=0.4pt] (0.35,-2.6) rectangle (6.0,-2.3);
+  \node[font=\scriptsize, text=bad] at (3.2,-2.45) {backend-internal wait 231 ms};
+  \node[lbl, anchor=west] at (6.1,-2.45) {246 ms};
+
+  % ================= divider =================
+  \draw[grey, line width=0.4pt, densely dashed] (7.3,1.7) -- (7.3,-2.8);
+
+  % ================= (b) WITH MCP-QoS =================
+  \node[hd] at (11.2,1.55) {(b) With \sys{}};
+  \node[box, minimum width=1.35cm, minimum height=0.95cm] (ra) at (8.35,0.3) {Agents};
+  % proxy with tier-ordered WFQ queue + gate
+  \node[ours, minimum width=3.5cm, minimum height=1.75cm] (rp) at (10.95,0.12) {};
+  \node[planehd, anchor=north west, text=acc] at ([xshift=1mm,yshift=-0.8mm]rp.north west)
+    {proxy --- WFQ + admission};
+  \foreach \i/\c in {0/tintr,1/tintr,2/tbatch,3/tbg} {\qcell{{9.75+\i*0.37}}{0.28}{\c}}
+  % reordering evidence: interactive jumped ahead
+  \draw[->, acc, line width=0.55pt] (10.9,0.62) to[out=150,in=30] (9.9,0.62);
+  \node[font=\scriptsize, text=acc, anchor=west] at (9.55,0.98) {reordered: interactive first};
+  \srvslot{11.55}{0.28}{tintr}\srvslot{11.97}{0.28}{none}
+  \draw[acc, line width=1.0pt] (12.3,0.06) -- (12.3,0.5);
+  \node[font=\scriptsize, text=acc, anchor=west] at (12.36,0.28) {$\le \widehat{c}$};
+  \node[lbl] at (10.95,-0.5) {queue held \emph{here} --- reorderable};
+  % backend: short internal queue
+  \node[plane, minimum width=2.35cm, minimum height=1.55cm] (rb) at (14.35,0.12) {};
+  \node[planehd, anchor=north west] at ([xshift=1mm,yshift=-0.8mm]rb.north west) {backend};
+  \qcell{13.75}{0.28}{tintr}\qslot{14.12}{0.28}
+  \foreach \i in {0,...,3} {\srvslot{{13.65+\i*0.42}}{-0.32}{tbatch}}
+  \node[font=\scriptsize, text=acc] at (14.35,0.68) {internal queue $\approx$ empty};
+  \draw[req] (ra) -- (rp.west|-ra);
+  \draw[req] (12.75,0.28) -- (13.55,0.28);
+
+  % measured decomposition bar (real: 56 ms total, 30 backend wait)
+  \node[lbl, anchor=west] at (8.35,-2.0) {measured interactive mean:};
+  \draw[fill=accbg, draw=acc, line width=0.4pt] (8.35,-2.6) rectangle (8.75,-2.3);
+  \draw[fill=bad!25, draw=bad!70, line width=0.4pt] (8.75,-2.6) rectangle (9.5,-2.3);
+  \node[font=\scriptsize, text=ink, anchor=west] at (9.6,-2.45)
+    {56 ms \ (backend wait 30 ms) --- $4.4\times$ lower};
+  \node[font=\scriptsize, text=grey, anchor=west] at (8.35,-1.55)
+    {same load, same backend --- only the queue's \emph{location} changed};
+\end{tikzpicture}
+\end{document}

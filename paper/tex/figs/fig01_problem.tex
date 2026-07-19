@@ -1,0 +1,58 @@
+\documentclass[border=6pt]{standalone}
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+
+  % ============ agents (tier sources, glyphs not icons) ============
+  \node[box, minimum width=2.55cm, minimum height=2.5cm] (ag) at (0,0) {};
+  \node[hd, anchor=north] at ([yshift=-1.6mm]ag.north) {Agents (tiers)};
+  \qcell{-0.85}{0.30}{tintr}\node[lbl, anchor=west] at (-0.62,0.30) {interactive};
+  \qcell{-0.85}{-0.22}{tbatch}\node[lbl, anchor=west] at (-0.62,-0.22) {batch};
+  \qcell{-0.85}{-0.74}{tbg}\node[lbl, anchor=west] at (-0.62,-0.74) {background};
+
+  % ============ proxy: pass-through, no authority ============
+  \node[ext, minimum width=2.2cm, minimum height=1.35cm] (px) at (4.05,0)
+    {\complabel{MCP proxy}{first-come, first-served}};
+  % empty proxy-side queue: nothing to reorder
+  \qslot{3.55}{-1.18}\qslot{3.91}{-1.18}\qslot{4.27}{-1.18}
+  \node[lbl, anchor=west] at (4.55,-1.18) {proxy queue: \emph{empty}};
+  \node[lbl] at (4.05,-1.62) {nothing to reorder here};
+
+  % ============ backend: internal queue + service slots ============
+  \node[plane, minimum width=5.9cm, minimum height=2.9cm] (be) at (9.55,-0.1) {};
+  \node[planehd, anchor=north west] at ([xshift=1mm,yshift=-1mm]be.north west)
+    {Backend --- PostgreSQL (bounded)};
+
+  % internal FCFS queue (tiers mixed; interactive buried)
+  \foreach \i/\c in {0/tbatch,1/tbatch,2/tbatch,3/tintr,4/tbatch,5/tbatch,6/tbg}
+    {\qcell{{7.6+\i*0.37}}{0.42}{\c}}
+  \draw[decorate, decoration={brace, amplitude=3pt}, bad, line width=0.6pt]
+    (10.02,0.68) -- (7.42,0.68);
+  \node[font=\scriptsize, text=bad, align=center] at (8.72,1.12)
+    {internal FCFS queue --- tiers mixed, \emph{invisible to the proxy}};
+  % pin: the stalled interactive call
+  \draw[-, bad, line width=0.5pt] (8.71,0.22) -- (8.71,-0.12) -- (9.6,-0.12);
+  \node[font=\scriptsize, text=bad, anchor=west] at (9.6,-0.12) {interactive stalls behind batch};
+
+  % service slots: c=8, all busy
+  \foreach \i in {0,...,7} {\srvslot{{7.65+\i*0.42}}{-0.85}{tbatch}}
+  \srvslot{7.65}{-0.85}{tbg}
+  \node[lbl, anchor=west] at (7.5,-1.32) {$c=8$ connections --- all busy serving batch};
+
+  % ============ request path with waypoints ============
+  \draw[req] (ag.east) -- (px.west) node[wp, midway] {1};
+  \draw[req] (px.east) -- (7.28,0.0) -- (7.28,0.42) -- (7.38,0.42) node[wp, pos=0.25] {2};
+  \draw[req] (10.2,0.42) -- (10.6,0.42) -- (10.6,-0.2) -- (10.35,-0.6)
+    node[wp, pos=0.9, xshift=2.5mm] {3};
+
+  % ============ measured evidence (E1) ============
+  \node[font=\scriptsize, text=bad, anchor=west] at (-1.25,-2.05)
+    {measured consequence (E1): interactive $p^{99}$ $12\,\mathrm{ms} \rightarrow 1.43\,\mathrm{s}$
+     as the population grows past $c$};
+
+  % tier key
+  \tierkey{6.6}{-2.05}{tintr}{interactive}
+  \tierkey{8.6}{-2.05}{tbatch}{batch}
+  \tierkey{10.2}{-2.05}{tbg}{background}
+\end{tikzpicture}
+\end{document}
