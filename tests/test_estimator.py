@@ -146,7 +146,70 @@ class TestEstimatorUpdate:
         e.update(self._make_state(waiting=0, in_flight=2, backend_server_ms=10.0, backend_rate=10.0))
         assert e.backends["postgres"].saturated is False
 
-    def test_mix_tracking(self):
+    def test_saturation_detected_on_waiting(self):
+        """Positive case: waiting > 0 → saturated after streak builds."""
+        e = Estimator()
+        # Start with a floor established
+        e.update(self._make_state(waiting=0, in_flight=2, backend_server_ms=10.0, backend_rate=10.0))
+        assert e.backends["postgres"].service_ms is not None
+        # Now inject waiting (backpressure)
+        for _ in range(5):
+            e.update(self._make_state(waiting=3, in_flight=8, backend_server_ms=10.0, backend_rate=10.0))
+        assert e.backends["postgres"].saturated is True
+
+    def test_saturation_detected_on_internal_queueing(self):
+        """Internal queueing: mean_server_ms >> service_ms floor → saturated."""
+        e = Estimator()
+        # Establish a low service floor
+        e.update(self._make_state(waiting=0, in_flight=2, backend_server_ms=5.0, backend_rate=10.0))
+        floor = e.backends["postgres"].service_ms
+        assert floor is not None and floor < 10.0
+        # Now inflate mean_server_ms well above floor (internal queueing)
+        # Need > 1.5*floor AND > floor+15ms
+        high_ms = max(1.5 * floor + 1.0, floor + 20.0)
+        for _ in range(5):
+            e.update(self._make_state(waiting=0, in_flight=8, backend_server_ms=high_ms, backend_rate=10.0))
+        assert e.backends["postgres"].saturated is True
+
+    def test_sticky_saturation_decays(self):
+        """Saturation streak decays when backpressure disappears."""
+        e = Estimator()
+        e.update(self._make_state(waiting=0, in_flight=2, backend_server_ms=10.0, backend_rate=10.0))
+        # Build up saturation
+        for _ in range(5):
+            e.update(self._make_state(waiting=5, in_flight=10, backend_server_ms=10.0, backend_rate=10.0))
+        assert e.backends["postgres"].saturated is True
+        # Remove backpressure — streak should decay
+        for _ in range(10):
+            e.update(self._make_state(waiting=0, in_flight=2, backend_server_ms=10.0, backend_rate=10.0))
+        assert e.backends["postgres"].saturated is False
+
+    def test_regime_change_fires_on_sustained_shift(self):
+        """Regime change fires when rate shifts abruptly (z-score change-point)."""
+        e = Estimator()
+        # Converge drift variance at a stable rate
+        for _ in range(30):
+            e.update(self._make_state(tier_rate=10.0))
+        assert e.regime_change is False
+        # First update at new rate triggers change-point (z-score > 3σ)
+        e.update(self._make_state(tier_rate=100.0))
+        assert e.regime_change is True
+        # Subsequent updates at same rate: drift adapts, flag clears
+        e.update(self._make_state(tier_rate=100.0))
+        assert e.regime_change is False
+
+    def test_regime_change_requires_sustained_shift(self):
+        """Single outlier does NOT trigger regime change."""
+        e = Estimator()
+        for _ in range(30):
+            e.update(self._make_state(tier_rate=10.0))
+        # One spike
+        e.update(self._make_state(tier_rate=100.0))
+        # Return to normal immediately
+        for _ in range(5):
+            e.update(self._make_state(tier_rate=10.0))
+        # After sustained normal, regime_change should be False
+        assert e.regime_change is False
         e = Estimator()
         state = self._make_state()
         state["mix"] = {"interactive": {"postgres": 8, "fs": 2}}

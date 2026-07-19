@@ -16,39 +16,25 @@ candidates, closed-form arithmetic, well under a millisecond per solve. (The OR-
 MILP formulation becomes worthwhile when the K-replica scale-out dimension is actuated
 on k8s; K is carried in the config but fixed to 1 locally.)
 
-Prediction, per backend station b with offered population N_b, mean service time S_b,
-effective capacity c_hat_b (from the estimator; unknown -> assumed unbounded), and
-admission cap c_b:
+**Model-driven cap search** (Tier 2.1 — multi-class closed-network MVA, P6):
+The optimizer now uses the multi-class MVA (control.qnetwork_model.predict_multiclass)
+to predict per-tier response times at each backend, replacing the ad-hoc
+water-fill + backlog heuristic. This enables search_caps=True: the model correctly
+scores the volume tiers' gain from a larger gate (lower internal queueing) against the
+interactive tier's protection from a tighter gate, so it no longer over-throttles
+volume tiers.
 
-    n_adm      = min(N_b, c_b)                    jobs the proxy lets through
-    T_srv(b)   = S_b * max(1, n_adm / c_hat_b)    service + INTERNAL backend queue: if
-                                                  we admit past the backend's real
-                                                  concurrency, the excess queues inside
-                                                  the backend where tiers mix FIFO
-                                                  (unprotectable by WFQ)
-
-The station serves rate_cap = min(c_b, c_hat_b)/S_b jobs/s. WFQ approximates GPS, so
-the external (proxy) queue is split by WATER-FILLING the service rate over tiers by
-weight: each round, active tiers get rate_cap * w_pi / sum(w_active); tiers whose
-demand (estimator's slow-decay peak rate, NOT the observed throughput — a starved
-tier's throughput collapses but its demand has not) fits inside their share are
-SATISFIED and wait ~only for service; the leftover rate is re-split among the rest.
-Unsatisfied tiers queue: their share of the external backlog max(0, N_b - c_b) is
-proportional to unmet demand, and it drains at their granted rate g_pi:
-
-    W_pi(b) = backlog * unmet_pi / sum(unmet) / g_pi
-
-This captures the two facts the naive "1/w conservation split" misses: a light
-high-weight tier (interactive) under WFQ is effectively UN-queued regardless of the
-preset, and starving a backlogged tier shows up as a real, large predicted wait. With
-QoS off there is no external queue and all waiting happens FIFO inside the stack:
-every tier sees S_b * max(1, N_b / c_hat_b).
+Prediction, per backend station b:
+  1. Per-tier populations N_k = total_agents_k * mix[tier][backend]
+  2. Multi-class MVA gives per-tier R_k at this backend (accounts for closed-loop
+     feedback: starved tiers' demand drops, freeing capacity for others)
+  3. With QoS ON: admission cap c_b limits total jobs; excess tier demand queues at the
+     proxy where WFQ orders by weight (water-filling computes per-tier proxy wait)
+  4. With QoS OFF: all jobs enter the backend FIFO — no tier differentiation
 
 Per-tier end-to-end mean = mix-weighted sum over backends; predicted p99 = tail ratio
 gamma_pi (estimator) times the mean; beta_hat_pi = smooth sigmoid of the p99 margin
-against the tier's SLO target. This is deliberately a RANKING model — coarse but
-monotone in the decisions that matter (where waiting happens and who absorbs it);
-absolute accuracy lives in the validated queueing model (Phase 3 / Gate G3).
+against the tier's SLO target.
 """
 from __future__ import annotations
 
@@ -56,6 +42,7 @@ import math
 from dataclasses import dataclass, field
 
 from control.estimator import Estimator
+from control.qnetwork_model import predict_multiclass
 
 # SLO book (plan section 7.1): target p99 latency, required compliance, tier value v_pi.
 # Background has no hard SLO; a soft 2s target with low value keeps it from starving
@@ -74,12 +61,12 @@ DEFAULT_SLOS: dict[str, TierSLO] = {
 }
 
 # Value-proportional weights (w_pi ~ v_pi) — the default the controller keeps pinned.
-# Ranking COUNTERFACTUAL weight settings on a saturated closed loop needs the
-# multi-class closed-network model (P6): the observed per-tier rates are throughput
-# shares, not demands, so a static-window heuristic systematically mis-scores what a
-# different weight split would do to the backlogged tiers. Until then the controller
-# optimizes what it can identify — enforcement placement and per-backend capacity —
-# and weight exploration stays behind an explicit flag (see solve(explore_weights=)).
+# Weight exploration is enabled when the controller's --explore-weights flag is set:
+# the multi-class closed-network model (Tier 2.1) now correctly scores counterfactual
+# weight splits by predicting per-tier response times under each candidate, so the
+# optimizer can rank presets without the old static-window heuristic's bias toward
+# throughput shares. In practice, value-proportional weights perform well across
+# regimes (E7/E9) so exploration is off by default to avoid the 4x search cost.
 WEIGHT_PRESETS: list[dict[str, float]] = [
     {"interactive": 8.0, "batch": 5.0, "background": 1.0},   # value-proportional default
     {"interactive": 12.0, "batch": 3.0, "background": 1.0},  # interactive-critical
@@ -139,32 +126,92 @@ def _water_fill(rate_cap: float, weights: dict[str, float],
 
 def _predict(est: Estimator, qos: bool, weights: dict[str, float],
              caps: dict[str, int]) -> dict[str, dict]:
-    """Per-tier predicted {mean_ms, p99_ms, beta} under candidate (qos, weights, caps)."""
-    # Per-backend station model, shared across tiers.
-    per_backend_wait: dict[str, dict[str, float]] = {}   # backend -> tier -> wait_ms
-    per_backend_srv: dict[str, float] = {}               # backend -> service(+internal) ms
+    """Per-tier predicted {mean_ms, p99_ms, beta} under candidate (qos, weights, caps).
+
+    Uses multi-class closed-network MVA (predict_multiclass) for backend response time,
+    combined with water-filling for proxy-side WFQ wait when admission caps bind.
+    """
+    tier_names = sorted(est.tiers.keys())
+    per_backend_tier_r: dict[str, dict[str, float]] = {}  # backend -> tier -> backend R_k (ms)
+    per_backend_tier_x: dict[str, dict[str, float]] = {}  # backend -> tier -> backend X_k
+    per_backend_util: dict[str, float] = {}
+    per_backend_wait: dict[str, dict[str, float]] = {}    # backend -> tier -> proxy wait (ms)
+
     for backend, b in est.backends.items():
         S = b.service_ms or b.mean_server_ms or 1.0
-        c_real = float(b.capacity_est() or 1e9)          # unknown -> effectively unbounded
+        c_real = int(b.capacity_est() or 32)
         N = max(b.population, 0.0)
-        demand = {t: te.demand_rps * (est.mix.get(t) or {}).get(backend, 0.0)
-                  for t, te in est.tiers.items()}
-        if not qos:
-            # No admission gate: all N jobs pile into the backend FIFO, tiers mixed.
-            fifo = S * max(1.0, N / c_real)
-            per_backend_srv[backend] = fifo
-            per_backend_wait[backend] = {t: 0.0 for t in demand}
+
+        # Per-tier populations at this backend: N_k = total_agents_k * mix[tier][backend].
+        # The estimator tracks per-backend population; distribute it across tiers by mix.
+        tier_pops = []
+        tier_thinks = []
+        tier_demands = []
+        for t in tier_names:
+            mix_frac = (est.mix.get(t) or {}).get(backend, 0.0)
+            te = est.tiers.get(t)
+            if te is None or mix_frac <= 0:
+                tier_pops.append(0)
+                tier_thinks.append(500.0)
+                tier_demands.append(0.0)
+                continue
+            pop_k = max(0, int(round(N * mix_frac)))
+            tier_pops.append(pop_k)
+            # Think time: estimate from demand and population. If demand is available,
+            # Z_k ≈ N_k / demand_k - S; fall back to a generous default.
+            if te.demand_rps > 0 and pop_k > 0:
+                z_est = max(10.0, pop_k / te.demand_rps * 1000.0 - S)
+                tier_thinks.append(min(z_est, 5000.0))
+            else:
+                tier_thinks.append(500.0)
+            tier_demands.append(te.demand_rps * mix_frac)
+
+        N_backend = sum(tier_pops)
+        if N_backend <= 0:
+            per_backend_tier_r[backend] = {t: 0.0 for t in tier_names}
+            per_backend_tier_x[backend] = {t: 0.0 for t in tier_names}
+            per_backend_util[backend] = 0.0
+            per_backend_wait[backend] = {t: 0.0 for t in tier_names}
             continue
-        cap = float(caps.get(backend, 32))
-        n_adm = min(N, cap)
-        per_backend_srv[backend] = S * max(1.0, n_adm / c_real)
-        rate_cap = max(1.0, min(cap, c_real)) / (S / 1000.0)  # jobs/s through the station
-        granted = _water_fill(rate_cap, weights, demand)
+
+        if not qos:
+            # No admission gate: single-class MVA — all jobs enter the backend FIFO.
+            from control.qnetwork_model import predict
+            avg_think = sum(p * z for p, z in zip(tier_pops, tier_thinks)) / N_backend \
+                if N_backend > 0 else 500.0
+            mc = predict(N_backend, c_real, S, avg_think)
+            per_backend_tier_r[backend] = {t: mc.response_ms for t in tier_names}
+            per_backend_tier_x[backend] = {t: 0.0 for t in tier_names}
+            per_backend_util[backend] = mc.utilization
+            per_backend_wait[backend] = {t: 0.0 for t in tier_names}
+            continue
+
+        cap = int(caps.get(backend, 32))
+        c_eff = min(cap, c_real)
+
+        # Multi-class MVA at the backend station with effective capacity = min(cap, c_real).
+        # The admission cap limits total jobs entering the backend.
+        effective_pops = [min(p, cap) for p in tier_pops]
+        N_adm = sum(effective_pops)
+        if N_adm <= 0:
+            effective_pops = [0] * len(tier_names)
+            N_adm = 0
+
+        mc = predict_multiclass(effective_pops, tier_thinks, S, c_eff)
+        for i, t in enumerate(tier_names):
+            per_backend_tier_r.setdefault(backend, {})[t] = mc.tier_responses_ms[i]
+            per_backend_tier_x.setdefault(backend, {})[t] = mc.tier_throughputs[i]
+        per_backend_util[backend] = mc.utilization
+
+        # Proxy-side WFQ wait for jobs that did NOT enter the backend.
+        rate_cap = float(c_eff) / (S / 1000.0)
+        demand_dict = {t: tier_demands[i] for i, t in enumerate(tier_names)}
+        granted = _water_fill(rate_cap, weights, demand_dict)
         backlog = max(0.0, N - cap)
-        unmet = {t: max(0.0, demand[t] - granted.get(t, 0.0)) for t in demand}
+        unmet = {t: max(0.0, demand_dict[t] - granted.get(t, 0.0)) for t in tier_names}
         tot_unmet = sum(unmet.values())
         waits: dict[str, float] = {}
-        for t in demand:
+        for t in tier_names:
             if unmet[t] <= 1e-9 or tot_unmet <= 1e-9:
                 waits[t] = 0.0
             else:
@@ -175,9 +222,13 @@ def _predict(est: Estimator, qos: bool, weights: dict[str, float],
     out: dict[str, dict] = {}
     for tier, test in est.tiers.items():
         slo = DEFAULT_SLOS.get(tier, TierSLO(2000.0, 0.5, 0.1))
-        mean_ms = sum(frac * (per_backend_wait.get(backend, {}).get(tier, 0.0)
-                              + per_backend_srv.get(backend, 0.0))
-                      for backend, frac in (est.mix.get(tier) or {}).items() if frac > 0)
+        mean_ms = 0.0
+        for backend, frac in (est.mix.get(tier) or {}).items():
+            if frac <= 0:
+                continue
+            bknd_r = per_backend_tier_r.get(backend, {}).get(tier, 0.0)
+            bknd_wait = per_backend_wait.get(backend, {}).get(tier, 0.0)
+            mean_ms += frac * (bknd_wait + bknd_r)
         p99 = mean_ms * test.tail_ratio
         out[tier] = {"mean_ms": round(mean_ms, 2), "p99_ms": round(p99, 2),
                      "beta": round(_beta(p99, slo), 4)}

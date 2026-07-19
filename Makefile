@@ -81,6 +81,10 @@ e12:
 e13:
 	.venv/bin/python -m experiments.e13_ablation
 
+# E-adversarial: trust layer under adversarial load — needs proxy + TRUST_ENABLED=1.
+e-adversarial:
+	.venv/bin/python -m experiments.e_adversarial
+
 # Research Laboratory (React frontend + FastAPI backend).
 #   make lab-web   dev: Vite dev server on :5175, proxies /api and /ws → the backend (fast HMR)
 #   make lab-build build the React app into lab/web/dist

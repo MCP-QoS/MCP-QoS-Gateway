@@ -147,8 +147,52 @@ class TestAcquireRelease:
             await gate.acquire("interactive")
         assert gate.in_flight == 4
         await gate.set_capacity(2)
-        # in_flight should be shed down
-        assert gate.in_flight <= 4  # natural drain
+        # Drain one release to trigger the shed path
+        await gate.release()
+        assert gate.in_flight <= 3  # shed one slot
+
+    async def test_starvation_free_under_flood(self):
+        """Interactive request completes within N releases even with N background waiters."""
+        set_weights({"interactive": 8.0, "background": 1.0})
+        gate = _BackendGate(capacity=1)
+        # Acquire the single slot with background
+        await gate.acquire("background")
+        # Flood: queue 10 background requests
+        bg_tasks = [asyncio.create_task(gate.acquire("background")) for _ in range(10)]
+        await asyncio.sleep(0.01)
+        assert len(gate._waiters) >= 10
+        # Now queue one interactive request
+        int_task = asyncio.create_task(gate.acquire("interactive"))
+        await asyncio.sleep(0.01)
+        total_waiters = len(gate._waiters)
+        # Release all 10 slots — interactive should be served within these releases
+        for _ in range(total_waiters):
+            await gate.release()
+            await asyncio.sleep(0.001)
+            if int_task.done():
+                break
+        assert int_task.done(), "interactive request was starved by background flood"
+
+    async def test_flood_does_not_erase_priority(self):
+        """A flood of background tags does not drag vtime past interactive's priority."""
+        set_weights({"interactive": 8.0, "background": 1.0})
+        gate = _BackendGate(capacity=2)
+        # First two slots: interactive and background
+        await gate.acquire("interactive")
+        await gate.acquire("background")
+        # Queue 5 background requests to drag vtime up
+        bg_tasks = [asyncio.create_task(gate.acquire("background")) for _ in range(5)]
+        await asyncio.sleep(0.01)
+        # Now queue interactive — should get low finish tag despite vtime being high
+        int_task = asyncio.create_task(gate.acquire("interactive"))
+        await asyncio.sleep(0.01)
+        # Release all
+        for _ in range(10):
+            if int_task.done():
+                break
+            await gate.release()
+            await asyncio.sleep(0.001)
+        assert int_task.done()
 
 
 # ── async: WFQAdmission (multi-backend) ──────────────────────────────────────

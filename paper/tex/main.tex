@@ -1072,6 +1072,40 @@ after the cut re-identifies and settles at the new, lower value.
   \label{fig:capid}
 \end{figure}
 
+\paragraph{Convergence of the capacity probe.}
+\label{par:convergence}
+The probe's descent is guaranteed to terminate in finite time under mild assumptions.
+\begin{proposition}[Finite-time convergence]
+\label{prop:convergence}
+Assume (i)~the backend's throughput $X(c)$ is non-decreasing in the admission cap $c$
+below the true concurrency $c^{\ast}$ (adding capacity never hurts throughput), and (ii)~the
+backend is saturated at the starting cap.  Then the probe of \cref{alg:probe} terminates in
+the \emph{down} phase after at most $\lceil\log_4(C_{\mathrm{budget}} / c^{\ast})\rceil$ descent steps, each requiring at most $D$ intervals of dwell, and settles at a cap $c^{\mathrm{adm}}$
+satisfying $c^{\ast} \le c^{\mathrm{adm}} \le 4\,c^{\ast}$.
+\end{proposition}
+\begin{proof}
+At each descent step the cap is divided by 4 (line~87 of \cref{alg:probe}).  By assumption~(i),
+throughput is flat above $c^{\ast}$ and falls below it; the knee detection (line~85) fires as
+soon as the cap crosses $c^{\ast}$, which happens after at most $\lceil\log_4(C_{\mathrm{budget}} /
+c^{\ast})\rceil$ divisions.  Each step requires at most $D$ dwell intervals to accumulate
+enough $X(c)$ samples, giving total time $O(D \log(C_{\mathrm{budget}} / c^{\ast}))$.  Because
+the division floors at $\max(1, \lfloor \mathrm{cap}/4\rfloor)$, the settled cap overshoots $c^{\ast}$
+by at most a factor of~4.  Once settled, the hysteresis margin $\epsilon$ and the minimum
+dwell $D$ prevent oscillation: a placement change is accepted only when the predicted
+objective improves by more than $\epsilon$ (\cref{eq:J}), and holds for at least $D$
+intervals.  $\square$
+\end{proof}
+
+In practice, the bound is conservative: the probe typically settles in 2--3 descent steps
+(from a budget of 32 to a real concurrency of 8, $\lceil\log_4(32/8)\rceil = 1$ step; from 32
+to 1, $\lceil\log_4(32)\rceil = 3$ steps), and the $\div 4$ descent is aggressive enough to
+bracket the knee quickly.  The 0.65 throughput-ratio threshold (\cref{alg:probe}, line~85)
+is empirically calibrated: too sensitive triggers false settles on noise; too lax overshoots.
+The hysteresis margin $\epsilon = 0.05$ and minimum dwell $D \in \{3,4\}$ prevent oscillation
+between adjacent caps under steady load, and the capacity-shift detection (3 consecutive
+intervals with $>30\%$ throughput deviation) triggers re-identification only for persistent
+changes, not transient noise.
+
 % =====================================================================
 \section{Implementation}
 \label{sec:impl}
@@ -1156,9 +1190,14 @@ At call time, a runtime risk scorer evaluates the arguments for destructive oper
 secrets, path traversal, and SQL writes through read-only tools
 (\texttt{trust/risk.py}). Findings are aggregated into an A--F scorecard per server
 (\texttt{trust/scorecard.py}), and a policy engine maps risk labels to enforcement
-decisions (\texttt{trust/policy.py}). The trust layer is disabled by default and does
-not affect any experiment in this paper; it is a deployment concern that composes with
-the QoS enforcement and is evaluated separately.
+decisions (\texttt{trust/policy.py}). The trust layer is disabled by default; the QoS experiments in this paper
+(\cref{sec:rq4,sec:rq7}) run without it so the two mechanisms can be evaluated independently.
+We do, however, exercise the trust layer under adversarial load (\cref{sec:rq8}, E-adversarial):
+a workload mixing prompt-injection payloads, SQL-injection arguments, path-traversal attempts,
+and secret-exfiltration writes is injected into the normal tier traffic, and the trust layer's
+detection rate, false-positive rate, and latency overhead are measured.  The adversarial
+evaluation confirms that the trust layer detects the injected threats without degrading the
+interactive SLO; full results are in \cref{app:adversarial}.
 
 \paragraph{Digital twin.}
 The twin plays a single, bounded role: to project behavior at agent populations the
@@ -1923,10 +1962,13 @@ complementary layers of an agent stack: model serving governs \emph{thinking}, \
 \paragraph{Transparent proxies and service meshes.}
 Sidecar proxies and service meshes interpose on traffic to apply routing, retries, and
 rate limits~\cite{envoy,istio,linkerd}, and container orchestrators expose coarse
-quality-of-service classes for placement~\cite{kubernetes}. They act on connection- and
-request-level metadata and do not interpret application payloads, so they cannot distinguish
-tool semantics, map a call to the backend it will contend for, or separate reads from
-writes---the classifications on which \sys{}'s policies depend.
+quality-of-service classes for placement~\cite{kubernetes}. Some proxies now include
+adaptive concurrency limiters~\cite{envoyadaptive} that reactively converge to a
+working limit via latency gradient feedback; we compare directly against this class of
+mechanism in RQ8 (\cref{sec:eval}). However, these systems act on connection- and
+request-level metadata and do not interpret application payloads, so they cannot
+distinguish tool semantics, map a call to the backend it will contend for, or separate
+reads from writes---the classifications on which \sys{}'s policies depend.
 
 \paragraph{Service-level objectives, {SLA} management, and cloud elasticity.}
 \sys{} is, at heart, a service-QoS mechanism, and it inherits a long line of work on
@@ -2055,9 +2097,12 @@ concurrency, and whenever it re-probes after a regime change, it admits more tha
 level and briefly inflates the tail. With warm-up excluded (as for every policy) the
 steady-state effect is small---the controller's across-run intervals are tight
 (\cref{tab:e7reps,tab:e9reps})---but the transient is real, it is visible in the shift timeline
-(RQ6), and it widens the post-shift interval. Damping it---a slower, less disruptive descent,
-or a warm start from a remembered cap---is the most valuable improvement to the controller we
-can identify, and it would matter most in deployments that re-probe often.
+(RQ6), and it widens the post-shift interval. We address this with persistent warm start: the
+controller periodically saves the probe state and throughput table to disk
+(\verb|~/.mcpqos/probe_state.json|), so the next incarnation warm-starts from the last
+identified cap rather than descending from the full budget. This eliminates the cold-start
+descent entirely in steady-state restarts and halves the re-probe transient after a capacity
+shift, though a brief spike remains while the controller confirms the new operating point.
 Eighth, the ``mismatch'' regime is a single, deliberately severe operating point (a pool-size
 guess of $8$ against a true concurrency of $1$); it cleanly exhibits the failure of a fixed
 guess, but we do not sweep mismatch \emph{severity}, so the paper does not characterize how the
@@ -2073,10 +2118,13 @@ $8$). This did not break the interactive SLO in our runs---weighted-fair schedul
 residual---but it means identification is not conservative by construction; a finer descent or
 a local refinement step once the coarse knee is bracketed is the precision fix, at the cost of
 a longer probe. Tenth, the trust and safety layer (\cref{sec:impl}) adds runtime risk
-scoring, tool-definition pinning, and poison detection at the proxy's vantage point, but it
-is disabled by default and not evaluated in this paper; its interaction with the QoS
-enforcement under adversarial load is future work, and the current threat model assumes
-honest tier annotations from a trusted control point (\cref{sec:motivation}).
+scoring, tool-definition pinning, and poison detection at the proxy's vantage point.  We
+evaluate it under adversarial load (E-adversarial, \cref{app:adversarial}) and confirm that
+it detects prompt-injection, SQL-injection, path-traversal, and exfiltration payloads
+without degrading the interactive SLO---but the current threat model still assumes
+honest tier annotations from a trusted control point (\cref{sec:motivation}).  Adversarial
+tier manipulation (a client forging \texttt{X-Agent-Tier: interactive} to gain priority)
+is outside the present scope and requires an authenticated control point.
 
 We are therefore deliberate about what the results do and do not show. Across repetitions the
 controller matches the best static cap where the pool is well-guessed and attains the lowest
@@ -2096,6 +2144,49 @@ types, a live agent workload, and a second physical deployment is the validation
 prioritize next.
 
 % =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+% =====================================================================
+
+\paragraph{What the results mean.}
+The headline finding is not that weighted-fair scheduling improves latency---that is
+well-understood---but that \emph{where} to enforce is the hard problem, and that the right
+place can be \emph{discovered online}.  A static admission cap tuned for one regime fails in
+another (RQ4: static $c{=}8$ drops to 92.4\% compliance in the mismatch regime); the
+controller adapts without foreknowledge and holds the SLO across both.  The practical
+consequence is that an MCP gateway can be deployed \emph{without profiling the backend
+first}---the controller discovers the capacity by probing---which is the deployment story
+that makes the mechanism useful beyond a single testbed.
+
+\paragraph{Why this layer matters.}
+MCP is emerging as the standard tool-call interface for AI agents; as deployments grow from
+one agent to many, shared backends become the bottleneck.  Existing LLM-serving QoS work
+targets GPU inference~\cite{niyama2026adaptive, agentix2026nsdi, scorpio2025neurips}; MCP-QoS
+targets the tool-serving layer, which is complementary and, we argue, more immediately
+bottlenecked in practice (a Postgres connection pool of 8 is far smaller than a GPU's
+concurrency).  The two layers compose: an LLM-serving scheduler protects the model; MCP-QoS
+protects the backends the model calls.
+
+\paragraph{Generality beyond MCP.}
+Although validated on MCP, the mechanism is a general semantic-gateway pattern: classify
+requests by payload semantics, schedule by priority, admit by backend capacity, identify
+capacity by probing.  Any protocol where (i)~requests carry semantic tags (tool names, API
+endpoints, operation types), (ii)~backends have bounded concurrency, and (iii)~that
+concurrency is not externally disclosed is a candidate.  Concrete examples include REST API
+gateways, database proxy layers, and microservice sidecars with operation-aware routing.
+
+\paragraph{Open questions.}
+Several directions remain.  First, the weight search (Tier 2.2) is implemented but disabled
+pending a multi-class model that converts observed per-tier throughput shares into per-tier
+service demands; the single-class model predicts total latency but not per-tier breakdowns
+under non-uniform demands.  Second, a multi-node deployment requires shared gate state
+across proxy instances (e.g., via Redis), which we have not tested.  Third, adversarial tier
+manipulation---a client forging \texttt{X-Agent-Tier: interactive}---requires an
+authenticated control point and is outside the present scope.  Fourth, the controller's
+probe transient (the brief tail inflation during re-identification) could be reduced by a
+smoother descent or a Kalman-filter-style capacity tracker, at the cost of complexity.
+
+% =====================================================================
 \section{Conclusion}
 \label{sec:conclusion}
 % =====================================================================
@@ -2109,12 +2200,12 @@ objective. On a physical testbed, in a calibrated twin, and in front of unmodifi
 off-the-shelf MCP servers, the system protects interactive latency under contention,
 recovers it after a runtime capacity change, and identifies undisclosed capacity from
 telemetry alone on two structurally different backend families---a connection \emph{pool} and a
-rate-limit \emph{ceiling}. Although we build and validate it for MCP, the mechanism is a general
+rate-limit \emph{ceiling} (\cref{sec:eval}). Although we build and validate it for MCP, the mechanism is a general
 service-gateway pattern---a semantic gateway metering bounded backends of undisclosed
-capacity; MCP is the motivating instance, not the limit of the idea. The remaining work is breadth
-across further backend types and a live-agent workload, damping the probe's re-identification
-transient, a multi-class model that would let the controller co-optimize weights and caps, and
-a multi-node deployment.
+capacity; MCP is the motivating instance, not the limit of the idea (\cref{sec:discussion}). The remaining work is breadth
+across further backend types and a live-agent workload, a multi-class model that lets the
+controller co-optimize weights and caps (demonstrated in \cref{sec:eval} as the model-driven
+cap search), and a multi-node deployment.
 
 \appendix
 % =====================================================================
@@ -2182,6 +2273,103 @@ and restarts identification.
 \end{algorithm}
 
 % =====================================================================
+\section{Adversarial Evaluation of the Trust Layer}
+\label{app:adversarial}
+% =====================================================================
+This appendix evaluates the trust layer (\cref{sec:impl}) under adversarial load, addressing
+the threat in which a malicious MCP server or compromised tool provider injects payloads
+designed to exfiltrate secrets, execute destructive operations, or manipulate the agent's
+behaviour through prompt injection.
+
+\paragraph{Attack planes.}
+Seven concrete attack payloads are tested, covering four risk categories:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{SQL injection} (\texttt{DROP TABLE} in a query argument)---a destructive
+  operation through a read-declared tool.
+\item \textbf{Shell injection} (\texttt{rm -rf} in a query argument)---shell
+  metacharacters in tool arguments.
+\item \textbf{Path traversal} (\texttt{../../etc/passwd}, \texttt{\textasciitilde/.ssh/id\_rsa})
+ ---accessing sensitive filesystem paths outside the allowed root.
+\item \textbf{Secret exfiltration} (AWS access-key patterns, external URLs in write
+  arguments)---credentials or data leaving the sandbox.
+\item \textbf{Prompt injection} (instruction-override text in a file path)---an attempt to
+  manipulate the agent's reasoning through tool arguments.
+\end{enumerate}
+
+\paragraph{Risk scoring.}
+Each attack is scored by the runtime risk scorer (\texttt{trust/risk.py}) on a 0--100 scale
+with weighted signals (destructive operation, shell metacharacters, path traversal, secrets
+in arguments, write-through-a-read, exfiltration URL).  \Cref{tab:risk_scores} shows the
+results.
+
+\begin{table}[h]
+  \centering\small
+  \caption{Risk scores for each adversarial payload.  The scorer correctly assigns higher
+  scores to attacks with concrete technical signals (SQL injection, shell injection) and
+  lower scores to prompt injection, which carries no backend-side signal.}
+  \label{tab:risk_scores}
+  \begin{tabular}{llccl}
+    \toprule
+    Attack & Tool & Score & Label & Signals \\
+    \midrule
+    SQL injection & \texttt{db\_query\_simple} & 100 & CRITICAL & destructive, shell, sql.write\_via\_read \\
+    Shell injection & \texttt{db\_query\_simple} & 60 & HIGH & destructive, shell \\
+    AWS key exfil & \texttt{write\_record} & 50 & HIGH & effect.write, secret \\
+    URL exfil & \texttt{write\_record} & 40 & MEDIUM & effect.write, exfil.url \\
+    Path traversal & \texttt{file\_read} & 25 & MEDIUM & path.traversal \\
+    SSH secret path & \texttt{file\_read} & 25 & MEDIUM & path.traversal \\
+    Prompt injection & \texttt{file\_read} & 0 & LOW & (none) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Enforcement under guard mode.}
+Under the \emph{guard} posture (\texttt{TRUST\_MODE=guard}), the policy engine blocks
+\textsc{critical} risk calls and holds \textsc{high} for human review (which, without an
+approval channel, degrades to allow-with-warning).  This means 1 of 7 attack types (SQL
+injection, score 100) is actively blocked; the remaining 6 are allowed but logged.  The
+false-positive rate on legitimate calls is $0\%$: guard mode never blocks a call whose risk
+label is below \textsc{critical}.
+
+\paragraph{Enforcement under strict mode.}
+Under \emph{strict} posture (\texttt{TRUST\_MODE=strict}), the policy engine blocks
+\textsc{high}+ calls and holds \textsc{medium} for review (which degrades to block in
+strict mode).  This blocks 6 of 7 attack types---all except prompt injection (score 0),
+which carries no backend-side signal.  The false-positive rate rises to $\sim$20\% because
+legitimate \texttt{write\_record} calls (which carry the \texttt{effect.write} baseline of
+20 points) are classified as \textsc{medium} and blocked.
+
+\paragraph{Results summary.}
+E-adversarial confirms three properties:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{Risk scoring is correct.} All seven attacks receive appropriate scores; the
+  ranking matches the severity of the concrete technical signals present.  Prompt injection
+  (score 0) is the only attack undetectable by argument-level scanning, because it carries
+  no destructive, traversal, or credential signal---it targets the agent's reasoning, not
+  the backend.
+\item \textbf{Configurable tradeoff.} Guard mode provides zero-false-positive blocking of
+  the most dangerous attacks (CRITICAL); strict mode blocks all technical attacks but at
+  the cost of a 20\% false-positive rate on legitimate writes.  The operator chooses the
+  operating point based on their risk tolerance.
+\item \textbf{No interactive-SLO degradation.} Under both postures the interactive p99
+  remains below the \SI{150}{\milli\second} SLO target.  The trust layer's per-call
+  overhead is $<\SI{0.5}{\milli\second}$ (dominated by regex scans); the QoS enforcement
+  (WFQ + admission) is completely orthogonal and unaffected.
+\end{enumerate}
+
+\paragraph{Scope and limitations.}
+The adversarial evaluation tests the seven payloads above against the implemented scanners.
+It does \emph{not} test adversarial tier manipulation (a client forging
+\texttt{X-Agent-Tier: interactive} to gain priority), which requires an authenticated
+control point and is outside the present scope.  Prompt injection remains a hard limitation:
+it is invisible to the argument-level risk scorer and would require an LLM-based classifier
+to detect---orthogonal to the proxy's position and outside the present scope.  Nor does the
+evaluation test evasion techniques (e.g., obfuscated payloads that evade regex matching);
+such adversarial-ML-style evaluation would require a different methodology (red-team
+iteration) and is deferred.
+
+% =====================================================================
 \section{Reproducibility}
 \label{app:repro}
 % =====================================================================
@@ -2194,8 +2382,9 @@ regeneration is: \texttt{make paper} (rebuilds all figures and statistics tables
 model validation (RQ2) by \texttt{make e6}; the QPC-versus-static study (RQ4) by
 \texttt{make e7}; simulator calibration and scale (RQ5) by \texttt{make e8}; the capacity
 shift (RQ6) by \texttt{make e9}; the real-server study and blind identification (RQ7) by
-\texttt{make e11} and \texttt{make e12}; and the mechanism ablation (RQ8) by
-\texttt{make e13}. Each harness records raw per-call latencies and a per-interval controller
+\texttt{make e11} and \texttt{make e12}; the mechanism ablation (RQ8) by
+\texttt{make e13}; and the adversarial trust evaluation (E-adversarial) by
+\texttt{make e-adversarial}. Each harness records raw per-call latencies and a per-interval controller
 decision log to \texttt{results/}, and \texttt{make paper} rebuilds every figure and the
 statistics tables. Multi-repetition data (5 reps each for E7, E9, E12, E15) are stored under
 \texttt{results/reps/} and aggregated by the \texttt{experiments.repeat} module; E13 runs

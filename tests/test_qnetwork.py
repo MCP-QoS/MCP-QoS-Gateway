@@ -1,7 +1,7 @@
 """Unit tests for control.qnetwork_model — exact load-dependent MVA (C-B)."""
 from __future__ import annotations
 
-from control.qnetwork_model import predict, knee, Prediction
+from control.qnetwork_model import predict, knee, Prediction, predict_multiclass, MultiClassPrediction
 
 
 # ── basic correctness ─────────────────────────────────────────────────────────
@@ -108,3 +108,78 @@ class TestEdgeCases:
         assert p.response_ms > 0
         assert p.throughput_rps > 0
         assert 0 <= p.utilization <= 1.01
+
+
+# ── multi-class MVA (Tier 2.1) ───────────────────────────────────────────────
+
+class TestMultiClassMVA:
+    def test_zero_population(self):
+        mc = predict_multiclass([0, 0, 0], [50.0, 200.0, 1000.0], 20.0, 8)
+        assert isinstance(mc, MultiClassPrediction)
+        assert all(r == 0.0 for r in mc.tier_responses_ms)
+        assert all(x == 0.0 for x in mc.tier_throughputs)
+
+    def test_single_class_matches_predict(self):
+        """Single-tier multi-class should match single-class predict()."""
+        N, c, S, Z = 20, 8, 20.0, 50.0
+        sc = predict(N, c, S, Z)
+        mc = predict_multiclass([N], [Z], S, c)
+        assert abs(mc.tier_responses_ms[0] - sc.response_ms) < 1.0
+        assert abs(mc.tier_throughputs[0] - sc.throughput_rps) < 5.0
+
+    def test_uniform_demands_equal_response(self):
+        """With uniform service demands, all tiers get the same R."""
+        mc = predict_multiclass([10, 20, 30], [50.0, 200.0, 1000.0], 20.0, 8)
+        R = mc.tier_responses_ms
+        assert abs(R[0] - R[1]) < 1.0, f"R diff: {abs(R[0]-R[1]):.2f} ms"
+        assert abs(R[1] - R[2]) < 1.0
+
+    def test_shorter_think_higher_throughput(self):
+        """Tier with shorter think time should have higher throughput."""
+        mc = predict_multiclass([20, 20, 20], [50.0, 200.0, 1000.0], 20.0, 8)
+        X = mc.tier_throughputs
+        assert X[0] > X[1] > X[2], f"X: {X}"
+
+    def test_utilization_bounds(self):
+        """Utilization should be in [0, 1]."""
+        for n in range(1, 40):
+            mc = predict_multiclass([n, n, n], [50.0, 200.0, 1000.0], 20.0, 8)
+            assert 0.0 <= mc.utilization <= 1.01, f"n={n} util={mc.utilization}"
+
+    def test_response_increases_with_total_population(self):
+        """More agents → higher or equal response time."""
+        prev_R = 0.0
+        for n in range(1, 33):
+            mc = predict_multiclass([n, n, n], [50.0, 200.0, 1000.0], 20.0, 8)
+            avg_R = sum(mc.tier_responses_ms) / 3
+            assert avg_R >= prev_R - 0.5
+            prev_R = avg_R
+
+    def test_nonuniform_service_demands(self):
+        """With different demands, tiers get different response times."""
+        mc = predict_multiclass(
+            [10, 20, 10], [200.0, 200.0, 200.0], 20.0, 8,
+            service_demands_ms=[10.0, 30.0, 5.0],
+        )
+        R = mc.tier_responses_ms
+        # Higher demand tier should see higher response
+        assert R[1] > R[0], f"batch R={R[1]:.1f} should exceed interactive R={R[0]:.1f}"
+
+    def test_large_c_no_contention(self):
+        """c >> N: response should be close to service demand."""
+        mc = predict_multiclass([3, 3, 3], [50.0, 200.0, 1000.0], 20.0, 100)
+        for r in mc.tier_responses_ms:
+            assert r < 30.0  # close to S=20ms
+
+    def test_empty_one_tier(self):
+        """Zero population for one tier should not crash."""
+        mc = predict_multiclass([10, 0, 20], [50.0, 200.0, 1000.0], 20.0, 8)
+        assert mc.tier_throughputs[1] == 0.0
+        assert mc.tier_throughputs[0] > 0
+        assert mc.tier_throughputs[2] > 0
+
+    def test_single_server(self):
+        """c=1: should show queueing."""
+        mc = predict_multiclass([5, 5, 5], [100.0, 200.0, 500.0], 20.0, 1)
+        for r in mc.tier_responses_ms:
+            assert r > 20.0  # should have queueing
