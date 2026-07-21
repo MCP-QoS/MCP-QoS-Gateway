@@ -41,7 +41,7 @@ load generator → runtime-controllable proxy (classify + decompose + WFQ/admiss
               → stateless reference MCP server → shared backend (Postgres / API stub)
                                      ↑
                     control plane: estimator → queueing model → placement optimizer
-                                   → QoS Placement Controller (MPC loop)
+                                   → QoS Placement Controller (RH-opt loop)
 
         plus a calibrated SimPy twin (simulator/) validated to the rig (Gate G5) for
         large-scale sweeps the single node can't reach.

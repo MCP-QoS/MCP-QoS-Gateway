@@ -80,7 +80,10 @@ weights + admission caps that maximize a weighted SLO-attainment objective.
 Supporting contributions:
 - **C-B — closed queueing-network model.** Exact load-dependent MVA (Reiser–Lavenberg)
   predicts R(N)/X(N) and the *contention-migration knee* `N* = c·(1 + Z/S)`. Used to reason
-  about and validate where/when the cliff appears.
+  about and validate where/when the cliff appears. Multi-class extension (Tier 2.1):
+  Reiser-Lavenberg MVA for K tiers sharing a backend with per-tier populations, think times,
+  and service demands. Uniform-demand fast path collapses to single-class; non-uniform demands
+  use iterative fixed-point MVA.
 - **C-C — payload-semantic classification.** The proxy reads the MCP method + a tier header
   to classify each call by **tier** (interactive/batch/background), **cost** (backend
   service class), and **effect** (read/write; reads are dedup-keyed). Opaque proxies cannot.
@@ -173,10 +176,16 @@ Directory: `control/`
     exploration); the optimizer's placement is frozen so it doesn't act on transient
     congested estimates.
   - **Hysteresis + min-dwell**: placement only changes when the predicted objective beats the
-    incumbent by ε, and holds for `dwell` intervals — prevents oscillation.
+    incumbent by ε, and holds for `dwell` intervals — prevents oscillation. Convergence is
+    guaranteed in O(D·log(C_budget/c*)) steps (Proposition 1, paper §4.5).
   - **Regime-change & capacity-shift detection**: clears the stale `X(cap)` table and
     re-identifies when arrival rate change-points (z-score) or a settled-cap throughput drop
     (3 consecutive intervals > 30%) are seen. This is what makes E9 (shift) work.
+  - **Persistent warm start**: saves probe state + `X(cap)` table to `~/.mcpqos/probe_state.json`
+    every 5 intervals. On restart, loads saved state if <5 min old, so the probe warm-starts
+    from the last identified cap rather than descending from the full budget (paper limitation #7).
+    State file is deleted on regime change to prevent loading stale data. Configurable via
+    `QOS_PROBE_SAVE_EVERY`, `QOS_PROBE_MAX_STATE_AGE`, `MCPQOS_STATE_DIR` env vars.
   - **Safe fallback**: re-applies the last-known-good config after 5 missed telemetry windows.
   - Writes one JSON line per interval to `results/qpc_lab.jsonl` (the lab reads its tail).
 - **`estimator.py`** — online EWMA: per-tier rate/demand/p99/tail-ratio/ok-frac; per-backend
@@ -187,10 +196,13 @@ Directory: `control/`
   SLO attainment; `β` is a smooth sigmoid of the p99 margin vs the tier's SLO target). SLO
   book: **interactive p99 ≤ 150 ms @ 99% (v=1.0)**, **batch ≤ 500 ms @ 95% (v=0.6)**,
   **background ≤ 2000 ms @ 50% (v=0.2)**. Searches `qos_on/off × weight presets` via WFQ
-  water-filling. `search_caps=True` (model-driven cap search) is implemented but **gated
-  off** pending the multi-class closed-network model (a documented, non-blocking limitation).
+  water-filling. `search_caps=True` (model-driven cap search) uses the multi-class closed-network
+  model to predict per-backend optimal caps.
 - **`qnetwork_model.py`** — exact load-dependent MVA; predicts R(N)/X(N)/U(N) and the knee
-  `N* = c·(1+Z/S)`. Validated in G3/G5.
+  `N* = c·(1+Z/S)`. Validated in G3/G5. **Multi-class extension** (Tier 2.1): Reiser-Lavenberg
+  MVA for K tiers sharing a backend with per-tier populations, think times, and service demands.
+  Uniform-demand fast path collapses to single-class; non-uniform demands use iterative
+  fixed-point MVA (converges <10 iterations for K=3).
 
 ---
 
@@ -222,6 +234,7 @@ Experiments: `experiments/`. Gate scripts: `scripts/`. Run via `make e1|e6|e7|e8
 | **G5** | E8 `e8_sim_validation.py` | simulator error ≤ 20% | **PASS (MAPE 5.5%, engine 0.6%)** |
 | **G6** | E9 `e9_shift.py` | QPC holds SLO under capacity shift where static fails | **PASS** |
 | **G7** | — | stats (3–5 reps, MWU, bootstrap CIs, Cliff's δ) + "first" scoped + artifact reproduces | **PENDING (P8)** |
+| — | E-adversarial `e_adversarial.py` | trust layer detects adversarial payloads without degrading interactive SLO | **framework created, awaiting full-stack run** |
 
 **E7 (headline).** Two regimes differing *only* in backend concurrency: **cliff** (pool=8,
 the static config matches) and **mismatch** (pool=1, the static config over-admits so
@@ -315,7 +328,8 @@ Backend endpoints of note: `/api/stack/*`, `/api/load/*`, `/api/controller/*`,
 
 ## 10. Paper pipeline (figures + statistics)
 Everything the paper cites is **generated from saved data** — no screenshots, no hand-typed
-numbers. `make paper` rebuilds it all.
+numbers. `make paper` rebuilds it all. The full LaTeX paper is at `paper/tex/main.tex`
+(~2340 lines, 13 sections + 3 appendices, 8 RQs, 87+ refs); `make latex` compiles it with tectonic.
 
 - **`analysis/stats.py`** — non-parametric rigor: bootstrap percentile/mean CIs, Wilson
   proportion CIs, Student-t CI (for N-reps), **Mann–Whitney U**, **Cliff's δ** (+ magnitude),
@@ -331,11 +345,12 @@ numbers. `make paper` rebuilds it all.
   honest one from §2/§8.
 - **`experiments/repeat.py`** — the multi-rep runner (P8/G7): wraps the full-stack gate
   scripts, **randomizes policy order per rep**, snapshots each rep under `results/reps/…`,
-  and aggregates to **mean ± Student-t 95% CI** over reps. The *run* phase needs the testbed
+  and aggregates to **mean ± Student-t 95% CI** over reps. Supports E7, E9, E12, E15.
+  E13 (ablation) has its own `--reps 5` built-in. The *run* phase needs the testbed
   (Postgres + free ports); the *aggregate* phase runs anywhere.
 
-`make figures` / `make stats` / `make paper` are the entry points. Deps: numpy, scipy,
-matplotlib (in `requirements.txt`).
+`make figures` / `make stats` / `make paper` / `make latex` / `make test` / `make stats-all`
+are the entry points. Deps: numpy, scipy, matplotlib (in `requirements.txt`).
 
 ---
 
@@ -344,17 +359,20 @@ matplotlib (in `requirements.txt`).
 dataplane/        proxy, scheduler (WFQ/SFQ), classifier, token bucket, decomposer
 control/          qpc_controller, estimator, optimizer, qnetwork_model
 simulator/        des_model (SimPy twin), calibrate, sweeps
-experiments/      e1/e4/e6/e7/e8/e9 gate harnesses + e11 (real MCP) + e12 (blind capacity id) + repeat.py (multi-rep runner)
+experiments/      e1/e4/e6/e7/e8/e9 gate harnesses + e11 (real MCP) + e12 (blind capacity id) + e13 (ablation) + e15 (blind API) + e_adversarial (trust eval) + repeat.py (multi-rep runner)
 backends/         api_stub (rate-limited, runtime-resizable); postgres; mcp_bridge (stdio↔HTTP, E11)
 mcp_servers/      reference_server (stateless MCP; real backends or simulated)
 load_generator/   runner (single-loop), mp_runner (one OS proc/agent), profiles
 lab/              server.py (FastAPI orchestrator + telemetry), loadgen.py, web/ (React lab)
 analysis/         stats.py, figures.py, report.py (+ legacy plot_degradation, e4_compare)
-scripts/          smoke_test.py, validate_model.sh (G3), validate_sim.sh (G5), run_e7.sh, run_e9.sh, run_e11.sh, run_e12.sh
-results/          measured CSVs + .meta.json + JSONL traces + qpc decision logs
-paper/            figures/ (generated PDF+PNG), tables/ (generated evaluation.md)
+tests/            173 unit tests: classifier, scheduler, estimator, qnetwork, trust, optimizer, probe (run: make test)
+scripts/          smoke_test.py, validate_model.sh (G3), validate_sim.sh (G5), run_e7.sh, run_e9.sh, run_e11.sh, run_e12.sh, run_e15.sh
+trust/            trust engine, registry, policies, scanners, attestation, upstreams, assignments, guard
+results/          measured CSVs + .meta.json + JSONL traces + qpc decision logs + reps/ (multi-rep)
+paper/            tex/ (main.tex + refs.bib + figs/), figures/ (generated PDF+PNG), tables/ (generated evaluation.md)
 docs/             01-overview … 13-research-lab, glossary (the written design docs)
-MCP-QoS_Implementation_Plan.md   the full P0–P8 / G0–G7 plan + figure manifest F1–F9
+deploy/           Dockerfile
+MCP-QoS_Implementation_Plan.md   the full P0–P8 / G0–G7 plan + figure manifest F1–F13
 Makefile          all dev/experiment/paper targets
 ```
 
@@ -380,32 +398,37 @@ make e9                           # G6  (capacity shift)
 
 # Paper artifacts (from saved results/, no stack needed)
 make paper                        # → paper/figures/*.{pdf,png} + paper/tables/evaluation.md
+make latex                        # → paper/tex/main.pdf (tectonic, 2 passes)
+make test                         # → 173 unit tests (classifier, scheduler, estimator, qnetwork, trust, optimizer, probe)
+make stats-all                    # → across-rep tables for E7/E9/E12/E15
 python -m experiments.repeat --exp e7 --reps 5     # multi-rep stats (needs testbed)
 python -m experiments.repeat --exp e9 --reps 5
+python -m experiments.repeat --exp e12 --reps 3
+python -m experiments.repeat --exp e15 --reps 5
 ```
 
 ---
 
 ## 13. Project status: done vs remaining
 **Done & validated:** P0–P6, Gates **G0–G6 PASS**. Data plane, control plane (QPC),
-simulator, E1/E4/E6/E7/E8/E9 with saved results. React lab (Dashboard, Digital Twin,
-Workflow Studio, Results). Paper pipeline (stats + figures + tables + `make paper` + multi-rep
-runner).
+simulator, E1/E4/E6/E7/E8/E9/E11/E12/E13/E15 with saved results. React lab (Dashboard, Digital
+Twin, Workflow Studio, Results). Paper pipeline (stats + figures + tables + `make paper` + multi-rep
+runner). Full LaTeX paper at `paper/tex/main.tex` (~2340 lines, 13 sections + 3 appendices, 8 RQs, 87+ refs,
+compiled PDF). 173 unit tests across 7 modules.
 
 **Remaining:**
-- **P8 / G7 — write-up + statistics (critical path).** Run 5–10 reps on the testbed
-  (`experiments/repeat.py`) for across-run CIs; write the paper (Intro / Background / Related
-  Work / System Design / Evaluation / Discussion / Conclusion). Figures + `evaluation.md` are
-  ready to drop in. No `.tex` yet.
+- **P8 / G7 — statistical reps + final write-up (critical path).** 5 reps exist for E7/E9/E12/E15
+  under `results/reps/`; E13 has built-in 5-rep aggregation. Need to run any additional reps,
+  finalize the Discussion/Conclusion, and target-venue formatting.
+- **E-adversarial full-stack run.** Framework exists (`experiments/e_adversarial.py`); needs
+  proxy with `TRUST_ENABLED=1` + MCP server to generate detection-rate/overhead numbers.
 - **P7 — physical cluster (partial).** Sim sweeps to 2000 agents exist; no real k8s multi-node.
-- **No unit tests** (`tests/` absent; gates/experiments are the only tests).
 - **Frontend stubs:** Settings (placeholder), Compare (demo data — not wired to real results),
   Notebook (mock). Deliberately frozen per the "freeze features, finish the paper" decision.
-- **Deferred, documented, non-blocking:** multi-class closed-network model for model-driven
-  cap search (`optimizer.solve(search_caps=True)` gated off); constant-S over-predicts in
-  under-saturated regimes.
+- **Deferred, documented, non-blocking:** constant-S model over-predicts in under-saturated
+  regimes; multi-class model improves this for well-saturated operating points.
 
-Rough completion: **research implementation ~95%**, **publication ~60–65%**.
+Rough completion: **research implementation ~95%**, **publication ~75–80%**.
 
 ---
 

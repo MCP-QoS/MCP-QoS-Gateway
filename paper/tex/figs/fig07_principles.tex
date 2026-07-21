@@ -1,0 +1,30 @@
+\documentclass[border=6pt]{standalone}
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,
+    prin/.style={box, fill=faint, minimum width=37mm, minimum height=8.2mm, align=left,
+                 inner xsep=5pt},
+    mech/.style={box, minimum width=32mm, minimum height=8.2mm, align=left, inner xsep=5pt},
+    rq/.style={box, fill=white, draw=ink!70, minimum width=17mm, minimum height=8.2mm}]
+
+  \node[hd] at (0,1.05) {Design principle};
+  \node[hd] at (5.7,1.05) {Mechanism (\S4--\S5)};
+  \node[hd] at (10.1,1.05) {Evidence};
+  \draw[grey!60, line width=0.4pt] (-2.0,0.72) -- (11.2,0.72);
+
+  \foreach \i/\p/\desc/\m/\r in {0/P1/{interactive isolation}/{WFQ scheduler}/{RQ3},
+                                 1/P2/{backend protection}/{admission control}/{RQ4, RQ8},
+                                 2/P3/{capacity is unknown}/{online capacity probe}/{RQ7},
+                                 3/P4/{no oscillation}/{hysteresis + dwell}/{RQ6, D4},
+                                 4/P5/{semantics, not bytes}/{payload classifier}/{RQ3, RQ5}} {
+    \node[prin] (p\i) at (0,-\i*1.06) {\textbf{\p}\; {\scriptsize\itshape\color{grey}\desc}};
+    \node[mech] (m\i) at (5.7,-\i*1.06) {\m};
+    \node[rq]   (r\i) at (10.1,-\i*1.06) {\r};
+    \draw[thin] (p\i) -- (m\i);
+    \draw[thin] (m\i) -- (r\i);
+  }
+  % the contribution row gets the accent (P3 = the identification principle)
+  \node[ours, minimum width=32mm, minimum height=8.2mm, align=left, inner xsep=5pt]
+    at (5.7,-2*1.06) {online capacity probe};
+\end{tikzpicture}
+\end{document}

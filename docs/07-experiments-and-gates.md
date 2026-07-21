@@ -13,7 +13,7 @@ test them, how to run each, and the current results.
 | **G3** | Queueing-model error ≤ target (≤20%) | ✅ PASS (MAPE 7.4%) | E6 (`make e6`) |
 | **G4** | Controller ≥ best static in ≥1 regime | ✅ PASS (ties in cliff; uniquely protects interactive in mismatch) | E7 (`make e7`) |
 | **G5** | Simulator within target error (≤20%) | ✅ PASS (MAPE 5.5%) | E8 (`make e8`) |
-| **G6** | MPC holds SLO under shift where static drops | ✅ PASS (stretch) | E9 (`make e9`) |
+| **G6** | QPC holds SLO under shift where static drops | ✅ PASS (stretch) | E9 (`make e9`) |
 | **G7** | Stats cited, "first" scoped, artifact reproduces | ⏳ submission | — |
 
 ## The experiment map

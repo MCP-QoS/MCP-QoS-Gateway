@@ -133,7 +133,7 @@ Then per tier: `mean = Σ_b mix_b · (W_π(b) + T_srv(b))`, `p99 = tail_ratio_π
 ### The solve
 
 `solve(...)` enumerates a small lattice — enforce on/off × weight preset, per-backend caps
-separable — a few hundred closed-form evaluations (<1 ms), so the MPC loop calls it every
+separable — a few hundred closed-form evaluations (<1 ms), so the control loop calls it every
 interval and per horizon step. The plan sanctions this "guided heuristic over the discrete
 flags with an inner weight allocation"; an OR-Tools MILP is only warranted once the `K`
 scale-out dimension is actuated.

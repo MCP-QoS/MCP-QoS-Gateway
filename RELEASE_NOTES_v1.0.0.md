@@ -35,7 +35,7 @@ weighted-fair queueing + per-backend admission — where the contention actually
 ## Validation
 
 Gates **G0–G6 PASS**: end-to-end round trip; proxy overhead < 5 ms p99 (0.35 ms);
-queueing-model MAPE 2.7 %; controller vs static caps; simulator MAPE 5.5 %; adaptation under a
+queueing-model MAPE 7.4 %; controller vs static caps; simulator MAPE 5.5 %; adaptation under a
 mid-run capacity shift (static drops to 6 % compliance, controller holds 99.6 %).
 
 ## Honest scope

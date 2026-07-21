@@ -1,0 +1,477 @@
+% MCP-QoS references. Only entries the text actually cites.
+% NOTE: fill exact bibliographic details before submission; do not guess.
+
+@misc{mcp2024,
+  title        = {Model Context Protocol Specification},
+  author       = {{Anthropic}},
+  year         = {2024},
+  howpublished = {\url{https://modelcontextprotocol.io}},
+  note         = {Accessed 2026}
+}
+
+@inproceedings{demers1989wfq,
+  title     = {Analysis and Simulation of a Fair Queueing Algorithm},
+  author    = {Demers, Alan and Keshav, Srinivasan and Shenker, Scott},
+  booktitle = {Proc.\ ACM SIGCOMM},
+  year      = {1989}
+}
+
+@inproceedings{goyal1996sfq,
+  title     = {Start-time Fair Queueing: A Scheduling Algorithm for Integrated
+               Services Packet Switching Networks},
+  author    = {Goyal, Pawan and Vin, Harrick M. and Cheng, Haichen},
+  booktitle = {Proc.\ ACM SIGCOMM},
+  year      = {1996}
+}
+
+@article{reiser1980mva,
+  title   = {Mean-Value Analysis of Closed Multichain Queuing Networks},
+  author  = {Reiser, Martin and Lavenberg, Stephen S.},
+  journal = {Journal of the ACM},
+  volume  = {27},
+  number  = {2},
+  pages   = {313--322},
+  year    = {1980}
+}
+
+@article{little1961,
+  title   = {A Proof for the Queuing Formula: $L = \lambda W$},
+  author  = {Little, John D. C.},
+  journal = {Operations Research},
+  volume  = {9},
+  number  = {3},
+  pages   = {383--387},
+  year    = {1961}
+}
+
+@book{lazowska1984qsp,
+  title     = {Quantitative System Performance: Computer System Analysis Using
+               Queueing Network Models},
+  author    = {Lazowska, Edward D. and Zahorjan, John and Graham, G. Scott and
+               Sevcik, Kenneth C.},
+  publisher = {Prentice-Hall},
+  year      = {1984}
+}
+
+@inproceedings{ghodsi2011drf,
+  title     = {Dominant Resource Fairness: Fair Allocation of Multiple Resource Types},
+  author    = {Ghodsi, Ali and Zaharia, Matei and Hindman, Benjamin and
+               Konwinski, Andy and Shenker, Scott and Stoica, Ion},
+  booktitle = {Proc.\ USENIX NSDI},
+  year      = {2011}
+}
+
+@inproceedings{kaffes2019shinjuku,
+  title     = {Shinjuku: Preemptive Scheduling for $\mu$second-scale Tail Latency},
+  author    = {Kaffes, Kostis and Chong, Timothy and Humphries, Jack Tigar and
+               Belay, Adam and Mazi{\`e}res, David and Kozyrakis, Christos},
+  booktitle = {Proc.\ USENIX NSDI},
+  year      = {2019}
+}
+
+% Verify full author first names before camera-ready.
+@article{ding2025mcp,
+  title   = {Network and Systems Performance Characterization of {MCP}-Enabled {LLM} Agents},
+  author  = {Ding, Zihao and Zhu, Mufeng and Liu, Yao},
+  journal = {arXiv preprint arXiv:2511.07426},
+  year    = {2025}
+}
+
+% ---- Additional references. Canonical works; verify exact author lists / pages
+% before camera-ready. ----------------------------------------------------------
+
+@article{parekh1993gps,
+  title   = {A Generalized Processor Sharing Approach to Flow Control in
+             Integrated Services Networks: The Single-Node Case},
+  author  = {Parekh, Abhay K. and Gallager, Robert G.},
+  journal = {IEEE/ACM Transactions on Networking}, volume={1}, number={3},
+  year    = {1993}
+}
+@inproceedings{bennett1996wf2q,
+  title     = {{WF2Q}: Worst-case Fair Weighted Fair Queueing},
+  author    = {Bennett, Jon C. R. and Zhang, Hui},
+  booktitle = {Proc.\ IEEE INFOCOM}, year = {1996}
+}
+@article{dean2013tail,
+  title   = {The Tail at Scale},
+  author  = {Dean, Jeffrey and Barroso, Luiz Andr{\'e}},
+  journal = {Communications of the ACM}, volume={56}, number={2}, year={2013}
+}
+@inproceedings{belay2014ix,
+  title     = {{IX}: A Protected Dataplane Operating System for High Throughput
+               and Low Latency},
+  author    = {Belay, Adam and Prekas, George and Klimovic, Ana and Grossman, Samuel
+               and Kozyrakis, Christos and Bugnion, Edouard},
+  booktitle = {Proc.\ USENIX OSDI}, year = {2014}
+}
+@inproceedings{ousterhout2019shenango,
+  title     = {Shenango: Achieving High {CPU} Efficiency for Latency-sensitive
+               Datacenter Workloads},
+  author    = {Ousterhout, Amy and Fried, Joshua and Behrens, Jonathan and
+               Belay, Adam and Balakrishnan, Hari},
+  booktitle = {Proc.\ USENIX NSDI}, year = {2019}
+}
+@inproceedings{fried2020caladan,
+  title     = {Caladan: Mitigating Interference at Microsecond Timescales},
+  author    = {Fried, Joshua and Ruan, Zhenyuan and Ousterhout, Amy and Belay, Adam},
+  booktitle = {Proc.\ USENIX OSDI}, year = {2020}
+}
+@inproceedings{prekas2017zygos,
+  title     = {{ZygOS}: Achieving Low Tail Latency for Microsecond-scale Networked Tasks},
+  author    = {Prekas, George and Kogias, Marios and Bugnion, Edouard},
+  booktitle = {Proc.\ ACM SOSP}, year = {2017}
+}
+@inproceedings{humphries2021ghost,
+  title     = {gh{OSt}: Fast \& Flexible User-Space Delegation of Linux Scheduling},
+  author    = {Humphries, Jack Tigar and Natu, Neel and Chaugule, Ashwin and others},
+  booktitle = {Proc.\ ACM SOSP}, year = {2021}
+}
+@inproceedings{lo2015heracles,
+  title     = {Heracles: Improving Resource Efficiency at Scale},
+  author    = {Lo, David and Cheng, Liqun and Govindaraju, Rama and Ranganathan,
+               Parthasarathy and Kozyrakis, Christos},
+  booktitle = {Proc.\ ACM/IEEE ISCA}, year = {2015}
+}
+@inproceedings{chen2019parties,
+  title     = {{PARTIES}: QoS-Aware Resource Partitioning for Multiple Interactive Services},
+  author    = {Chen, Shuang and Delimitrou, Christina and Mart{\'i}nez, Jos{\'e} F.},
+  booktitle = {Proc.\ ACM ASPLOS}, year = {2019}
+}
+@inproceedings{delimitrou2014quasar,
+  title     = {Quasar: Resource-Efficient and QoS-Aware Cluster Management},
+  author    = {Delimitrou, Christina and Kozyrakis, Christos},
+  booktitle = {Proc.\ ACM ASPLOS}, year = {2014}
+}
+@inproceedings{verma2015borg,
+  title     = {Large-scale Cluster Management at Google with Borg},
+  author    = {Verma, Abhishek and Pedrosa, Luis and Korupolu, Madhukar and
+               Oppenheimer, David and Tune, Eric and Wilkes, John},
+  booktitle = {Proc.\ EuroSys}, year = {2015}
+}
+@inproceedings{hindman2011mesos,
+  title     = {Mesos: A Platform for Fine-Grained Resource Sharing in the Data Center},
+  author    = {Hindman, Benjamin and Konwinski, Andy and Zaharia, Matei and
+               Ghodsi, Ali and Joseph, Anthony D. and Katz, Randy and Shenker, Scott
+               and Stoica, Ion},
+  booktitle = {Proc.\ USENIX NSDI}, year = {2011}
+}
+@inproceedings{welsh2001seda,
+  title     = {{SEDA}: An Architecture for Well-Conditioned, Scalable Internet Services},
+  author    = {Welsh, Matt and Culler, David and Brewer, Eric},
+  booktitle = {Proc.\ ACM SOSP}, year = {2001}
+}
+@inproceedings{cho2020breakwater,
+  title     = {Overload Control for $\mu$s-scale {RPC}s with Breakwater},
+  author    = {Cho, Inho and Saeed, Ahmed and Fried, Joshua and Park, Seo Jin and
+               Alizadeh, Mohammad and Belay, Adam},
+  booktitle = {Proc.\ USENIX OSDI}, year = {2020}
+}
+@article{baskett1975bcmp,
+  title   = {Open, Closed, and Mixed Networks of Queues with Different Classes of Customers},
+  author  = {Baskett, Forest and Chandy, K. Mani and Muntz, Richard R. and
+             Palacios, Fernando G.},
+  journal = {Journal of the ACM}, volume={22}, number={2}, year={1975}
+}
+@book{harcholbalter2013,
+  title     = {Performance Modeling and Design of Computer Systems: Queueing Theory in Action},
+  author    = {Harchol-Balter, Mor},
+  publisher = {Cambridge University Press}, year = {2013}
+}
+@book{hellerstein2004feedback,
+  title     = {Feedback Control of Computing Systems},
+  author    = {Hellerstein, Joseph L. and Diao, Yixin and Parekh, Sujay and Tilbury, Dawn M.},
+  publisher = {Wiley}, year = {2004}
+}
+@inproceedings{yu2022orca,
+  title     = {Orca: A Distributed Serving System for Transformer-Based Generative Models},
+  author    = {Yu, Gyeong-In and Jeong, Joo Seong and Kim, Geon-Woo and Kim, Soojeong
+               and Chun, Byung-Gon},
+  booktitle = {Proc.\ USENIX OSDI}, year = {2022}
+}
+@inproceedings{kwon2023vllm,
+  title     = {Efficient Memory Management for Large Language Model Serving with PagedAttention},
+  author    = {Kwon, Woosuk and Li, Zhuohan and Zhuang, Siyuan and Sheng, Ying and
+               Zheng, Lianmin and Yu, Cody Hao and Gonzalez, Joseph E. and Zhang, Hao
+               and Stoica, Ion},
+  booktitle = {Proc.\ ACM SOSP}, year = {2023}
+}
+@inproceedings{crankshaw2017clipper,
+  title     = {Clipper: A Low-Latency Online Prediction Serving System},
+  author    = {Crankshaw, Daniel and Wang, Xin and Zhou, Guilio and Franklin, Michael J.
+               and Gonzalez, Joseph E. and Stoica, Ion},
+  booktitle = {Proc.\ USENIX NSDI}, year = {2017}
+}
+@inproceedings{gujarati2020clockwork,
+  title     = {Serving {DNN}s like Clockwork: Performance Predictability from the Bottom Up},
+  author    = {Gujarati, Arpan and Karimi, Reza and Alzayat, Safya and Hao, Wei and
+               Kaufmann, Antoine and Vigfusson, Ymir and Mace, Jonathan},
+  booktitle = {Proc.\ USENIX OSDI}, year = {2020}
+}
+@inproceedings{li2023alpaserve,
+  title     = {{AlpaServe}: Statistical Multiplexing with Model Parallelism for
+               Deep Learning Serving},
+  author    = {Li, Zhuohan and Zheng, Lianmin and Zhong, Yinmin and others},
+  booktitle = {Proc.\ USENIX OSDI}, year = {2023}
+}
+@misc{envoy,
+  title  = {Envoy Proxy},
+  author = {{Envoy Project}}, howpublished = {\url{https://www.envoyproxy.io}}, year = {2024}
+}
+@misc{envoyadaptive,
+  title  = {Adaptive Concurrency Limits},
+  author = {{Envoy Project}},
+  howpublished = {\url{https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_limit_filter}},
+  year = {2024},
+  note = {AIMD-based reactive concurrency limiter using latency gradient feedback}
+}
+@misc{istio,
+  title  = {Istio Service Mesh},
+  author = {{Istio Project}}, howpublished = {\url{https://istio.io}}, year = {2024}
+}
+
+% ====== Additional references (verify exact details before camera-ready) ======
+
+% --- Agent frameworks and tool use ---
+@inproceedings{yao2023react,
+  title={{ReAct}: Synergizing Reasoning and Acting in Language Models},
+  author={Yao, Shunyu and Zhao, Jeffrey and Yu, Dian and Du, Nan and Shafran, Izhak
+         and Narasimhan, Karthik and Cao, Yuan},
+  booktitle={Proc.\ ICLR}, year={2023}}
+@inproceedings{schick2023toolformer,
+  title={Toolformer: Language Models Can Teach Themselves to Use Tools},
+  author={Schick, Timo and Dwivedi-Yu, Jane and Dess{\`i}, Roberto and others},
+  booktitle={Proc.\ NeurIPS}, year={2023}}
+@article{wu2023autogen,
+  title={{AutoGen}: Enabling Next-Gen {LLM} Applications via Multi-Agent Conversation},
+  author={Wu, Qingyun and Bansal, Gagan and Zhang, Jieyu and others},
+  journal={arXiv preprint arXiv:2308.08155}, year={2023}}
+@inproceedings{qin2024toolllm,
+  title={{ToolLLM}: Facilitating Large Language Models to Master 16000+ Real-world APIs},
+  author={Qin, Yujia and Liang, Shengding and Ye, Yining and others},
+  booktitle={Proc.\ ICLR}, year={2024}}
+@article{patil2023gorilla,
+  title={Gorilla: Large Language Model Connected with Massive APIs},
+  author={Patil, Shishir G. and Zhang, Tianjun and Wang, Xin and Gonzalez, Joseph E.},
+  journal={arXiv preprint arXiv:2305.15334}, year={2023}}
+@inproceedings{shinn2023reflexion,
+  title={Reflexion: Language Agents with Verbal Reinforcement Learning},
+  author={Shinn, Noah and Cassano, Federico and Gopinath, Ashwin and others},
+  booktitle={Proc.\ NeurIPS}, year={2023}}
+@article{wang2023voyager,
+  title={Voyager: An Open-Ended Embodied Agent with Large Language Models},
+  author={Wang, Guanzhi and Xie, Yuqi and Jiang, Yunfan and others},
+  journal={arXiv preprint arXiv:2305.16291}, year={2023}}
+@misc{langgraph,
+  title={{LangGraph}: Building Stateful, Multi-Actor Applications with LLMs},
+  author={{LangChain}}, howpublished={\url{https://langchain-ai.github.io/langgraph}}, year={2024}}
+
+% --- Model / tool serving infrastructure ---
+@inproceedings{moritz2018ray,
+  title={Ray: A Distributed Framework for Emerging {AI} Applications},
+  author={Moritz, Philipp and Nishihara, Robert and Wang, Stephanie and others},
+  booktitle={Proc.\ USENIX OSDI}, year={2018}}
+@inproceedings{shen2019nexus,
+  title={Nexus: A {GPU} Cluster Engine for Accelerating {DNN}-Based Video Analysis},
+  author={Shen, Haichen and Chen, Lequn and Jin, Yuchen and others},
+  booktitle={Proc.\ ACM SOSP}, year={2019}}
+@inproceedings{romero2021infaas,
+  title={{INFaaS}: Automated Model-less Inference Serving},
+  author={Romero, Francisco and Li, Qian and Yadwadkar, Neeraja J. and Kozyrakis, Christos},
+  booktitle={Proc.\ USENIX ATC}, year={2021}}
+@inproceedings{zheng2024sglang,
+  title={{SGLang}: Efficient Execution of Structured Language Model Programs},
+  author={Zheng, Lianmin and Yin, Liangsheng and Xie, Zhiqiang and others},
+  booktitle={Proc.\ NeurIPS}, year={2024}}
+@misc{triton,
+  title={Triton Inference Server}, author={{NVIDIA}},
+  howpublished={\url{https://github.com/triton-inference-server/server}}, year={2024}}
+@misc{kserve,
+  title={{KServe}: Standardized Serverless {ML} Inference Platform},
+  author={{KServe Authors}}, howpublished={\url{https://kserve.github.io/website}}, year={2024}}
+@misc{rayserve,
+  title={Ray Serve: Scalable and Programmable Serving}, author={{Anyscale}},
+  howpublished={\url{https://docs.ray.io/en/latest/serve}}, year={2024}}
+
+% --- Queueing theory and performance modeling ---
+@book{kleinrock1975,
+  title={Queueing Systems, Volume 1: Theory}, author={Kleinrock, Leonard},
+  publisher={Wiley}, year={1975}}
+@article{jackson1957,
+  title={Networks of Waiting Lines}, author={Jackson, James R.},
+  journal={Operations Research}, volume={5}, number={4}, year={1957}}
+@article{buzen1973,
+  title={Computational Algorithms for Closed Queueing Networks with Exponential Servers},
+  author={Buzen, Jeffrey P.}, journal={Communications of the ACM},
+  volume={16}, number={9}, year={1973}}
+@book{kelly1979,
+  title={Reversibility and Stochastic Networks}, author={Kelly, Frank P.},
+  publisher={Wiley}, year={1979}}
+@book{bolch2006,
+  title={Queueing Networks and Markov Chains}, author={Bolch, Gunter and Greiner, Stefan
+         and de Meer, Hermann and Trivedi, Kishor S.}, publisher={Wiley}, edition={2nd}, year={2006}}
+@book{menasce2004,
+  title={Performance by Design: Computer Capacity Planning by Example},
+  author={Menasc{\'e}, Daniel A. and Almeida, Virgilio A. F. and Dowdy, Lawrence W.},
+  publisher={Prentice Hall}, year={2004}}
+
+% --- Scheduling, fair queueing, admission ---
+@inproceedings{waldspurger1994lottery,
+  title={Lottery Scheduling: Flexible Proportional-Share Resource Management},
+  author={Waldspurger, Carl A. and Weihl, William E.},
+  booktitle={Proc.\ USENIX OSDI}, year={1994}}
+@inproceedings{shreedhar1995drr,
+  title={Efficient Fair Queuing Using Deficit Round Robin},
+  author={Shreedhar, M. and Varghese, George},
+  booktitle={Proc.\ ACM SIGCOMM}, year={1995}}
+@inproceedings{stoica1997hfsc,
+  title={A Hierarchical Fair Service Curve Algorithm for Link-Sharing, Real-Time and
+         Priority Services},
+  author={Stoica, Ion and Zhang, Hui and Ng, T. S. Eugene},
+  booktitle={Proc.\ ACM SIGCOMM}, year={1997}}
+
+% --- Datacenter systems, microservices, service meshes ---
+@inproceedings{schwarzkopf2013omega,
+  title={Omega: Flexible, Scalable Schedulers for Large Compute Clusters},
+  author={Schwarzkopf, Malte and Konwinski, Andy and Abd-El-Malek, Michael and Wilkes, John},
+  booktitle={Proc.\ EuroSys}, year={2013}}
+@article{burns2016borg,
+  title={Borg, Omega, and Kubernetes}, author={Burns, Brendan and Grant, Brian and
+         Oppenheimer, David and Brewer, Eric and Wilkes, John},
+  journal={ACM Queue}, volume={14}, number={1}, year={2016}}
+@inproceedings{gan2019deathstar,
+  title={An Open-Source Benchmark Suite for Microservices and Their Hardware-Software
+         Implications for Cloud \& Edge Systems},
+  author={Gan, Yu and Zhang, Yanqi and Cheng, Dailun and others},
+  booktitle={Proc.\ ACM ASPLOS}, year={2019}}
+@misc{linkerd,
+  title={Linkerd Service Mesh}, author={{Linkerd Authors}},
+  howpublished={\url{https://linkerd.io}}, year={2024}}
+@misc{kubernetes,
+  title={Kubernetes: Production-Grade Container Orchestration}, author={{The Kubernetes Authors}},
+  howpublished={\url{https://kubernetes.io}}, year={2024}}
+
+% --- Simulation and digital twins ---
+@book{law2015simulation,
+  title={Simulation Modeling and Analysis}, author={Law, Averill M.},
+  publisher={McGraw-Hill}, edition={5th}, year={2015}}
+@book{fujimoto2000pads,
+  title={Parallel and Distributed Simulation Systems}, author={Fujimoto, Richard M.},
+  publisher={Wiley}, year={2000}}
+@misc{simpy,
+  title={{SimPy}: Discrete Event Simulation for Python}, author={{SimPy Developers}},
+  howpublished={\url{https://simpy.readthedocs.io}}, year={2024}}
+
+% --- Control theory ---
+@article{morari1999mpc,
+  title={Model Predictive Control: Past, Present and Future},
+  author={Morari, Manfred and Lee, Jay H.},
+  journal={Computers \& Chemical Engineering}, volume={23}, number={4-5}, year={1999}}
+@book{camacho2007mpc,
+  title={Model Predictive Control}, author={Camacho, Eduardo F. and Bordons, Carlos},
+  publisher={Springer}, edition={2nd}, year={2007}}
+@book{astrom2008adaptive,
+  title={Adaptive Control}, author={{\AA}str{\"o}m, Karl J. and Wittenmark, Bj{\"o}rn},
+  publisher={Dover}, edition={2nd}, year={2008}}
+@article{chiu1989aimd,
+  title={Analysis of the increase and decrease algorithms for congestion avoidance in
+         computer networks},
+  author={Chiu, Dah-Ming and Jain, Raj},
+  journal={Computer Networks and ISDN Systems}, volume={17}, number={1}, pages={1--14},
+  year={1989}}
+@article{brakmo1995vegas,
+  title={{TCP} {Vegas}: End to end congestion avoidance on a global {Internet}},
+  author={Brakmo, Lawrence S. and Peterson, Larry L.},
+  journal={IEEE Journal on Selected Areas in Communications}, volume={13}, number={8},
+  pages={1465--1480}, year={1995}}
+
+% ====== Services computing: SLA, QoS-aware services, elasticity (verify details before camera-ready) ======
+@article{keller2003wsla,
+  title={The {WSLA} framework: Specifying and monitoring service level agreements for web services},
+  author={Keller, Alexander and Ludwig, Heiko},
+  journal={Journal of Network and Systems Management}, volume={11}, number={1}, pages={57--81},
+  year={2003}}
+@techreport{andrieux2007wsagreement,
+  title={Web Services Agreement Specification ({WS-Agreement})},
+  author={Andrieux, Alain and Czajkowski, Karl and Dan, Asit and Keahey, Kate and Ludwig, Heiko
+          and Nakata, Toshiyuki and Pruyne, Jim and Rofrano, John and Tuecke, Steve and Xu, Ming},
+  institution={Open Grid Forum}, number={GFD.192}, year={2007}}
+@article{zeng2004qos,
+  title={{QoS}-aware middleware for web services composition},
+  author={Zeng, Liangzhao and Benatallah, Boualem and Ngu, Anne H.H. and Dumas, Marlon
+          and Kalagnanam, Jayant and Chang, Henry},
+  journal={IEEE Transactions on Software Engineering}, volume={30}, number={5}, pages={311--327},
+  year={2004}}
+@article{ardagna2007adaptive,
+  title={Adaptive service composition in flexible processes},
+  author={Ardagna, Danilo and Pernici, Barbara},
+  journal={IEEE Transactions on Software Engineering}, volume={33}, number={6}, pages={369--384},
+  year={2007}}
+@article{zheng2011qos,
+  title={{QoS}-aware web service recommendation by collaborative filtering},
+  author={Zheng, Zibin and Ma, Hao and Lyu, Michael R. and King, Irwin},
+  journal={IEEE Transactions on Services Computing}, volume={4}, number={2}, pages={140--152},
+  year={2011}}
+@article{abdelzaher2002performance,
+  title={Performance guarantees for web server end-systems: A control-theoretic approach},
+  author={Abdelzaher, Tarek F. and Shin, Kang G. and Bhatti, Nina},
+  journal={IEEE Transactions on Parallel and Distributed Systems}, volume={13}, number={1},
+  pages={80--96}, year={2002}}
+@inproceedings{kamra2004yaksha,
+  title={Yaksha: A self-tuning controller for managing the performance of 3-tiered web sites},
+  author={Kamra, Abhinav and Misra, Vishal and Nahum, Erich M.},
+  booktitle={Proc.\ IEEE International Workshop on Quality of Service (IWQoS)}, year={2004}}
+@article{lorido2014autoscaling,
+  title={A review of auto-scaling techniques for elastic applications in cloud environments},
+  author={Lorido-Botr{\'a}n, Tania and Miguel-Alonso, Jose and Lozano, Jose A.},
+  journal={Journal of Grid Computing}, volume={12}, number={4}, pages={559--592}, year={2014}}
+@inproceedings{gong2010press,
+  title={{PRESS}: {PRedictive} elastic {ReSource} scaling for cloud systems},
+  author={Gong, Zhenhuan and Gu, Xiaohui and Wilkes, John},
+  booktitle={Proc.\ Int.\ Conf.\ on Network and Service Management (CNSM)}, year={2010}}
+@article{urgaonkar2008agile,
+  title={Agile dynamic provisioning of multi-tier {Internet} applications},
+  author={Urgaonkar, Bhuvan and Shenoy, Prashant and Chandra, Abhishek and Goyal, Pawan
+          and Wood, Timothy},
+  journal={ACM Transactions on Autonomous and Adaptive Systems}, volume={3}, number={1},
+  pages={1--39}, year={2008}}
+
+% ====== Concurrent (2025-2026) agent-serving / contention-control systems ======
+% (verified on arXiv; confirm final venue/details before camera-ready)
+@article{hivemind2026,
+  title={{HiveMind}: {OS}-Inspired Scheduling for Concurrent {LLM} Agent Workloads},
+  author={Owusu Agyemang, Justice and Kponyo, Jerry John and Somuah, Obed Kwasi and
+          Amponsah, Elliot and Addo Boakye, Godfred Manu and Obour Agyekum, Kwame Opuni-Boachie},
+  journal={arXiv preprint arXiv:2604.17111}, year={2026}}
+@article{agentrm2026,
+  title={{AgentRM}: An {OS}-Inspired Resource Manager for {LLM} Agent Systems},
+  author={She, Jianshu},
+  journal={arXiv preprint arXiv:2603.13110}, year={2026}}
+@article{concur2026,
+  title={{CONCUR}: High-Throughput Agentic Batch Inference of {LLM} via
+         Congestion-Based Concurrency Control},
+  author={Chen, Qiaoling and Ye, Zhisheng and Tang, Tian and Sun, Peng and Tian, Boyu and
+          Wang, Guoteng and Li, Shenggui and Wen, Yonggang and Han, Zhenhua and Zhang, Tianwei},
+  journal={arXiv preprint arXiv:2601.22705}, year={2026}}
+@article{fairbatching2025,
+  title={{FairBatching}: Fairness-Aware Batch Formation for {LLM} Inference},
+  author={Lyu, Hongtao and Liu, Boyue and Wu, Mingyu and Chen, Haibo},
+  journal={arXiv preprint arXiv:2510.14392}, year={2025}}
+@article{hexagent2026,
+  title={{HexAGenT}: Efficient Agentic {LLM} Serving via Workflow- and
+         Heterogeneity-Aware Scheduling},
+  author={Peng, You and Jiang, Youhe and Li, Wenshuang and Xu, Xu and Zhou, Ke and
+          Jiang, Jiawei and Wang, Chen and Yuan, Binhang},
+  journal={arXiv preprint arXiv:2605.16637}, year={2026}}
+
+% --- MCP ecosystem and security ---
+@article{hou2026mcp,
+  title={Model Context Protocol ({MCP}): Landscape, Security Threats, and Future
+         Research Directions},
+  author={Hou, Xinyi and Zhao, Yanjie and Wang, Shenao and Wang, Haoyu},
+  journal={ACM Transactions on Software Engineering and Methodology},
+  year={2026}, note={Accepted December 2025}}
+@article{netmcp2025,
+  title={{NetMCP}: Network-Aware Model Context Protocol Platform for {LLM}
+         Capability Extension},
+  author={Li, Enhan and Du, Hongyang and Huang, Kaibin},
+  journal={arXiv preprint arXiv:2510.13467}, year={2025}}

@@ -2,10 +2,17 @@
 Multi-rep experiment runner — the statistical-rigor layer for the paper (P8 / Gate G7).
 
 Systems-paper reviewers want variance, not a single lucky run. This wraps the proven
-full-stack gate scripts (scripts/run_e7.sh, scripts/run_e9.sh) to run each experiment N
-times with a **randomized policy order per rep** (removing order confounds), snapshots
-every rep's outputs under results/reps/<exp>/rep<k>/, and then aggregates the headline
-metrics across reps into mean ± Student-t 95% CI tables for the paper.
+full-stack gate scripts to run each experiment N times, snapshots every rep's outputs
+under results/reps/<exp>/rep<k>/, and then aggregates the headline metrics across reps
+into mean ± Student-t 95% CI tables for the paper.
+
+Supported experiments:
+  e7   — QPC vs static (cliff + mismatch regimes; randomized policy order)
+  e9   — capacity shift (static vs QPC)
+  e12  — blind capacity ID on real MCP Postgres (QPC blind only; no policy order)
+  e15  — blind capacity ID on rate-limited API (QPC blind only; script handles reps)
+
+E13 (ablation) has its own --reps 5 built-in; run: python -m experiments.e13_ablation --reps 5
 
 Because it stands up Postgres + the proxy + servers, the *run* phase must execute where the
 testbed runs (local PG on :5433, ports free). The *aggregate* phase is pure file-reading and
@@ -13,6 +20,8 @@ runs anywhere.
 
     python -m experiments.repeat --exp e7 --reps 5 --seed 42      # run + aggregate
     python -m experiments.repeat --exp e9 --reps 5
+    python -m experiments.repeat --exp e12 --reps 3
+    python -m experiments.repeat --exp e15 --reps 5
     python -m experiments.repeat --exp e7 --aggregate-only        # tables from existing reps
 """
 from __future__ import annotations
@@ -43,14 +52,31 @@ EXP = {
         "result_glob": "e9_*",
         "regimes": [None],
     },
+    "e12": {
+        "script": "scripts/run_e12.sh",
+        "policies": ["qpc"],
+        "result_glob": "e12_*",
+        "regimes": [None],
+        "also_snapshot": ["e11_qpc.*", "qpc_log_e11.*"],
+    },
+    "e15": {
+        "script": "scripts/run_e15.sh",
+        "policies": ["qpc"],
+        "result_glob": "e15_*",
+        "regimes": [None],
+        "also_snapshot": ["qpc_log_e15.*"],
+    },
 }
 
 
-def _snapshot(result_glob: str, dest: str) -> int:
+def _snapshot(spec: dict, dest: str) -> int:
     """Copy this rep's result files (csv + meta.json + traces) into dest/. Returns count."""
     os.makedirs(dest, exist_ok=True)
     n = 0
-    for pat in (f"results/{result_glob}.csv", f"results/{result_glob}.meta.json"):
+    patterns = [f"results/{spec['result_glob']}.csv", f"results/{spec['result_glob']}.meta.json"]
+    for extra in spec.get("also_snapshot", []):
+        patterns.append(f"results/{extra}")
+    for pat in patterns:
         for src in glob.glob(os.path.join(ROOT, pat)):
             shutil.copy2(src, os.path.join(dest, os.path.basename(src)))
             n += 1
@@ -62,6 +88,16 @@ def run(exp: str, reps: int, seed: int, out_root: str) -> None:
     script = os.path.join(ROOT, spec["script"])
     if not os.path.exists(script):
         raise SystemExit(f"missing runner script: {script}")
+
+    # E15: the script already has an internal rep loop; call it once with REPS=N
+    if exp == "e15":
+        env = {**os.environ, "REPS": str(reps), "E15_SEED": str(seed)}
+        print(f"\n===== {exp} — calling script with REPS={reps} =====")
+        r = subprocess.run(["bash", script], cwd=ROOT, env=env)
+        if r.returncode != 0:
+            print(f"  E15 script FAILED (exit {r.returncode})")
+        return
+
     rng = random.Random(seed)
     for k in range(reps):
         order = spec["policies"][:]
@@ -73,17 +109,17 @@ def run(exp: str, reps: int, seed: int, out_root: str) -> None:
             print(f"  rep {k+1} FAILED (exit {r.returncode}); continuing")
             continue
         dest = os.path.join(ROOT, out_root, exp, f"rep{k}")
-        got = _snapshot(spec["result_glob"], dest)
+        got = _snapshot(spec, dest)
         print(f"  snapshotted {got} files → {dest}")
 
 
 # ── Aggregation across reps ─────────────────────────────────────────────────────
 
 def _metric(meta: dict) -> dict:
-    """Pull the headline scalars from one rep's meta.json (e7 or e9 shape)."""
+    """Pull the headline scalars from one rep's meta.json (any experiment shape)."""
     m: dict[str, float] = {}
     pt = meta.get("per_tier", {}).get("interactive")
-    if pt:                                           # e7
+    if pt:                                           # e7 shape
         m["int_p99"] = pt.get("p99")
         m["int_compliance"] = pt.get("compliance")
     if "objective_J" in meta:
@@ -91,12 +127,29 @@ def _metric(meta: dict) -> dict:
     if "phase2" in meta:                             # e9: post-shift phase is the story
         m["post_shift_p99"] = meta["phase2"].get("p99")
         m["post_shift_compliance"] = meta["phase2"].get("compliance")
+    # e12 shape: blind capacity identification
+    if "blind_identified_cap" in meta:
+        m["blind_cap"] = meta["blind_identified_cap"]
+        m["swept_knee"] = meta.get("swept_knee")
+        m["ground_truth_c"] = meta.get("ground_truth_c")
+    # e15 shape: blind API capacity identification
+    if "interactive_p99" in meta:
+        m["int_p99"] = meta["interactive_p99"]
+        m["int_compliance"] = meta.get("interactive_compliance")
+    if "experiment" in meta and meta["experiment"] == "e15_api_blind" and "blind_identified_cap" in meta:
+        m["blind_cap"] = meta["blind_identified_cap"]
+        m["swept_knee"] = meta.get("swept_knee")
+        m["ground_truth_c"] = meta.get("ground_truth_c")
     return m
 
 
 def _key(meta: dict, fname: str) -> str:
     rg = meta.get("regime", "")
     pol = meta.get("policy", os.path.basename(fname).split("_")[1] if "_" in fname else "?")
+    exp_name = meta.get("experiment", "")
+    # e12/e15: single-policy experiments; key by experiment name
+    if exp_name in ("e12_blind_id", "e15_api_blind"):
+        return exp_name
     return f"{rg}/{pol}" if rg else pol
 
 
@@ -120,7 +173,8 @@ def aggregate(exp: str, out_root: str, out_md: str) -> None:
     lines = [f"# {exp.upper()} — across-rep summary ({n_reps} reps, randomized order)", "",
              "_Mean ± Student-t 95% CI over reps. Generated by `experiments.repeat`._", ""]
     # union of metric names, stable order
-    metric_order = ["int_p99", "int_compliance", "objective_J", "post_shift_p99", "post_shift_compliance"]
+    metric_order = ["int_p99", "int_compliance", "objective_J", "post_shift_p99", "post_shift_compliance",
+                    "blind_cap", "swept_knee", "ground_truth_c"]
     present = [m for m in metric_order if any(m in v for v in acc.values())]
     lines += ["| Condition | " + " | ".join(present) + " |",
               "|" + "---|" * (len(present) + 1)]

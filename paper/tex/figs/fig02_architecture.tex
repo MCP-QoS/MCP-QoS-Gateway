@@ -1,0 +1,81 @@
+\documentclass[border=6pt]{standalone}
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+
+  % ================= CONTROL PLANE (top) =================
+  \node[plane, minimum width=11.6cm, minimum height=2.15cm, fill=faint] (cp) at (6.15,3.35) {};
+  \node[planehd, anchor=north west] at ([xshift=1mm,yshift=-0.8mm]cp.north west)
+    {Control plane --- QoS Placement Controller (\S5)};
+  \node[box, minimum width=2.15cm] (est) at (1.95,3.2) {\complabel{Estimator}{$\lambda_\pi,\,S_b,\,N_b$ (EWMA)}};
+  \node[box, minimum width=2.15cm] (prb) at (4.75,3.2) {\complabel{Capacity probe}{sweeps $X(c^{\mathrm{adm}})$}};
+  \node[box, minimum width=2.15cm] (mdl) at (7.55,3.2) {\complabel{Queueing model}{MVA, $\widehat{p}^{\,99}_\pi$}};
+  \node[ours, minimum width=2.3cm] (opt) at (10.45,3.2) {\complabel{Placement optimizer}{$\arg\max\,\Jobj$}};
+  \draw[thin] (est) -- (prb); \draw[thin] (prb) -- (mdl); \draw[thin] (mdl) -- (opt);
+  \draw[thin, rounded corners=2pt] (opt.north) -- ++(0,0.28) -| (est.north);
+  \node[lbl] at (6.15,4.02) {receding horizon, interval $T$; hysteresis $\epsilon$, dwell $D$};
+
+  % ================= DATA PLANE (middle) =================
+  \node[plane, minimum width=9.4cm, minimum height=3.1cm, fill=accbg!45] (dp) at (5.05,0) {};
+  \node[planehd, anchor=north west, text=acc] at ([xshift=1mm,yshift=-0.8mm]dp.north west)
+    {Data plane --- payload-semantic proxy (\S4)};
+
+  \node[ours, minimum width=1.95cm, minimum height=1.15cm] (cls) at (1.65,0.05)
+    {\complabel{Classifier}{tier $\cdot$ backend $\cdot$ effect}};
+
+  % per-backend WFQ queues (cell strips) + admission gates (slot rows with cap bar)
+  % --- postgres lane ---
+  \node[lbl, anchor=west] at (3.15,0.86) {WFQ queue (tier-ordered)};
+  \foreach \i/\c in {0/tintr,1/tintr,2/tbatch,3/tbatch,4/tbg} {\qcell{{3.35+\i*0.37}}{0.5}{\c}}
+  \node[lbl, anchor=west] at (5.6,0.86) {admission gate};
+  \srvslot{5.85}{0.5}{tintr}\srvslot{6.27}{0.5}{tbatch}\srvslot{6.69}{0.5}{none}
+  \draw[acc, line width=1.0pt] (7.0,0.28) -- (7.0,0.72);
+  \node[font=\scriptsize, text=acc, anchor=west] at (7.08,0.5) {$\le \widehat{c}_{\mathrm{pg}}$};
+  \draw[req] (7.9,0.5) -- (9.05,0.5);
+  % --- api lane ---
+  \foreach \i/\c in {0/tbatch,1/tbg,2/tbg} {\qcell{{3.35+\i*0.37}}{-0.55}{\c}}
+  \qslot{4.83}{-0.55}\qslot{5.2}{-0.55}
+  \srvslot{5.85}{-0.55}{tbatch}\srvslot{6.27}{-0.55}{none}\srvslot{6.69}{-0.55}{none}
+  \draw[acc, line width=1.0pt] (7.0,-0.77) -- (7.0,-0.33);
+  \node[font=\scriptsize, text=acc, anchor=west] at (7.08,-0.55) {$\le \widehat{c}_{\mathrm{api}}$};
+  \draw[req] (7.9,-0.55) -- (9.05,-0.55);
+  \node[lbl, anchor=west] at (3.3,-1.25)
+    {scheduling happens here (reorderable) \hspace{4mm} admission caps at the identified capacity};
+
+  % ================= AGENTS (left) =================
+  \node[box, minimum width=1.7cm, minimum height=1.7cm] (ag) at (-1.55,0) {};
+  \node[hd, anchor=north] at ([yshift=-1.4mm]ag.north) {Agents};
+  \qcell{-1.95}{0.05}{tintr}\qcell{-1.55}{0.05}{tbatch}\qcell{-1.15}{0.05}{tbg}
+  \node[lbl] at (-1.55,-0.42) {\texttt{tools/call} + tier};
+
+  % ================= BACKENDS (right, unmodified) =================
+  \node[ext, minimum width=2.6cm, minimum height=1.25cm] (pg) at (10.75,0.5) {};
+  \node[anchor=north west, font=\footnotesize\bfseries] at ([xshift=1mm,yshift=-0.8mm]pg.north west) {PostgreSQL};
+  \foreach \i in {0,...,5} {\srvslot{{9.95+\i*0.3}}{0.28}{tbatch}}
+  \node[lbl, anchor=west] at (9.9,0.02) {pool $c$ \emph{(undisclosed)}};
+  \node[ext, minimum width=2.6cm, minimum height=1.0cm] (api) at (10.75,-0.85)
+    {\complabel{HTTP API}{rate-limited, mutable}};
+  \node[lbl, anchor=north] at (10.75,-1.5) {unmodified MCP servers (dashed)};
+
+  % ================= request path + waypoints =================
+  \draw[req] (ag.east) -- (cls.west) node[wp, midway] {1};
+  \draw[req] (cls.east) -- (3.15,0.05) node[wp, midway, yshift=0.05cm] {2};
+  \node[wp] at (4.1,0.05) {3};
+  \node[wp] at (6.27,0.02) {4};
+  \node[wp] at (9.35,0.02) {5};
+
+  % ================= telemetry up (dotted) / config down (dashed accent) ========
+  \draw[tel] (3.0,1.55) -- (3.0,2.2) -- (1.95,2.2) -- (est.south);
+  \node[payload, anchor=west, text=grey] at (1.0,1.86) {/control/state};
+  \draw[ctl] (opt.south) -- (10.45,1.9) -- (7.6,1.9) -- (7.6,1.05);
+  \node[payload, anchor=west, text=acc] at (7.75,1.62) {/control/config $(e,\mathbf{w},\mathbf{c})$};
+
+  % ================= legend (arrow grammar + tiers) =================
+  \draw[req] (-2.3,-2.35) -- (-1.7,-2.35); \node[lbl, anchor=west] at (-1.62,-2.35) {request path};
+  \draw[ctl] (0.4,-2.35) -- (1.0,-2.35); \node[lbl, anchor=west] at (1.08,-2.35) {control / config};
+  \draw[tel] (3.05,-2.35) -- (3.65,-2.35); \node[lbl, anchor=west] at (3.73,-2.35) {telemetry};
+  \tierkey{5.7}{-2.35}{tintr}{interactive}
+  \tierkey{7.7}{-2.35}{tbatch}{batch}
+  \tierkey{9.3}{-2.35}{tbg}{background}
+\end{tikzpicture}
+\end{document}

@@ -115,7 +115,7 @@ control/                         the brain
   estimator.py                   online estimation + change-point (C-D)
   qnetwork_model.py              closed queueing-network model, load-dependent MVA (C-B)
   optimizer.py                   budgeted placement optimization (C-A)
-  qpc_controller.py              MPC control loop (C-A)
+  qpc_controller.py              receding-horizon control loop (C-A)
   README.md                      module-level notes
 
 mcp_servers/

@@ -21,7 +21,7 @@ IS the effective capacity, and the probe settles there. Unsaturated backends get
 budget cap (no reason to throttle). A regime change (estimator's change-point flag)
 clears the identification table and restarts the probe.
 
-MPC discipline (plan section 7.4 — don't oscillate the placement):
+Stability discipline (plan section 7.4 — don't oscillate the placement):
   * hysteresis  — the (e_MCP, w_pi) decision only changes when its predicted objective
     beats the incumbent's (scored under the SAME estimates) by more than EPSILON;
   * min dwell   — probe steps and placement changes hold for DWELL intervals,
@@ -42,6 +42,7 @@ import argparse
 import json
 import os
 import time
+from pathlib import Path
 
 import httpx
 
@@ -62,6 +63,12 @@ KNEE_RATIO = float(os.environ.get("QOS_KNEE_RATIO", "0.65"))
 SHIFT_RATIO = float(os.environ.get("QOS_SHIFT_RATIO", "0.40"))
 SHIFT_STREAK = int(os.environ.get("QOS_SHIFT_STREAK", "5"))
 
+# Persistence: how often to save probe state (intervals) and max age to load (seconds).
+_SAVE_EVERY = int(os.environ.get("QOS_PROBE_SAVE_EVERY", "5"))
+_MAX_STATE_AGE = float(os.environ.get("QOS_PROBE_MAX_STATE_AGE", "300"))  # 5 min
+_STATE_DIR = Path(os.environ.get("MCPQOS_STATE_DIR", str(Path.home() / ".mcpqos")))
+_STATE_FILE = _STATE_DIR / "probe_state.json"
+
 
 class _Probe:
     """Per-backend capacity identification state machine."""
@@ -75,6 +82,21 @@ class _Probe:
         self.settled_x: float | None = None   # throughput anchor at the settled cap (C-D)
         self._shift_streak = 0       # consecutive settled intervals X deviates from anchor
         self.reidentified = False    # set the interval a capacity shift forces a re-probe
+
+    def snapshot(self) -> dict:
+        """Serialize probe state for persistence (excludes transient streak)."""
+        return {
+            "phase": self.phase,
+            "cap": self.cap,
+            "settled_x": self.settled_x,
+        }
+
+    def restore(self, data: dict) -> None:
+        """Restore probe state from a snapshot (loaded from disk)."""
+        self.phase = data.get("phase", "idle")
+        self.cap = data.get("cap", self.budget)
+        self.settled_x = data.get("settled_x")
+        self.age = 0
 
     def step(self, saturated: bool, est_backend) -> int:
         self.age += 1
@@ -151,6 +173,41 @@ class _Probe:
         self.settled_x, self._shift_streak = None, 0
 
 
+# ── persistence ────────────────────────────────────────────────────────────────
+# The probe's xput_by_cap table and phase/cap state are saved to disk periodically
+# so the next controller incarnation can WARM-START from the last-known good
+# identification instead of descending from the full budget cap (paper limitation #7).
+# State older than _MAX_STATE_AGE seconds is discarded (the backend may have changed).
+
+def _load_probe_state() -> dict | None:
+    """Load persisted probe state from disk, or None if absent/stale/invalid."""
+    try:
+        raw = _STATE_FILE.read_text()
+        data = json.loads(raw)
+        ts = data.get("ts", 0)
+        if time.time() - ts > _MAX_STATE_AGE:
+            return None
+        if "probes" not in data or "xput_by_cap" not in data:
+            return None
+        return data
+    except (OSError, json.JSONDecodeError, KeyError):
+        return None
+
+
+def _save_probe_state(probes: dict[str, _Probe], est: Estimator) -> None:
+    """Persist probe state and xput_by_cap tables to disk."""
+    data = {
+        "ts": time.time(),
+        "probes": {name: p.snapshot() for name, p in probes.items()},
+        "xput_by_cap": {
+            name: {str(k): v for k, v in b.xput_by_cap.items()}
+            for name, b in est.backends.items()
+        },
+    }
+    _STATE_DIR.mkdir(parents=True, exist_ok=True)
+    _STATE_FILE.write_text(json.dumps(data))
+
+
 def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int,
         duration: float, log_path: str, window_s: float, fallback_after: int = 5,
         explore_weights: bool = False) -> None:
@@ -166,7 +223,24 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
     last_payload: dict | None = None
     dwell_left = 0
     misses = 0
+    intervals_since_save = 0
     t_end = time.time() + duration if duration > 0 else float("inf")
+
+    # Warm start: load persisted probe state if available and recent.
+    saved = _load_probe_state()
+    if saved is not None:
+        for name, p_data in saved["probes"].items():
+            probe = _Probe(budget_cap, dwell)
+            probe.restore(p_data)
+            probes[name] = probe
+        for name, x_data in saved.get("xput_by_cap", {}).items():
+            # Probe state was saved; the estimator will create BackendEstimate on first
+            # update, but we need to pre-populate xput_by_cap. Store temporarily and
+            # merge when the estimator first sees this backend.
+            if name not in est.backends:
+                from control.estimator import BackendEstimate
+                est.backends[name] = BackendEstimate()
+            est.backends[name].xput_by_cap = {int(k): v for k, v in x_data.items()}
 
     with httpx.Client(timeout=httpx.Timeout(5.0)) as client:
         while time.time() < t_end:
@@ -204,6 +278,11 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
                     p.reset()
                 dwell_left = 0
                 record["regime_change"] = True
+                # Invalidate persisted state so a restart doesn't load stale data.
+                try:
+                    _STATE_FILE.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
             # 3. capacity identification. The probe sweeps the admission cap DOWN to
             # observe throughput X(cap) and locate the backend's real concurrency. While
@@ -229,14 +308,13 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
             # backend's identified concurrency (the throughput knee), which moves the
             # unprotectable internal FIFO queue out to the WFQ-ordered proxy so the
             # latency-critical tier is protected. The optimizer decides enforcement
-            # on/off (and, behind a flag, weights). Choosing the cap by the PREDICTED
-            # objective is deferred: the single-class water-fill model captures interactive
-            # protection but not the volume tiers' gain from a larger gate, so a
-            # model-driven cap search over-throttles them — that needs the multi-class
-            # closed-network model (P6). Cap search is implemented (optimizer.solve
-            # search_caps) and ready to switch on once that model lands.
+            # on/off (and, behind a flag, weights). The multi-class closed-network MVA
+            # (Tier 2.1) now correctly scores the volume tiers' gain from a larger gate
+            # against the interactive tier's protection, so model-driven cap search is
+            # enabled by default when the probe has settled.
+            probe_settled = all(p.phase == "settled" for p in probes.values())
             sol = optimizer.solve(est, caps=probe_caps, explore_weights=explore_weights,
-                                  search_caps=False, budget_cap=budget_cap)
+                                  search_caps=probe_settled, budget_cap=budget_cap)
             record["estimates"] = est.snapshot()
             record["proposal"] = {"qos": sol.config.qos_enabled, "weights": sol.config.weights,
                                   "caps": sol.config.caps, "objective": round(sol.objective, 4),
@@ -272,7 +350,14 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
                 record["error"] = f"actuate: {e}"
 
             log.write(json.dumps(record) + "\n")
+            # Periodically persist probe state for warm start on next incarnation.
+            intervals_since_save += 1
+            if intervals_since_save >= _SAVE_EVERY:
+                _save_probe_state(probes, est)
+                intervals_since_save = 0
             time.sleep(max(0.0, interval - (time.time() - t0)))
+    # Save on exit so the next controller can warm-start from the last settled state.
+    _save_probe_state(probes, est)
     log.close()
 
 
