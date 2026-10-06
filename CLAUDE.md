@@ -350,7 +350,10 @@ numbers. `make paper` rebuilds it all. The full LaTeX paper is at `paper/tex/mai
   (Postgres + free ports); the *aggregate* phase runs anywhere.
 
 `make figures` / `make stats` / `make paper` / `make latex` / `make test` / `make stats-all`
-are the entry points. Deps: numpy, scipy, matplotlib (in `requirements.txt`).
+are the entry points. Deps: numpy, scipy, matplotlib (in `requirements.txt`). The novelty trail
+lives in **`docs/16-novelty-audit.md`** (full 10-level audit, stress-tests, rejected claims,
+defended statement) + **`scripts/arxiv_sweep.py`** (reproducible arXiv sweep → `results/arxiv_sweep.csv`);
+re-run both right before submission — the agent-QoS space moves monthly.
 
 ---
 
@@ -370,7 +373,7 @@ scripts/          smoke_test.py, validate_model.sh (G3), validate_sim.sh (G5), r
 trust/            trust engine, registry, policies, scanners, attestation, upstreams, assignments, guard
 results/          measured CSVs + .meta.json + JSONL traces + qpc decision logs + reps/ (multi-rep)
 paper/            tex/ (main.tex + refs.bib + figs/), figures/ (generated PDF+PNG), tables/ (generated evaluation.md)
-docs/             01-overview … 13-research-lab, glossary (the written design docs)
+docs/             01-overview … 15-trust-and-security, 16-novelty-audit, glossary (the written design docs)
 deploy/           Dockerfile
 MCP-QoS_Implementation_Plan.md   the full P0–P8 / G0–G7 plan + figure manifest F1–F13
 Makefile          all dev/experiment/paper targets
@@ -410,6 +413,7 @@ python -m experiments.repeat --exp e15 --reps 5
 ---
 
 ## 13. Project status: done vs remaining
+make novelty                      # → re-runs the arXiv related-work sweep (scripts/arxiv_sweep.py)
 **Done & validated:** P0–P6, Gates **G0–G6 PASS**. Data plane, control plane (QPC),
 simulator, E1/E4/E6/E7/E8/E9/E11/E12/E13/E15 with saved results. React lab (Dashboard, Digital
 Twin, Workflow Studio, Results). Paper pipeline (stats + figures + tables + `make paper` + multi-rep

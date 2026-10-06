@@ -1,5 +1,45 @@
 # Changelog
 
+## Phase 3 — Novelty Audit (2026-08-08)
+
+### New Files
+- **`docs/16-novelty-audit.md`** — Full 10-level novelty audit report: search scope + exact queries,
+  neighbour inventory, systems×features matrix, GitHub/products/patents/citation sweeps, top-10
+  closest with one-line deltas, per-contribution stress-tests, rejected-claims registry, defended
+  novelty statement, and pre-submission action list. Verdict: novelty survives; strongest single-axis
+  prior art = RSVP/MBAC probing + US20080301696A1 (2008) black-box capacity estimation (flagged for
+  the paper's Related Work).
+- **`scripts/arxiv_sweep.py`** — Reproducible arXiv related-work sweep: 10 frozen phrase-quoted
+  queries, 2024-01-01 → today, `cat:cs.*` filters, rate-limit/5xx backoff. **Merges** into
+  `results/arxiv_sweep.csv` (deduped by arXiv id per query — re-runs never clobber prior hits).
+- **`results/arxiv_sweep.csv`** — 224 unique hits on record after the 2026-08-08 pass.
+
+### Modified Files
+- **`Makefile`** — Added `novelty` target (re-runs the sweep; points to `docs/16`).
+
+### Audit findings recorded (for the paper, flagged not edited)
+- New neighbours to cite: PASTE (arXiv:2603.18897, MSR speculative tool execution + LLM/tool
+  co-scheduling), INFRAMIND (2606.11440), Scheduling-the-Unschedulable (2604.06970, black-box LLM
+  API scheduling w/ admission), SpecBox (2607.23933), cloud-scale MCP gateway (2607.15593),
+  Execution Envelopes (2605.08267).
+- Products (Kong/Envoy/Cloudflare/Solo/Microsoft gateways) all do static limits or reactive circuit
+  breaking — none does online capacity identification or QoS placement.
+- Forward citation closure of HiveMind/AgentRM/CONCUR is entirely at the inference/agent-OS layer.
+
+### Red-team (Level 10) — hostile verdict (2026-08-08)
+- **`docs/16-novelty-audit.md` §12** — Completed the red-team from PENDING to a hostile verdict.
+  Four adversarial reviewers (classical / adaptive-concurrency / modern agent-MCP / products-patents-GitHub),
+  primary sources only. Verdict: **no invalidating hit**; strongest attacks = US20080301696A1 (2008,
+  closest single-axis prior art, pre-empted), Envoy MCP-filter + adaptive-concurrency composability
+  (reframes claim to "first shipped as a unitary system"), per-pillar patents (US7792025, EP4036729B1,
+  US8869148B2). Key evidence: **HiveMind §6 explicitly rejects probing** ("we do not implement slow
+  start … or fast recovery"); Netflix/Envoy reactive limiters converge a *limit*, not a *capacity*.
+  Three overreaches trimmed (probing is classical; reactive ≠ identifier; HiveMind is a decoy).
+- **`docs/16-novelty-audit.md` §13** — Defended statement reworded to "first system to ship as a
+  unitary controller…" (consistent with the red-team reframing).
+- **`docs/16-novelty-audit.md` §14** — Action list updated with the §12 citation set and red-team
+  completion marker.
+
 ## Phase 2 — Trust Adversarial Eval, Convergence Proof, Discussion (2025-07-19)
 
 ### New Files
