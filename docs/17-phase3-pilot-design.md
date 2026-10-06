@@ -363,4 +363,64 @@ wording was changed after the dry run.
    `OLLAMA_NUM_PARALLEL` change.
 
 ## 11. Results
-*(Filled in after the pilot.)*
+
+### Stage A — 2026-10-06
+
+**Run integrity.**
+- 800/800 decisions (20 agents × 4 cells × 10), all valid on the first attempt (0 re-asks,
+  0 invalid).
+- The run's `rendered_sha256` equals the frozen value, and the model digest equals the
+  pre-registered one.
+- The analysis code (`experiments/pilot/analysis.py`, commit `186f116`) was committed and
+  pushed while Stage A was running, before its decision file existed, and was run once on
+  the complete data.
+- Outputs: `results/pilot/stage_a_decisions.jsonl`, `stage_a.meta.json`,
+  `stage_a_analysis.{json,md}`.
+
+#### Pre-registered result (§6)
+
+**GO-1: PASS.** \(\hat\Delta_{\text{signal}}\) = **−64.5 pp**, 95% CI **[−84.5, −44.5] pp**,
+20 agents. The pass rule was Δ̂ ≤ −15 pp with the CI excluding 0.
+
+| Contrast (reported per §6) | Estimate | 95% CI | Agents |
+|---|--:|---|--:|
+| A3 − A2: signal content (**primary estimand**) | −64.5 pp | [−84.5, −44.5] | 20 |
+| A4 − A1: natural feedback | 0.0 pp | [0.0, 0.0] | 20 |
+| A2 − A1: placebo text | +10.5 pp | [0.0, +25.5] | 20 |
+| A3 − A2, waits excluded (sensitivity) | −35.4 pp | [−62.6, −9.1] | 11 |
+| A3 − A2, signaled tool = primary (§7 robustness) | −99.1 pp | [−100, −97.3] | 11 |
+| A3 − A2, signaled tool = replica (§7 robustness) | −22.2 pp | [−55.6, 0.0] | 9 |
+
+Per the decision logic, **the flagship line of research proceeds**, and Stage B (GO-2, GO-3)
+is next.
+
+#### Exploratory findings (NOT pre-registered; `stage_a_exploratory.{py,md}`)
+
+These were checked after the GO-1 analysis, to interpret it.
+
+1. **The real-congestion manipulation worked; agents ignored it.** In A4 the signaled tool's
+   work units ran at a median **1,511 ms vs 114 ms** in A1 (13×). Yet **all 20 agents
+   produced exactly the same action sequence in A4 as in A1**. Latency that was only
+   observable in their own tool results never changed a decision; only the explicit signal
+   did.
+2. **The dominant response to "busy" is deferral, not substitution.** When the
+   *authoritative* tool was signaled busy (110 decisions), agents **waited 84%** of the time,
+   switched to the replica 16%, and used the busy tool 1%. **9 of these 11 agents waited on
+   all 10 decisions.** The static Stage A signal never clears, so this is an indefinite stall,
+   even though the signal's own "~600 ms" sits well inside the 2 s user deadline.
+3. **The primary/replica asymmetry is a floor effect, not differential sensitivity.** With no
+   busy signal, agents chose the authoritative tool **95%** of the time (379/400 in A1+A2).
+   Agents whose signaled tool was the replica used it only **22%** of the time at baseline,
+   and **0%** when it was flagged busy (100% switched to the primary). Avoidance was
+   essentially complete in both groups.
+
+**Hypotheses these suggest for Stage B (stated before Stage B data; not gates):**
+- Because agents defer rather than migrate, a shared signal may synchronize **waiting**:
+  primary busy → most agents wait → load drops → signal clears → most return → busy again.
+  That would be on–off oscillation, i.e. herding through deferral more than through
+  migration to the replica. GO-2 tests synchronization.
+- The deferral will likely cost utility, which GO-3 measures. This is the effect the
+  pre-registered utility metric was designed to expose.
+
+**Limits.** These are single-model results (`qwen3:8b`) with a scripted, never-clearing
+signal; a static busy signal is the condition that most favors indefinite waiting.
