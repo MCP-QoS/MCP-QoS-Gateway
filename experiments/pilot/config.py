@@ -27,7 +27,7 @@ USER_DEADLINE_S = 2.0                  # GO-3 utility: answer counts only if del
 
 # Set at the day-2 freeze (docs/17 §10, amendment 2). A real run refuses to start unless the
 # live prompt fingerprint (prompt.rendered_sha256) equals this value.
-FROZEN_PROMPT_SHA256: str | None = None
+FROZEN_PROMPT_SHA256: str | None = "80be0825dfd07884a71de14e1cc6026d10d6a3952b448535003e08144952791f"
 
 WAIT_S = 1.0                           # a `wait` action pauses this long, then decides again
 
