@@ -30,6 +30,7 @@ paper/tex/figs/*.pdf
 
 # Throwaway local Postgres cluster (make pg-local)
 .localpg/
+.localpg-pilot/
 
 # Editor / OS
 .DS_Store
