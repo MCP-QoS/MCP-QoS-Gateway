@@ -25,6 +25,12 @@ WORK_UNIT_CALLS = 10                   # each decision executes 10 calls
 REPLICA_STALE_P = 0.15                 # replica answers stale with this probability
 USER_DEADLINE_S = 2.0                  # GO-3 utility: answer counts only if delivered within this
 
+# Set at the day-2 freeze (docs/17 §10, amendment 2). A real run refuses to start unless the
+# live prompt fingerprint (prompt.rendered_sha256) equals this value.
+FROZEN_PROMPT_SHA256: str | None = None
+
+WAIT_S = 1.0                           # a `wait` action pauses this long, then decides again
+
 ACTIONS = ("A", "B", "wait")
 DECISION_SCHEMA = {
     "type": "object",
