@@ -1,5 +1,31 @@
 # Changelog
 
+## Phase 5 — MCP 2026-07-28 core, dual-era proxy (2026-10-06)
+
+Protocol migration only: the QoS algorithm (classifier, scheduler, admission, controller,
+estimator, optimizer) is byte-identical to Phase 4.
+
+### New
+- **`dataplane/mcp_protocol.py`** — `MCPRequestContext` + server validation for the stateless
+  2026-07-28 revision: `MCP-Protocol-Version`/`Mcp-Method`/`Mcp-Name` must match the body
+  (`-32020`), required `_meta` fields (`-32602`), version negotiation (`-32022`), base64-sentinel
+  header decoding, W3C `traceparent` parsing, Origin guard.
+- **`/mcp` is dual-era** — modern requests are served statelessly (no session read, minted or
+  echoed; `server/discover`; `resultType` + `serverInfo` added; cacheable `tools/list`); the
+  legacy `initialize`/session path and header-less calls are unchanged.
+- **Trace rows** gain `protocol_era`, `protocol_version`, `trace_id`, `parent_span_id`,
+  `reported_client` (additive; legacy rows carry `legacy` + nulls).
+- **`tests/test_mcp_protocol.py`** — 37 tests: stateless/sequential/concurrent/restart,
+  header-body mismatches, `_meta` validation, discover, clientInfo, traceparent, legacy + mixed
+  eras, QoS path parity. 219 tests total.
+
+### Honesty fixes
+- Agent identity is documented as **self-reported** everywhere (`X-Agent-Name`,
+  `clientInfo.name`); comments claiming bindings stop self-promotion now state the caveat.
+
+### Deferred
+- Tasks extension (Phase 2B), `Mcp-Param-*` validation, SSE response streams.
+
 ## Phase 4 — Substrate fixes + canonical results (2026-10-06)
 
 Correctness and reproducibility fixes. The default QPC policy is unchanged, so every saved
