@@ -1,5 +1,24 @@
 # Changelog
 
+## Phase 6 — MCP Tasks extension, policy-neutral (2026-10-06)
+
+### New
+- **`dataplane/tasks.py`** — task store for `io.modelcontextprotocol/tasks` (SEP-2663). Modes:
+  `MCPQOS_TASKS=off` (default; never creates tasks) | `always` (conformance). A task is created
+  only when the request itself opts in. Execution reuses the tools/call hot path, so WFQ and
+  admission apply unchanged. 128-bit bearer task ids, TTL, bounded store with synchronous
+  fallback, cooperative cancel that releases the admission slot.
+- **Proxy** — `tasks/get`, `tasks/cancel`, `tasks/update` (rejected: no input flows);
+  `tasks/result` / `tasks/list` → 404; `-32021` when a tasks/* request lacks the opt-in;
+  `server/discover` advertises the extension.
+- **`mcp_protocol.py`** — `Mcp-Name` must equal `params.taskId` for tasks/* methods.
+- **`tests/test_tasks.py`** — 17 tests (opt-in invariant, lifecycle, failure, cancel + slot
+  release, TTL, validation, legacy isolation, full-store fallback, WFQ parity). 236 total.
+
+### Not included (by design)
+- Any congestion- or QoS-driven decision to materialize a task.
+- Authenticated per-caller task authorization (no authenticated identity exists yet).
+
 ## Phase 5 — MCP 2026-07-28 core, dual-era proxy (2026-10-06)
 
 Protocol migration only: the QoS algorithm (classifier, scheduler, admission, controller,
