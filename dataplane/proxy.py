@@ -47,7 +47,7 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from dataplane import classifier, mcp_protocol, scheduler
+from dataplane import classifier, mcp_protocol, scheduler, tasks
 from dataplane.assignments import AssignmentStore
 from dataplane.decomposer import Sample, TraceWriter
 from dataplane.scheduler import WFQAdmission
@@ -78,6 +78,7 @@ _client: httpx.AsyncClient | None = None
 _trace: TraceWriter | None = None
 _sched = WFQAdmission()
 _bucket = TokenBucket()
+_tasks = tasks.TaskStore()   # Tasks extension; policy-neutral (MCPQOS_TASKS=off|always)
 
 # Rolling telemetry window for the control plane: (wall_ts_s, tier, backend_id,
 # total_ms, queue_ms, exec_ms, server_exec_ms, ok). deque append is O(1)/thread-safe
@@ -202,6 +203,7 @@ async def lifespan(app: FastAPI):
             await _client.aclose()
         if _trace is not None:
             _trace.close()
+        await _tasks.aclose()
         await _registry.aclose()
 
 
@@ -537,7 +539,8 @@ async def _proxy_modern(raw: bytes, body, hdrs: dict, t_received: int, t_parsed:
         return JSONResponse(_rpc_ok(req_id, {
             "resultType": "complete",
             "supportedVersions": list(mcp_protocol.MODERN_VERSIONS),
-            "capabilities": {"tools": {"listChanged": False}},
+            "capabilities": {"tools": {"listChanged": False},
+                             "extensions": {tasks.EXTENSION_ID: {}}},
             "_meta": {mcp_protocol.META_SERVER_INFO: _server_info()},
             "instructions": "Fronted by MCP-QoS: calls are QoS-scheduled and (optionally) "
                             "trust-scored. Set X-Agent-Tier: interactive|batch|background.",
@@ -551,9 +554,17 @@ async def _proxy_modern(raw: bytes, body, hdrs: dict, t_received: int, t_parsed:
             payload["result"].setdefault("cacheScope", "public")
         return JSONResponse(payload, status_code=status)
     if ctx.method == "tools/call":
+        if _tasks.should_materialize(ctx.client_capabilities):
+            # Same hot path, run in the background; only result delivery changes.
+            task = _tasks.create(
+                owner=_caller_agent(hdrs, ctx),
+                runner=lambda: _tools_call(raw, body, hdrs, t_received, t_parsed, ctx))
+            return JSONResponse(_rpc_ok(req_id, task.create_result()))
         payload, status = await _tools_call(raw, body, hdrs, t_received, t_parsed, ctx)
         return JSONResponse(_complete(payload), status_code=status)
-    if ctx.method in ("initialize", "ping"):  # removed from the modern core
+    if ctx.method in ("tasks/get", "tasks/cancel", "tasks/update"):
+        return _handle_task_request(ctx, body)
+    if ctx.method in ("initialize", "ping", "tasks/result", "tasks/list"):  # not in this revision
         return JSONResponse(_rpc_err(req_id, mcp_protocol.METHOD_NOT_FOUND,
                                      f"Method not found: {ctx.method}"), status_code=404)
     payload, status = await _forward(raw)
@@ -561,6 +572,29 @@ async def _proxy_modern(raw: bytes, body, hdrs: dict, t_received: int, t_parsed:
     if isinstance(err, dict) and err.get("code") == mcp_protocol.METHOD_NOT_FOUND:
         status = 404
     return JSONResponse(_complete(payload), status_code=status)
+
+
+def _handle_task_request(ctx: mcp_protocol.MCPRequestContext, body: dict) -> JSONResponse:
+    """tasks/get | tasks/cancel | tasks/update. The task id is the bearer secret (see
+    dataplane/tasks.py); an unknown or expired id is indistinguishable from another caller's."""
+    req_id = ctx.request_id
+    if not tasks.client_opted_in(ctx.client_capabilities):
+        return JSONResponse(_rpc_err(
+            req_id, mcp_protocol.MISSING_REQUIRED_CLIENT_CAPABILITY, "Missing required client capability",
+            data={"requiredCapabilities": {"extensions": {tasks.EXTENSION_ID: {}}}}), status_code=400)
+    task_id = ((body.get("params") or {}) if isinstance(body, dict) else {}).get("taskId")
+    task = _tasks.get(task_id)
+    if task is None:
+        return JSONResponse(_rpc_err(req_id, mcp_protocol.INVALID_PARAMS,
+                                     "Failed to retrieve task: Task not found"))
+    if ctx.method == "tasks/get":
+        return JSONResponse(_rpc_ok(req_id, task.get_result()))
+    if ctx.method == "tasks/cancel":
+        _tasks.cancel(task_id)
+        return JSONResponse(_rpc_ok(req_id, {"resultType": "complete"}))
+    # tasks/update: this gateway never asks for client input, so no task awaits it.
+    return JSONResponse(_rpc_err(req_id, mcp_protocol.INVALID_PARAMS,
+                                 "Task is not awaiting input (status: " + task.status + ")"))
 
 
 async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: int,
