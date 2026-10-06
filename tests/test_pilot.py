@@ -247,3 +247,76 @@ def test_stage_a_refuses_without_a_frozen_prompt(monkeypatch):
     monkeypatch.setattr("sys.argv", ["stage_a"])
     with pytest.raises(SystemExit, match="refusing"):
         stage_a.main()
+
+
+# ── pre-registered GO-1 analysis (docs/17 §6), on synthetic data ─────────────
+
+from experiments.pilot import analysis  # noqa: E402
+
+
+def _rows(spec):
+    """spec: {(agent, cell): [actions]}; 'S' = chose signaled, 'O' = other tool."""
+    out = []
+    for (agent, cell), acts in spec.items():
+        for a in acts:
+            out.append({"agent": agent, "cell": cell, "signaled_quality": "primary" if agent % 2 else "replica",
+                        "action": {"S": "A", "O": "B"}.get(a, a),
+                        "chose_signaled": None if a == "invalid" else a == "S"})
+    return out
+
+
+def test_go1_estimator_recovers_a_known_paired_effect():
+    # Every agent: placebo 8/10 signaled, busy 3/10 signaled -> d_i = -0.5 exactly.
+    spec = {}
+    for a in range(20):
+        spec[(a, "A2")] = ["S"] * 8 + ["O"] * 2
+        spec[(a, "A3")] = ["S"] * 3 + ["O"] * 7
+    res = analysis.analyze(_rows(spec))
+    assert res["go1"]["estimate"] == pytest.approx(-0.5)
+    assert res["go1"]["ci95"] == pytest.approx([-0.5, -0.5])
+    assert res["go1"]["pass"] is True
+
+
+def test_go1_fails_below_threshold_and_with_ci_spanning_zero():
+    spec = {}
+    for a in range(20):            # tiny effect: 10% fewer, half the agents only
+        spec[(a, "A2")] = ["S"] * 5 + ["O"] * 5
+        spec[(a, "A3")] = (["S"] * 4 + ["O"] * 6) if a % 2 else (["S"] * 5 + ["O"] * 5)
+    assert analysis.analyze(_rows(spec))["go1"]["pass"] is False
+
+
+def test_go1_requires_ci_excluding_zero_even_when_mean_is_large():
+    spec = {}
+    for a in range(20):            # mean -0.2 but huge disagreement between agents
+        spec[(a, "A2")] = ["S"] * 5 + ["O"] * 5
+        spec[(a, "A3")] = (["S"] * 0 + ["O"] * 10) if a < 7 else (["S"] * 6 + ["O"] * 4)
+    res = analysis.analyze(_rows(spec))
+    lo, hi = res["go1"]["ci95"]
+    assert res["go1"]["pass"] == (res["go1"]["estimate"] <= -0.15 and (hi < 0 or lo > 0))
+
+
+def test_wait_counts_as_not_signaled_and_sensitivity_excludes_it():
+    spec = {(0, "A2"): ["S"] * 10, (0, "A3"): ["S"] * 5 + ["wait"] * 5}
+    res = analysis.analyze(_rows(spec))
+    assert res["go1"]["estimate"] == pytest.approx(-0.5)                    # wait = not signaled
+    assert res["sensitivity_waits_excluded"]["estimate"] == pytest.approx(0.0)
+
+
+def test_invalid_is_excluded_and_flagged():
+    spec = {(0, "A2"): ["S"] * 10, (0, "A3"): ["O"] * 5 + ["invalid"] * 5}
+    res = analysis.analyze(_rows(spec))
+    assert res["go1"]["estimate"] == pytest.approx(-1.0)                    # 0/5 valid chose signaled
+    assert res["cells"]["A3"]["invalid"] == 5
+    assert res["invalid_flag"] is True                                      # 5/20 = 25% > 5%
+
+
+def test_agent_without_valid_decisions_drops_out_of_the_contrast():
+    spec = {(0, "A2"): ["S"] * 10, (0, "A3"): ["invalid"] * 10,
+            (1, "A2"): ["S"] * 10, (1, "A3"): ["O"] * 10}
+    res = analysis.analyze(_rows(spec))
+    assert res["go1"]["n_agents"] == 1 and res["go1"]["estimate"] == pytest.approx(-1.0)
+
+
+def test_bootstrap_is_reproducible():
+    d = {i: (i % 5) / 10 - 0.3 for i in range(20)}
+    assert analysis.bootstrap_ci(d) == analysis.bootstrap_ci(d)
