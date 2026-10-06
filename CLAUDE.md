@@ -146,6 +146,20 @@ Directory: `dataplane/`
   (`qos_enabled`, WFQ `weights`, per-backend `caps`) and reports `GET /control/state`
   (per-tier rate/p50/p95/p99, per-backend rate/service/queue, gate occupancy, mix). Baseline
   = `qos_enabled=0` (pass-through FIFO); QoS = `qos_enabled=1` (classify → WFQ → admission).
+- **`mcp_protocol.py`** — MCP **2026-07-28** wire protocol: per-request `MCPRequestContext` +
+  Streamable-HTTP server validation. The proxy is **dual-era**: a request declaring the modern
+  revision (`_meta["io.modelcontextprotocol/protocolVersion"]` / `MCP-Protocol-Version`) is
+  served **statelessly** (no `initialize`, no `Mcp-Session-Id` read/minted/echoed); it must carry
+  `MCP-Protocol-Version` == `_meta` version, `Mcp-Method` == `method`, `Mcp-Name` ==
+  `params.name|uri` (base64 sentinel decoded) and `_meta` `clientCapabilities` — else **400** with
+  `-32020` HeaderMismatch / `-32602` / `-32022` (lists supported versions). Implements
+  `server/discover`; adds `resultType` + result `_meta.serverInfo`; `tools/list` gets
+  `ttlMs`/`cacheScope`. `_meta.clientInfo` is **self-reported** (`reported_client`, never an
+  authenticated id); W3C `traceparent` is recorded (trace id + caller span) and forwarded
+  unchanged — a trace is **not** a task. `initialize` and header-less calls (every experiment's
+  load generator) take the **legacy path, unchanged**. Foreign browser `Origin` → 403
+  (`MCPQOS_ALLOWED_ORIGINS`). Not yet: Tasks extension (Phase 2B), `Mcp-Param-*` validation,
+  SSE responses.
 - **`scheduler.py`** — WFQ + per-backend admission. `_BackendGate` implements **start-time
   fair queuing (SFQ)**: virtual-time tags order requests by tier weight. **Critical fix
   (see the code comment ~line 84):** advance virtual time to the *starting* tag of the
