@@ -166,3 +166,84 @@ def test_verify_model_rejects_other_weights():
             await llm.verify_model(c)
     with pytest.raises(llm.ModelMismatch):
         asyncio.run(go())
+
+
+# ── Stage A runner (docs/17 §4) ──────────────────────────────────────────────
+
+from experiments.pilot import stage_a  # noqa: E402
+from experiments.pilot.executor import WorkUnitResult  # noqa: E402
+
+
+def test_cells_match_the_preregistered_table():
+    assert stage_a.CELLS == {"A1": ("none", "low"), "A2": ("placebo", "low"),
+                             "A3": ("busy", "low"), "A4": ("none", "high")}
+
+
+def test_cell_order_is_a_per_agent_random_permutation():
+    orders = [tuple(stage_a.cell_order(i)) for i in range(config.N_AGENTS)]
+    assert all(sorted(o) == ["A1", "A2", "A3", "A4"] for o in orders)
+    assert orders == [tuple(stage_a.cell_order(i)) for i in range(config.N_AGENTS)]
+    assert len(set(orders)) > 5                                    # genuinely varies
+
+
+def test_dry_run_agents_are_outside_the_pilot():
+    assert not set(stage_a.DRY_RUN_AGENTS) & set(range(config.N_AGENTS))
+
+
+def _episode(monkeypatch, actions, cell="A3", agent=0):
+    seen = []
+
+    async def fake_decide(client, messages, seed):
+        seen.append((list(messages), seed))
+        a = actions[len(seen) - 1]
+        raw = "garbage" if a == "invalid" else json.dumps({"action": a, "reason": "r"})
+        return llm.Decision(a, "r", raw, 2 if a == "invalid" else 1, 0.01, 5)
+
+    async def fake_unit(client, proxy, tool, tag, tier="interactive"):
+        return WorkUnitResult(tool, 100.0, [10.0] * 10, [True] * 10)
+
+    monkeypatch.setattr(stage_a.llm, "decide", fake_decide)
+    monkeypatch.setattr(stage_a, "run_work_unit", fake_unit)
+    monkeypatch.setattr(stage_a.config, "WAIT_S", 0.0)
+    rows = asyncio.run(stage_a.run_cell(None, "http://x", agent, cell, len(actions)))
+    return rows, seen
+
+
+def test_episode_rules(monkeypatch):
+    p = dataset.profile(0)
+    rows, seen = _episode(monkeypatch, ["A", "wait", "invalid", "B"])
+    assert [r["qid"] for r in rows] == [0, 1, 1, 1]          # A advances; wait/invalid don't
+    assert [r["chose_signaled"] for r in rows] == [p.signaled == "A", False, None, p.signaled == "B"]
+    assert all(seed == p.seed for _, seed in seen)               # one fixed seed per agent
+    busy = prompt.signal_line(p, "busy")
+    for messages, _ in seen:                                     # signal on every user turn
+        assert messages[-1]["role"] == "user" and messages[-1]["content"].endswith(busy)
+    # the invalid turn left no trace in the conversation the model sees next
+    last = seen[3][0]
+    assert sum(m["content"].startswith("You waited") for m in last if m["role"] == "user") == 1
+    assert not any(m["content"] == "garbage" for m in last)
+    assert rows[0]["correct"] is True or rows[0]["quality"] == "replica"
+
+
+def test_episode_is_identical_across_signal_cells_except_signal(monkeypatch):
+    _, seen_a1 = _episode(monkeypatch, ["A", "A"], cell="A1")
+    _, seen_a3 = _episode(monkeypatch, ["A", "A"], cell="A3")
+    busy = prompt.signal_line(dataset.profile(0), "busy")
+    for (m1, _), (m3, _) in zip(seen_a1, seen_a3):
+        assert m1[0] == m3[0]                                    # same system prompt
+        assert [x["content"] for x in m1[1:]] == [
+            x["content"].removesuffix("\n" + busy) for x in m3[1:]]
+
+
+def test_rendered_fingerprint_is_stable_and_covers_signal_text(monkeypatch):
+    h = prompt.rendered_sha256()
+    assert h == prompt.rendered_sha256()
+    monkeypatch.setitem(config.SIGNAL_LINES, "busy", "[gateway] {tool} is busy.")
+    assert prompt.rendered_sha256() != h
+
+
+def test_stage_a_refuses_without_a_frozen_prompt(monkeypatch):
+    monkeypatch.setattr(config, "FROZEN_PROMPT_SHA256", None)
+    monkeypatch.setattr("sys.argv", ["stage_a"])
+    with pytest.raises(SystemExit, match="refusing"):
+        stage_a.main()
