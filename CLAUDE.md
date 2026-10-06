@@ -158,8 +158,18 @@ Directory: `dataplane/`
   authenticated id); W3C `traceparent` is recorded (trace id + caller span) and forwarded
   unchanged — a trace is **not** a task. `initialize` and header-less calls (every experiment's
   load generator) take the **legacy path, unchanged**. Foreign browser `Origin` → 403
-  (`MCPQOS_ALLOWED_ORIGINS`). Not yet: Tasks extension (Phase 2B), `Mcp-Param-*` validation,
-  SSE responses.
+  (`MCPQOS_ALLOWED_ORIGINS`). Not yet: `Mcp-Param-*` validation, SSE responses.
+- **`tasks.py`** — MCP **Tasks extension** (`io.modelcontextprotocol/tasks`, SEP-2663),
+  **policy-neutral**: `MCPQOS_TASKS=off` (default — never materialize; identical to core) or
+  `always` (every opted-in modern `tools/call` → `resultType:"task"` handle; conformance mode).
+  A task is returned **only** if that request's `clientCapabilities.extensions` opts in. Its
+  execution runs the **same** `tools/call` hot path (WFQ + admission), so tasking changes result
+  delivery, never scheduling. `tasks/get` (inline result/error when terminal), `tasks/cancel`
+  (cooperative; releases the admission slot), `tasks/update` (rejected — the gateway never asks
+  for input); `Mcp-Name` must equal `taskId`. Task ids are 128-bit **bearer tokens** — there is no
+  authenticated identity to authorize against. In-memory, single-process, TTL
+  (`MCPQOS_TASK_TTL_MS`), bounded (`MCPQOS_MAX_TASKS`; full → synchronous). **No congestion-aware
+  tasking policy yet** — that is research, not plumbing.
 - **`scheduler.py`** — WFQ + per-backend admission. `_BackendGate` implements **start-time
   fair queuing (SFQ)**: virtual-time tags order requests by tier weight. **Critical fix
   (see the code comment ~line 84):** advance virtual time to the *starting* tag of the
