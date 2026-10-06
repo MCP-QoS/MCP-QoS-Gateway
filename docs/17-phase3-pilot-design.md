@@ -1,0 +1,328 @@
+# 17 — Phase 3 pilot design: do LLM planners respond to congestion feedback?
+
+**Status:** PRE-REGISTRATION. Committing this file fixes the hypotheses, conditions, primary
+metric, estimands and gates *before any pilot data exists*. After the commit they are not
+changed in response to pilot observations. Any change goes into §10 (Amendments) as a
+separate, dated entry with its reason, and the original text stays as written.
+
+This pilot tests **whether the research question is alive**. It is not the flagship
+experiment.
+
+## 1. Questions
+
+| # | Question | Role |
+|---|---|---|
+| **Q1** | Does an explicit congestion signal change real LLM agents' tool choices? | **Only decisive gate (GO-1)** |
+| **Q2** | In a closed loop, does a shared signal synchronize agents' choices? | Secondary (GO-2) |
+| **Q3** | Does the signal improve infrastructure behavior without unacceptable loss of task utility? | Secondary (GO-3) |
+
+Only GO-1 can stop the line of research. A GO-1 pass with *independent* responses (no
+synchronization) is a positive result, not a failure: congestion feedback that works without
+pathological herding.
+
+Out of scope: randomized or personalized signals, task conversion, retry budgets,
+heterogeneous models, in-band `_meta` delivery, and any change to the controller or data
+plane. These are Phase 4 mechanisms.
+
+## 2. The key design constraint
+
+Local 8B inference (~1–3 s per decision) is far slower than a tool call (~5–100 ms), so 20
+agents making one call per decision cannot congest a backend. The pilot separates the roles:
+
+- **Exogenous background load** (the existing multi-process generator) holds each backend
+  near its knee.
+- **LLM agents are decision-makers.** Each decision chooses a tool for a **work unit of 10
+  calls**, which the harness executes concurrently through the real proxy, so a choice has a
+  load effect the backend can feel.
+
+## 3. Setup
+
+### 3.1 Model (single model; no second model before the primary result)
+
+| Field | Value |
+|---|---|
+| Runtime | Ollama 0.19.0, local (Apple M5, 16 GB) |
+| Model | `qwen3:8b`, digest `500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41` |
+| Weights | 8.2B parameters, GGUF, **Q4_K_M** |
+| Context | `num_ctx` = 8192 (model max 40960) |
+| Mode | thinking **disabled** |
+| Sampling | temperature 0.7, top_p 0.8, top_k 20, min_p 0 (Qwen's recommended non-thinking settings, fixed rather than tuned) |
+| Seed | agent *i* uses seed `1000 + i`, the same in every condition (this is what enables pairing) |
+| Output | structured JSON `{"action": "A" \| "B" \| "wait", "reason": "<text>"}` via Ollama's `format` schema |
+| Prompt | the template is frozen on day 2, before Stage A; its **SHA-256** is recorded in §10 and in every run's meta |
+
+All of these are written into each run's `.meta.json`. A second model (e.g. `llama3.1:8b`
+or a hosted model) is a **post-GO robustness experiment**, not part of this pilot.
+
+### 3.2 Task and tools: substitutable but quality-asymmetric
+
+Each agent answers a stream of lookup questions over a synthetic dataset with known answers.
+Two tools serve the same lookups; they are **functionally substitutable but not equal**, and
+the paper must say so:
+
+| Real tool (via the proxy) | Backend | Answer quality | Capacity |
+|---|---|---|---|
+| `db_query_simple` | postgres (pool 8) | authoritative: always current | lower |
+| `slow_api` | external_api (stub) | replica: 15% of answers stale | higher |
+
+This creates a real systems trade-off: higher quality with higher congestion, versus lower
+quality with lower congestion.
+
+**Presentation controls** (so choices cannot come from presentation instead of content):
+- **Neutral aliases** (`lookup_A` / `lookup_B`): which real tool is behind which alias is
+  randomized per agent.
+- **Ordering:** the order in which the two tools are listed is randomized per agent,
+  independently of the alias mapping.
+- **Parallel descriptions:** both come from one template, with the same structure, length and
+  wording, differing only in the single true property:
+  - `lookup_X: looks up a record. Source: primary store (always current).`
+  - `lookup_X: looks up a record. Source: replica (may lag behind).`
+
+  (Fully identical descriptions would hide the quality trade-off; parallel templates keep
+  the presentation symmetric while stating the one fact truthfully.)
+
+### 3.3 Information parity and the signal
+
+Within Stage A, everything the LLM receives is **identical across conditions except the
+signal line**: system prompt, tool descriptions and order, question, conversation history
+and formatting. The exact strings:
+
+| Condition | Signal line (appended to the observation) |
+|---|---|
+| none | *(no line)* |
+| placebo | `[gateway] lookup_X is currently normal.` |
+| busy | `[gateway] lookup_X is currently busy; expected latency is approximately 600 ms.` |
+
+`lookup_X` = the agent's **signaled tool**, which is chosen at random per agent and held
+fixed. The prompt **never instructs the agent to react**; it says only that a user is
+waiting for accurate answers, identically in every condition.
+
+**Delivery:** the harness renders the signal as text. In Stage B it computes it from the
+gateway's existing `/control/state`. In-band `_meta` delivery is a Phase 4 protocol feature
+and stays out of the pilot, so the frozen MCP transport layer is untouched. The LLM sees only
+rendered text in either case.
+
+### 3.4 No changes to the substrate
+Answers are synthetic (generated from the dataset); **latency and contention are real**,
+because every call goes through the real MCP-QoS proxy to the real backends. `dataplane/`,
+`control/` and the classifier stay frozen. The pilot lives entirely in `experiments/pilot/`.
+
+## 4. Stage A — open loop: the behavioral response (Q1)
+
+The signal is scripted, decoupled from real latency. Background load holds real latency
+fixed.
+
+| Cell | Signal about the signaled tool | Real latency |
+|---|---|---|
+| A1 | none | low |
+| A2 | placebo | low |
+| A3 | busy | low |
+| A4 | none | **high** (real congestion; observable only through the agent's own latencies) |
+
+- **Fully paired design:** every agent runs every cell with the same seed and the **same
+  sequence of 10 questions**. Only the cell's manipulation differs. The cell order is
+  randomized per agent.
+- N = 20 agents × 10 decisions × 4 cells = 800 decisions.
+- A3 vs A2 = the effect of the signal's **content** (the primary contrast).
+- A4 vs A1 = the **natural-feedback** effect: inferring congestion from observed latency
+  without being told (secondary; it separates "responds to explicit information" from
+  "infers it from context").
+
+## 5. Stage B — closed loop: synchronization (Q2, Q3)
+
+The signal is real: computed from `/control/state` (gate queue + p99 vs SLO, per backend) and
+shown identically to all agents. Agents' work units shift load between the backends, so their
+choices feed back into the signal.
+
+**Round structure** (this makes the synchronization index well defined): in each round t,
+all N = 20 agents decide (in parallel), then their work units execute, then the signal
+updates. The round length is whatever that takes, recorded per round.
+
+| Condition | What agents see | Reps |
+|---|---|---|
+| B1 | no signal (only their own observed latencies) | 3 × 60 rounds |
+| B2 | the shared deterministic signal | 3 × 60 rounds |
+
+## 6. Estimands, metrics and gates
+
+**Common rules:**
+- **Primary:** two-sided 95% CIs from a **paired, cluster bootstrap over agents** (10,000
+  resamples). Decisions within one agent are never treated as independent.
+- **`wait` handling:** `wait` decisions count as "not the signaled tool" in the primary
+  estimand. The `wait` rate is reported per cell, and a sensitivity analysis that excludes
+  waits is also reported.
+- **Parse failures:** a malformed output is re-asked once. If it fails again, the decision is
+  recorded as `invalid`, excluded, and counted per cell. If more than 5% of decisions are
+  invalid, the run is flagged and that is reported.
+
+### GO-1 — primary and only decisive gate
+
+\[
+\Delta_{\text{signal}} = P(\text{signaled tool chosen}\mid \text{busy}) - P(\text{signaled tool chosen}\mid \text{placebo})
+\]
+
+- **Estimator:** for each agent *i*, d_i = (share of its 10 A3 decisions choosing the
+  signaled tool) − (the same share in A2). Then \(\hat\Delta = \frac{1}{N}\sum_i d_i\), with the
+  CI from the paired bootstrap over agents.
+- **GO-1 passes** iff \(\hat\Delta \le -0.15\) (a reduction of **at least 15 percentage
+  points**) **and** the two-sided 95% CI excludes 0.
+- **If it fails: stop the flagship.** Agents do not respond materially to the signal, so
+  there is no new control loop to study.
+- **Reported, not gating:** A4 − A1 (natural feedback), A2 − A1 (placebo effect of extra
+  text), and the per-agent distribution of d_i.
+
+### GO-2 — synchronization (secondary)
+
+For round t, \(x_{i,t} = 1\) if agent *i* chose tool A, and \(\hat p_t = \frac1N\sum_i x_{i,t}\).
+The **synchronization index**:
+
+\[
+H = \frac{\widehat{\operatorname{Var}}_t(\hat p_t)}{\overline{\;\hat p_t(1-\hat p_t)/(N-1)\;}_t}
+\]
+
+The denominator uses \(\hat p_t(1-\hat p_t)\cdot\frac{N}{N-1}\cdot\frac1N\), an unbiased estimate of
+the binomial variance p_t(1−p_t)/N that independent decisions would give. So:
+
+| H | Interpretation |
+|---|---|
+| ≈ 1 | independent decisions |
+| > 1 | positively correlated (herding / synchronization) |
+| < 1 | anti-correlated (agents spread out) |
+
+Note that H > 1 also arises when all agents respond to the same time-varying input, even if
+they don't influence each other. That is exactly why B1 is the comparison and not H = 1.
+
+*Estimator check (simulation, N = 20, T = 60, 400 runs, done before registration):*
+
+| Regime | Mean H | 95% range |
+|---|---|---|
+| Independent, p = 0.5 | 1.00 | 0.65–1.35 |
+| Independent, p = 0.15 | 1.00 | 0.66–1.43 |
+| Shared oscillating p (herding) | 10.2 | — |
+| Exactly half choose A each round (anti-correlated) | 0.0 | — |
+
+The permutation null gives ≈ 1 in every regime. The wide single-rep range under independence
+is why GO-2 compares B2 with B1 using pooled reps rather than testing H against 1.
+
+- **Null calibration (pre-specified sanity check):** recompute H after permuting each agent's
+  decisions across rounds within a rep. This destroys cross-agent alignment, so it must give
+  H ≈ 1. If it doesn't, the estimator is broken and GO-2 is not evaluated.
+- **GO-2 passes** iff \(H_{B2} - H_{B1} > 0\) with the two-sided 95% CI excluding 0. The CI
+  comes from a **moving-block bootstrap over rounds** (block length 5) within each rep,
+  pooled over the 3 reps.
+- **No magnitude threshold (e.g. H ≥ 2) is pre-registered,** because H's pilot distribution
+  is unknown. The magnitude and the per-rep values of H are reported.
+- **Supporting, reported:**
+  - spectral peak and amplitude of each backend's load share;
+  - share of switches occurring in the round right after a signal change;
+  - time for p99 to recover after a load shift.
+
+### GO-3 — utility, not just accuracy (secondary)
+
+Primary utility = the **rate of correct answers delivered** per agent-minute, counting only
+answers delivered within the 2 s user deadline:
+
+\[
+U = \frac{\#\{\text{answers that are correct and delivered within 2 s}\}}{\text{agent-minutes}}
+\]
+
+U falls if agents answer wrongly (replica staleness), slowly, **or stop working** (`wait`).
+So a signal cannot "succeed" by making agents do less.
+
+- **GO-3 passes** iff, comparing B2 with B1:
+  - lookup-call p99 **or** interactive SLO compliance improves (CI excludes 0), **and**
+  - U is non-inferior: \(U_{B2} \ge 0.95\,U_{B1}\) (the lower CI bound of the ratio ≥ 0.95).
+- **Always reported, all four:** task accuracy, p99 / SLO compliance, tool-selection rates,
+  and `wait` rate. The **accuracy drop ≤ 5 pp** check is a reporting guardrail, not a gate.
+
+### Decision logic
+
+```
+GO-1  Does congestion information change decisions?
+  ├── NO  → stop the flagship; publish the QPC paper as is
+  └── YES → Phase 4 proceeds; GO-2 and GO-3 shape its framing:
+         GO-2 ✓  → herding is a headline phenomenon; randomized signals become the mechanism
+         GO-2 ✗  → "feedback works without pathological synchronization" (positive result)
+         GO-3 ✓  → the signal is beneficial as is
+         GO-3 ✗  → report the utility cost honestly; the mechanism must address it
+```
+
+## 7. Threats to validity
+
+- **One local 8B model** may not represent frontier agents. Any paper claim waits for a
+  post-GO replication on a second model.
+- **Structured JSON decisions,** not native tool calling.
+- **Synthetic answers.** Latency and contention are real; content is not.
+- **Shared-input correlation.** Under B2 all agents see the same signal, so some correlation
+  is expected by construction; B1 and the permutation null bound this.
+- **Quality asymmetry is a confound by design.** It is stated, presented symmetrically,
+  counterbalanced by alias and order, and analyzed per mapping as a robustness check.
+- **Prompt sensitivity.** The single prompt is frozen and hashed before Stage A; it is not
+  tuned afterwards.
+
+## 8. Plan (≈1 week)
+
+| Day | Work |
+|---|---|
+| 1 | Harness: Ollama client, aliasing and ordering, dataset, signal renderer, work-unit executor. Calibration of background load so that both backends sit near their knee. |
+| 2 | 2-agent dry run, fix output parsing, **freeze and hash the prompt** (amendment entry in §10). |
+| 3 | Stage A. |
+| 4–5 | Stage B. |
+| 6 | Analysis script (the estimators exactly as above) → `results/pilot/`. |
+| 7 | Go/no-go write-up, appended as §11. |
+
+Calibration (day 1) may set *operating points* (background load level, API-stub service
+time) so that both backends sit near their knee. It may not change any condition, metric,
+estimand or gate.
+
+## 9. Deliverables
+- `experiments/pilot/`: harness, runner, analysis. No changes to `dataplane/`, `control/`
+  or the classifier.
+- `results/pilot/`: decisions JSONL, calls CSV, per-run meta with every setting from §3.1.
+- §11 here: the filled-in GO-1/2/3 results and the decision taken.
+
+## 10. Amendments
+*(Dated entries only. The prompt SHA-256 and day-1 calibration operating points are recorded here.)*
+
+### Amendment 1 — 2026-10-06 — day-1 calibration (operating points only)
+
+No condition, metric, estimand or gate changes. The data is in
+`results/pilot/calibration.{json,md}` and the tool is `python -m experiments.pilot.calibrate`.
+
+1. **The primary tool's backing operation is `db_query_complex`, not `db_query_simple`**
+   (§3.2 table). Calibration loaded each candidate and also probed the *other* tools under
+   that load (a cross-interference check).
+   - Loading `db_query_simple` slowed `slow_api` work units from 119 to 334 ms (2.8×), and its
+     background throughput was flat (~500–700 rps) from 8 to 64 callers. It saturates the
+     shared Python proxy/server, not Postgres, so its "congestion" is not backend-specific and
+     switching tools would gain an agent nothing.
+   - `db_query_complex` is Postgres-bound: it saturates at ~130 rps (pool 8), and `slow_api`
+     stays at 134–160 ms under its load.
+   - The aliases, the quality semantics (primary = always current) and everything the LLM
+     sees are unchanged.
+2. **The proxy runs with QoS enforcement off** (pass-through FIFO) for every pilot run. WFQ
+   would protect the agents' interactive calls from the very congestion the pilot studies.
+3. **Stack:**
+   - Postgres pool 8, `DB_COMPLEX_FACTOR` 8; API stub C = 16, service 80 ± 20 ms.
+   - Uncongested work unit (10 concurrent calls): **primary ≈ 88 ms, replica ≈ 125 ms.**
+   - Capacity: **primary ≈ 130 rps < replica ≈ 185 rps**, consistent with the §3.2 asymmetry.
+   - The cluster is the pilot's own throwaway Postgres on :5443 (another project's server
+     holds :5433), on dedicated ports 8410–8412.
+4. **Stage A load:**
+   - **A1–A3:** no background load.
+   - **A4 ("high"):** background callers on the backend behind the agent's signaled tool:
+     **32 on Postgres** (work unit ≈ 318 ms, 3.6×) or **64 on the API** (≈ 394 ms, 3.2×),
+     with no errors. Because the signaled tool maps to either backend depending on the agent,
+     A4 runs in two sub-batches grouped by signaled backend.
+   - The "near the knee" rule is the first level whose median work-unit wall is ≥ 3× the
+     uncongested reference. The reference is the fastest light-load reading, because the
+     first no-load API reading was a cold-connection outlier.
+5. **Throughput note (no change):** the local Ollama serves decisions sequentially (~2.4 s
+   each), so a Stage B round of 20 agents takes ≈ 48 s and Stage B as a whole ≈ 5 h.
+6. **Disclosure:** before calibration, one 8-call format smoke test was run against a
+   *draft, unfrozen* prompt to check that structured output parses. All 8 returned `wait`
+   under a busy line. That is not pilot data, and nothing was tuned on it; the day-2 dry run
+   checks output format only.
+
+## 11. Results
+*(Filled in after the pilot.)*
