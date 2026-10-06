@@ -41,11 +41,15 @@ META_SERVER_INFO = "io.modelcontextprotocol/serverInfo"
 INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
+INTERNAL_ERROR = -32603
 HEADER_MISMATCH = -32020
+MISSING_REQUIRED_CLIENT_CAPABILITY = -32021
 UNSUPPORTED_PROTOCOL_VERSION = -32022
 
-# Methods whose target is mirrored into `Mcp-Name`, and the body field it mirrors.
-NAME_FIELD = {"tools/call": "name", "prompts/get": "name", "resources/read": "uri"}
+# Methods whose target is mirrored into `Mcp-Name`, and the body field it mirrors. The Tasks
+# extension (SEP-2663) mirrors `params.taskId` so intermediaries can route by task.
+NAME_FIELD = {"tools/call": "name", "prompts/get": "name", "resources/read": "uri",
+              "tasks/get": "taskId", "tasks/update": "taskId", "tasks/cancel": "taskId"}
 
 _SENTINEL = re.compile(r"^=\?base64\?(.*)\?=$", re.DOTALL)
 _TRACEPARENT = re.compile(r"^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
