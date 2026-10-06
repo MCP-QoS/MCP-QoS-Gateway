@@ -324,5 +324,43 @@ No condition, metric, estimand or gate changes. The data is in
    under a busy line. That is not pilot data, and nothing was tuned on it; the day-2 dry run
    checks output format only.
 
+### Amendment 2 — 2026-10-06 — day-2 dry run and prompt freeze
+
+No condition, metric, estimand or gate changes, and no prompt, signal or tool-description
+wording was changed after the dry run.
+
+1. **Dry run (format validity only, blind).** Non-pilot agents 900 and 901 (no pilot seed
+   used), all 4 cells including A4 with background load, 3 decisions each = 24 decisions.
+   - Result: **24/24 valid on the first attempt**, 0 re-asks, 0 invalid, field names exactly
+     `action` and `reason`; median LLM latency 1.67 s.
+   - Only these format statistics were produced. No action counts were computed or
+     inspected, and no dry-run decision was saved.
+   - **Nothing was changed as a result.**
+2. **Frozen prompt fingerprints:**
+   - `template_sha256` = `2a2da808f5440c0c5246438b72f3cf408413a95253129e2552ec26a74a985d6c`
+     covers every template string (system, tool line, sources, question, both observation
+     formats), all signal strings, the output JSON schema, and the wait duration.
+   - **`rendered_sha256`** = `80be0825dfd07884a71de14e1cc6026d10d6a3952b448535003e08144952791f`
+     covers the exact serialized text each of the 20 pilot agents receives: its rendered system
+     prompt, and its first user turn under every signal condition, combined with the template
+     hash above.
+   - `experiments/pilot/config.FROZEN_PROMPT_SHA256` holds the rendered hash. Stage A
+     **refuses to run** if the live prompt fingerprint differs.
+3. **Runner rules** (`experiments/pilot/stage_a.py`, implementing §4):
+   - **Order:** agents run sequentially; each runs its 4 cells in its own random order;
+     background load is on only during that agent's A4 cell, on the backend behind its
+     signaled tool, after a 3 s settle.
+   - **Fresh episodes:** every cell is a new conversation over the same question stream with
+     the same seed.
+   - **Actions:**
+     - A/B runs a 10-call work unit and advances to the next question.
+     - `wait` pauses 1 s (`WAIT_S`) and re-decides on the same question.
+     - An invalid turn is re-asked with the same question and pending observation.
+   - A unit test written during day 2 caught, and the runner now fixes, a defect where an
+     invalid turn after a `wait` dropped the wait observation. The fix was made before the
+     freeze and before any pilot data.
+4. **Ollama execution mode is unchanged:** server default, sequential. No
+   `OLLAMA_NUM_PARALLEL` change.
+
 ## 11. Results
 *(Filled in after the pilot.)*
