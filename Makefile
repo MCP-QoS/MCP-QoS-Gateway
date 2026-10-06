@@ -5,7 +5,7 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 e11 e12 e13 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper handbook latex test
+.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 e11 e12 e13 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper novelty handbook latex test
 
 # ---- Paper artifacts (regenerate figures + stats tables from saved results/) --------
 # figures -> paper/figures/*.{pdf,png} ; stats -> paper/tables/evaluation.md
@@ -25,6 +25,12 @@ stats-all:
 	.venv/bin/python -m experiments.repeat --exp e12 --aggregate-only
 	.venv/bin/python -m experiments.repeat --exp e15 --aggregate-only
 	@echo "All across-rep tables written to paper/tables/reps_*.md"
+
+# ---- Novelty sweep (reproducible arXiv related-work re-run before submission) ----
+# Replays the frozen query set from scripts/arxiv_sweep.py -> results/arxiv_sweep.csv.
+novelty:
+	.venv/bin/python scripts/arxiv_sweep.py
+	@echo "Novelty sweep written to results/arxiv_sweep.csv — see docs/16-novelty-audit.md"
 
 # ---- LaTeX paper (compile main.tex with tectonic, two passes for cross-references) ----
 latex: paper

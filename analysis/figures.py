@@ -23,7 +23,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from analysis.stats import percentile_ci, mann_whitney, cliffs_delta, stars
+from analysis.stats import percentile_ci, mean_t_ci, mann_whitney, cliffs_delta, stars
 
 # ── House style (single-column paper figures) ───────────────────────────────────
 
@@ -573,14 +573,37 @@ def fig_latency_cdf(res: str, out: str):
     _save(fig, out, "f2_latency_cdf")
 
 
+def _e7_rep_p99s(res: str, regimes: list[str], policies: list[str]) -> dict:
+    """Per-rep interactive p99 from results/reps/e7/rep*/ metas — the same post-warmup
+    scalar experiments.repeat aggregates into paper/tables/reps_e7.md. {} when no reps."""
+    out: dict = {}
+    for rd in sorted(glob.glob(os.path.join(res, "reps", "e7", "rep*"))):
+        for rg in regimes:
+            for pol in policies:
+                mp = os.path.join(rd, f"e7_{rg}_{pol}.meta.json")
+                if not os.path.exists(mp):
+                    continue
+                p99 = (json.load(open(mp)).get("per_tier", {}).get("interactive") or {}).get("p99")
+                if p99 is not None:
+                    out.setdefault(rg, {}).setdefault(pol, []).append(float(p99))
+    return out
+
+
 def fig_qpc_vs_static(res: str, out: str):
     """F6 (headline) — interactive p99 per policy across two backend regimes, vs the SLO.
 
-    Uses the measured (post-warmup) window from each run's meta, exactly like the G4 gate —
-    otherwise the adaptive controller's initial capacity-probing transient inflates its p99.
+    Preferred source: the multi-rep runs (results/reps/e7) — bar = mean of the per-rep p99,
+    error bar = Student-t 95% CI over reps, matching paper/tables/reps_e7.md. Falls back to
+    the single top-level run (bootstrap CI on its p99) when no reps exist. Either way it uses
+    the measured (post-warmup) window, exactly like the G4 gate — otherwise the adaptive
+    controller's initial capacity-probing transient inflates its p99.
     """
     regimes = ["cliff", "mismatch"]
     policies = ["baseline", "static4", "static8", "qpc"]
+    reps = _e7_rep_p99s(res, regimes, policies)
+    if reps:
+        _fig_qpc_vs_static_reps(reps, regimes, policies, out)
+        return
     have = {rg: {} for rg in regimes}
     for rg in regimes:
         for pol in policies:
@@ -615,6 +638,30 @@ def fig_qpc_vs_static(res: str, out: str):
     ax.set_xticks(x); ax.set_xticklabels(["Cliff regime\n(pool=8)", "Mismatch regime\n(pool=1)"])
     ax.set_ylabel("interactive p99 latency (ms)")
     ax.set_title("QPC vs static placement — interactive SLO protection (E7 / G4)")
+    ax.legend(ncol=2, loc="upper left")
+    _save(fig, out, "f6_qpc_vs_static")
+
+
+def _fig_qpc_vs_static_reps(reps: dict, regimes: list[str], policies: list[str], out: str):
+    fig, ax = plt.subplots(figsize=(4.6, 2.7))
+    width = 0.19
+    x = np.arange(len(regimes))
+    n_reps = max(len(v) for rg in reps.values() for v in rg.values())
+    for i, pol in enumerate(policies):
+        vals, los, his = [], [], []
+        for rg in regimes:
+            xs = reps.get(rg, {}).get(pol, [])
+            if not xs:
+                vals.append(0); los.append(0); his.append(0); continue
+            mu, lo, hi = mean_t_ci(xs)
+            vals.append(mu); los.append(mu - lo); his.append(hi - mu)
+        ax.bar(x + (i - 1.5) * width, vals, width, yerr=[los, his], capsize=2,
+               color=C[pol], label=POLICY_LABEL[pol], error_kw={"lw": 0.8})
+    ax.axhline(SLO_MS["interactive"], ls="--", lw=1.2, color=C["slo"])
+    ax.text(len(regimes) - 0.5, SLO_MS["interactive"] * 1.03, "SLO 150 ms", fontsize=7, color=C["slo"], ha="right")
+    ax.set_xticks(x); ax.set_xticklabels(["Cliff regime\n(pool=8)", "Mismatch regime\n(pool=1)"])
+    ax.set_ylabel("interactive p99 latency (ms)")
+    ax.set_title(f"QPC vs static placement (E7 / G4) — mean ± 95% CI, {n_reps} reps")
     ax.legend(ncol=2, loc="upper left")
     _save(fig, out, "f6_qpc_vs_static")
 

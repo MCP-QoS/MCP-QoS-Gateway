@@ -14,7 +14,7 @@ Capacity identification (step 3) is deliberately separated from optimization (st
 a backend's effective concurrency is UNIDENTIFIABLE from one operating point — an
 over-admitted saturated station satisfies the utilization law c = X*S_obs degenerately
 at c = cap, because its internal queue inflates S_obs by exactly cap/c_real. So the
-controller PROBES: while a backend is saturated it steps the cap down (halving); a
+controller PROBES: while a backend is saturated it steps the cap down (cap // 4); a
 work-conserving station keeps throughput X flat while cap >= c_real and X collapses
 once cap < c_real, so the smallest cap with undiminished X (estimator's X(cap) table)
 IS the effective capacity, and the probe settles there. Unsaturated backends get the
@@ -210,7 +210,8 @@ def _save_probe_state(probes: dict[str, _Probe], est: Estimator) -> None:
 
 def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int,
         duration: float, log_path: str, window_s: float, fallback_after: int = 5,
-        explore_weights: bool = False) -> None:
+        explore_weights: bool = False, warm_start: bool = True,
+        apply_model_caps: bool = False) -> None:
     est = Estimator()
     os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
     log = open(log_path, "a", buffering=1)
@@ -226,8 +227,10 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
     intervals_since_save = 0
     t_end = time.time() + duration if duration > 0 else float("inf")
 
-    # Warm start: load persisted probe state if available and recent.
-    saved = _load_probe_state()
+    # Warm start: load persisted probe state if available and recent. Experiments disable
+    # it (--no-warm-start) so a run never inherits a previous run's identification — that
+    # would both couple reps and give the probe the foreknowledge the evaluation denies it.
+    saved = _load_probe_state() if warm_start else None
     if saved is not None:
         for name, p_data in saved["probes"].items():
             probe = _Probe(budget_cap, dwell)
@@ -322,7 +325,13 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
 
             # The probe OWNS the admission caps — during the sweep AND after it settles (a
             # freshly-settled cap must be pushed, else the last probed level stays applied).
+            # The model-driven cap search above is LOGGED ("proposal") but, by default, not
+            # actuated: every published QPC result was produced with probe-owned caps.
+            # --apply-model-caps opts in to actuating the optimizer's caps once settled.
             caps = dict(probe_caps)
+            if apply_model_caps and probe_settled:
+                caps.update({b: int(c) for b, c in sol.config.caps.items() if b in caps})
+                record["model_caps_applied"] = True
 
             j_now, _ = optimizer.score(est, qos_enabled, weights, caps)
             record["incumbent_objective"] = round(j_now, 4)
@@ -352,12 +361,13 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
             log.write(json.dumps(record) + "\n")
             # Periodically persist probe state for warm start on next incarnation.
             intervals_since_save += 1
-            if intervals_since_save >= _SAVE_EVERY:
+            if warm_start and intervals_since_save >= _SAVE_EVERY:
                 _save_probe_state(probes, est)
                 intervals_since_save = 0
             time.sleep(max(0.0, interval - (time.time() - t0)))
     # Save on exit so the next controller can warm-start from the last settled state.
-    _save_probe_state(probes, est)
+    if warm_start:
+        _save_probe_state(probes, est)
     log.close()
 
 
@@ -375,9 +385,15 @@ def main() -> None:
     p.add_argument("--log", default="results/qpc_log.jsonl")
     p.add_argument("--explore-weights", action="store_true",
                    help="also search weight presets (experimental; see optimizer note)")
+    p.add_argument("--no-warm-start", action="store_true",
+                   help="neither load nor save persisted probe state (use for experiments)")
+    p.add_argument("--apply-model-caps", action="store_true",
+                   help="actuate the optimizer's model-chosen caps once the probe settles "
+                        "(default: probe-owned caps, as in all published results)")
     a = p.parse_args()
     run(a.proxy, a.interval, a.epsilon, a.dwell, a.budget_cap, a.duration, a.log, a.window,
-        explore_weights=a.explore_weights)
+        explore_weights=a.explore_weights, warm_start=not a.no_warm_start,
+        apply_model_caps=a.apply_model_caps)
 
 
 if __name__ == "__main__":

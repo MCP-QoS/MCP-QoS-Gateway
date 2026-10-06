@@ -100,7 +100,7 @@ unless `TRUST_ENABLED`.
 ## Tests
 
 `tests/test_trust.py` (19 cases) covers the scanner, risk scorer, registry, scorecard, and
-policy matrix — pure and offline. CI runs them in the `trust-tests` job.
+policy matrix — pure and offline. CI runs them, with every other unit test, in the `tests` job.
 
 ## Limitations & next steps
 

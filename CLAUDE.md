@@ -146,6 +146,20 @@ Directory: `dataplane/`
   (`qos_enabled`, WFQ `weights`, per-backend `caps`) and reports `GET /control/state`
   (per-tier rate/p50/p95/p99, per-backend rate/service/queue, gate occupancy, mix). Baseline
   = `qos_enabled=0` (pass-through FIFO); QoS = `qos_enabled=1` (classify → WFQ → admission).
+- **`mcp_protocol.py`** — MCP **2026-07-28** wire protocol: per-request `MCPRequestContext` +
+  Streamable-HTTP server validation. The proxy is **dual-era**: a request declaring the modern
+  revision (`_meta["io.modelcontextprotocol/protocolVersion"]` / `MCP-Protocol-Version`) is
+  served **statelessly** (no `initialize`, no `Mcp-Session-Id` read/minted/echoed); it must carry
+  `MCP-Protocol-Version` == `_meta` version, `Mcp-Method` == `method`, `Mcp-Name` ==
+  `params.name|uri` (base64 sentinel decoded) and `_meta` `clientCapabilities` — else **400** with
+  `-32020` HeaderMismatch / `-32602` / `-32022` (lists supported versions). Implements
+  `server/discover`; adds `resultType` + result `_meta.serverInfo`; `tools/list` gets
+  `ttlMs`/`cacheScope`. `_meta.clientInfo` is **self-reported** (`reported_client`, never an
+  authenticated id); W3C `traceparent` is recorded (trace id + caller span) and forwarded
+  unchanged — a trace is **not** a task. `initialize` and header-less calls (every experiment's
+  load generator) take the **legacy path, unchanged**. Foreign browser `Origin` → 403
+  (`MCPQOS_ALLOWED_ORIGINS`). Not yet: Tasks extension (Phase 2B), `Mcp-Param-*` validation,
+  SSE responses.
 - **`scheduler.py`** — WFQ + per-backend admission. `_BackendGate` implements **start-time
   fair queuing (SFQ)**: virtual-time tags order requests by tier weight. **Critical fix
   (see the code comment ~line 84):** advance virtual time to the *starting* tag of the
@@ -180,12 +194,15 @@ Directory: `control/`
     guaranteed in O(D·log(C_budget/c*)) steps (Proposition 1, paper §4.5).
   - **Regime-change & capacity-shift detection**: clears the stale `X(cap)` table and
     re-identifies when arrival rate change-points (z-score) or a settled-cap throughput drop
-    (3 consecutive intervals > 30%) are seen. This is what makes E9 (shift) work.
+    (deviation > `QOS_SHIFT_RATIO`=40% from the settled anchor for `QOS_SHIFT_STREAK`=5
+    consecutive intervals) are seen. This is what makes E9 (shift) work.
   - **Persistent warm start**: saves probe state + `X(cap)` table to `~/.mcpqos/probe_state.json`
     every 5 intervals. On restart, loads saved state if <5 min old, so the probe warm-starts
     from the last identified cap rather than descending from the full budget (paper limitation #7).
     State file is deleted on regime change to prevent loading stale data. Configurable via
     `QOS_PROBE_SAVE_EVERY`, `QOS_PROBE_MAX_STATE_AGE`, `MCPQOS_STATE_DIR` env vars.
+    **Every experiment harness passes `--no-warm-start`** (no load, no save) so reps stay
+    independent and the probe never inherits foreknowledge; only the lab uses warm start.
   - **Safe fallback**: re-applies the last-known-good config after 5 missed telemetry windows.
   - Writes one JSON line per interval to `results/qpc_lab.jsonl` (the lab reads its tail).
 - **`estimator.py`** — online EWMA: per-tier rate/demand/p99/tail-ratio/ok-frac; per-backend
@@ -197,10 +214,12 @@ Directory: `control/`
   book: **interactive p99 ≤ 150 ms @ 99% (v=1.0)**, **batch ≤ 500 ms @ 95% (v=0.6)**,
   **background ≤ 2000 ms @ 50% (v=0.2)**. Searches `qos_on/off × weight presets` via WFQ
   water-filling. `search_caps=True` (model-driven cap search) uses the multi-class closed-network
-  model to predict per-backend optimal caps.
+  model to predict per-backend optimal caps — **these are logged as the `proposal`, not
+  actuated**: the probe owns the caps in every published result. `--apply-model-caps` opts in
+  to actuating them once the probe settles (unevaluated).
 - **`qnetwork_model.py`** — exact load-dependent MVA; predicts R(N)/X(N)/U(N) and the knee
-  `N* = c·(1+Z/S)`. Validated in G3/G5. **Multi-class extension** (Tier 2.1): Reiser-Lavenberg
-  MVA for K tiers sharing a backend with per-tier populations, think times, and service demands.
+  `N* = c·(1+Z/S)`. Validated in G3/G5. **Multi-class extension** (Tier 2.1): approximate
+  (iterative fixed-point, not exact) Reiser-Lavenberg-style MVA for K tiers sharing a backend with per-tier populations, think times, and service demands.
   Uniform-demand fast path collapses to single-class; non-uniform demands use iterative
   fixed-point MVA (converges <10 iterations for K=3).
 
@@ -254,15 +273,19 @@ All numbers are regenerated from `results/*.csv` by the paper pipeline (§10). M
 5.5% (engine sanity 0.6%). **Scale (sim, to 2000 agents):** baseline interactive compliance
 collapses to ~40%; QoS stays ~100%.
 
-**E7 — interactive p99 (post-warmup), objective J (max 1.8):**
+**E7 — interactive p99 / compliance / objective J (max 1.8), post-warmup, mean ± Student-t 95% CI
+over 5 randomized-order reps** (`paper/tables/reps_e7.md`; F6 plots the same data):
 
 | Regime | Baseline | Static c=4 | Static c=8 | QPC |
 |---|---|---|---|---|
-| **Cliff** (pool=8) | 1305 ms, 37% ✗, J=1.09 | 86 ms, 100% ✓, J=1.80 | 82 ms, 100% ✓, J=1.80 | 124 ms, 99.5% ✓, J=1.79 |
-| **Mismatch** (pool=1) | 1847 ms, 28% ✗, J=0.96 | 142 ms, 100% ✓, J=1.77 | **189 ms, 92.4% ✗**, J=1.70 | 74 ms, 100% ✓, J=1.71 |
+| **Cliff** (pool=8) | 1170±225 ms, 41% ✗, J=1.14 | 88±11 ms, 100% ✓, J=1.80 | 99±24 ms, 99.9% ✓, J=1.80 | 86±12 ms, 100% ✓, J=1.77 |
+| **Mismatch** (pool=1) | 1790±390 ms, 28% ✗, J=0.92 | 129±10 ms, 99.8% ✓, J=1.74 | **194±20 ms, 92.3% ✗**, J=1.68 | 73±3 ms, 100% ✓, J=1.74 |
+
+(An earlier single run — 124/189 ms, 92.4% — is what `main.tex` still quotes; the
+top-level `results/e7_*` files are a *later* single run and match neither. Cite the reps.)
 
 Reading it honestly: baseline fails catastrophically in both regimes. The *natural* fixed
-cap (c=8, matching the pool) meets the SLO in cliff but **fails in mismatch (92.4%)**. QPC
+cap (c=8, matching the pool) meets the SLO in cliff but **fails in mismatch (92.3%)**. QPC
 identifies concurrency online and holds the SLO in **both** without regime-specific tuning.
 (A conservative fixed c=4 also passes here — the point is QPC *discovers* the cap rather than
 relying on a lucky fixed guess.)
@@ -350,7 +373,10 @@ numbers. `make paper` rebuilds it all. The full LaTeX paper is at `paper/tex/mai
   (Postgres + free ports); the *aggregate* phase runs anywhere.
 
 `make figures` / `make stats` / `make paper` / `make latex` / `make test` / `make stats-all`
-are the entry points. Deps: numpy, scipy, matplotlib (in `requirements.txt`).
+are the entry points. Deps: numpy, scipy, matplotlib (in `requirements.txt`). The novelty trail
+lives in **`docs/16-novelty-audit.md`** (full 10-level audit, stress-tests, rejected claims,
+defended statement) + **`scripts/arxiv_sweep.py`** (reproducible arXiv sweep → `results/arxiv_sweep.csv`);
+re-run both right before submission — the agent-QoS space moves monthly.
 
 ---
 
@@ -370,7 +396,7 @@ scripts/          smoke_test.py, validate_model.sh (G3), validate_sim.sh (G5), r
 trust/            trust engine, registry, policies, scanners, attestation, upstreams, assignments, guard
 results/          measured CSVs + .meta.json + JSONL traces + qpc decision logs + reps/ (multi-rep)
 paper/            tex/ (main.tex + refs.bib + figs/), figures/ (generated PDF+PNG), tables/ (generated evaluation.md)
-docs/             01-overview … 13-research-lab, glossary (the written design docs)
+docs/             01-overview … 15-trust-and-security, 16-novelty-audit, glossary (the written design docs)
 deploy/           Dockerfile
 MCP-QoS_Implementation_Plan.md   the full P0–P8 / G0–G7 plan + figure manifest F1–F13
 Makefile          all dev/experiment/paper targets
@@ -401,6 +427,7 @@ make paper                        # → paper/figures/*.{pdf,png} + paper/tables
 make latex                        # → paper/tex/main.pdf (tectonic, 2 passes)
 make test                         # → 173 unit tests (classifier, scheduler, estimator, qnetwork, trust, optimizer, probe)
 make stats-all                    # → across-rep tables for E7/E9/E12/E15
+make novelty                      # → re-runs the arXiv related-work sweep (scripts/arxiv_sweep.py)
 python -m experiments.repeat --exp e7 --reps 5     # multi-rep stats (needs testbed)
 python -m experiments.repeat --exp e9 --reps 5
 python -m experiments.repeat --exp e12 --reps 3

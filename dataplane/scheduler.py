@@ -91,8 +91,27 @@ class _BackendGate:
             fut: asyncio.Future = loop.create_future()
             heapq.heappush(self._waiters, (finish, next(self._seq), fut, start))
         t0 = loop.time()
-        await fut  # released to us when a slot is handed over (slot count unchanged)
+        try:
+            await fut  # released to us when a slot is handed over (slot count unchanged)
+        except asyncio.CancelledError:
+            # Cancelled after the slot was already handed to us (future resolved, task not
+            # yet resumed): we own a slot nobody will release, so give it back. A waiter
+            # cancelled while still queued owns nothing; release() skips its future.
+            if fut.done() and not fut.cancelled():
+                await self.release()
+            raise
         return loop.time() - t0
+
+    def _pop_live_waiter(self) -> asyncio.Future | None:
+        """Pop the highest-priority waiter that is still waiting, discarding cancelled ones.
+        Must be called with the lock held."""
+        while self._waiters:
+            _finish, _seq, fut, start = heapq.heappop(self._waiters)
+            if fut.done():
+                continue  # cancelled while queued: it never held a slot
+            self._vtime = max(self._vtime, start)   # served request's start tag
+            return fut
+        return None
 
     async def release(self) -> None:
         async with self._lock:
@@ -101,11 +120,9 @@ class _BackendGate:
             if self.in_flight > self.capacity:
                 self.in_flight = max(0, self.in_flight - 1)
                 return
-            if self._waiters:
-                _finish, _seq, fut, start = heapq.heappop(self._waiters)
-                self._vtime = max(self._vtime, start)   # served request's start tag
-                if not fut.done():
-                    fut.set_result(None)  # hand the slot directly to the highest-priority waiter
+            fut = self._pop_live_waiter()
+            if fut is not None:
+                fut.set_result(None)  # hand the slot directly to the highest-priority waiter
                 return
             self.in_flight = max(0, self.in_flight - 1)
 
@@ -114,12 +131,12 @@ class _BackendGate:
         immediately (in WFQ order); decreases drain naturally as in-flight calls finish."""
         async with self._lock:
             self.capacity = max(1, int(capacity))
-            while self.in_flight < self.capacity and self._waiters:
-                _finish, _seq, fut, start = heapq.heappop(self._waiters)
-                self._vtime = max(self._vtime, start)
+            while self.in_flight < self.capacity:
+                fut = self._pop_live_waiter()
+                if fut is None:
+                    break
                 self.in_flight += 1
-                if not fut.done():
-                    fut.set_result(None)
+                fut.set_result(None)
 
 
 class WFQAdmission:

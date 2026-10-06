@@ -175,7 +175,8 @@ def run_one(args) -> None:
             client.post(f"{base}/control/config", json=POLICIES["qos"])
             controller = subprocess.Popen(
                 [sys.executable, "-m", "control.qpc_controller", "--proxy", base,
-                 "--interval", "1.0", "--dwell", "4", "--log", "results/qpc_log_e11.jsonl"],
+                 "--interval", "1.0", "--dwell", "4", "--log", "results/qpc_log_e11.jsonl",
+                 "--no-warm-start"],
                 env={**os.environ, "PYTHONPATH": os.getcwd()})
         else:
             client.post(f"{base}/control/config", json=POLICIES[args.policy])

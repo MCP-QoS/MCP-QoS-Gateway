@@ -1,5 +1,101 @@
 # Changelog
 
+## Phase 5 — MCP 2026-07-28 core, dual-era proxy (2026-10-06)
+
+Protocol migration only: the QoS algorithm (classifier, scheduler, admission, controller,
+estimator, optimizer) is byte-identical to Phase 4.
+
+### New
+- **`dataplane/mcp_protocol.py`** — `MCPRequestContext` + server validation for the stateless
+  2026-07-28 revision: `MCP-Protocol-Version`/`Mcp-Method`/`Mcp-Name` must match the body
+  (`-32020`), required `_meta` fields (`-32602`), version negotiation (`-32022`), base64-sentinel
+  header decoding, W3C `traceparent` parsing, Origin guard.
+- **`/mcp` is dual-era** — modern requests are served statelessly (no session read, minted or
+  echoed; `server/discover`; `resultType` + `serverInfo` added; cacheable `tools/list`); the
+  legacy `initialize`/session path and header-less calls are unchanged.
+- **Trace rows** gain `protocol_era`, `protocol_version`, `trace_id`, `parent_span_id`,
+  `reported_client` (additive; legacy rows carry `legacy` + nulls).
+- **`tests/test_mcp_protocol.py`** — 37 tests: stateless/sequential/concurrent/restart,
+  header-body mismatches, `_meta` validation, discover, clientInfo, traceparent, legacy + mixed
+  eras, QoS path parity. 219 tests total.
+
+### Honesty fixes
+- Agent identity is documented as **self-reported** everywhere (`X-Agent-Name`,
+  `clientInfo.name`); comments claiming bindings stop self-promotion now state the caveat.
+
+### Deferred
+- Tasks extension (Phase 2B), `Mcp-Param-*` validation, SSE response streams.
+
+## Phase 4 — Substrate fixes + canonical results (2026-10-06)
+
+Correctness and reproducibility fixes. The default QPC policy is unchanged, so every saved
+result remains a valid baseline.
+
+### Fixed
+- **`dataplane/scheduler.py`** — cancelled waiters no longer leak admission slots (skipped on
+  release / `set_capacity`; a waiter cancelled after hand-over returns its slot).
+- **`dataplane/proxy.py`** — upstream failures (timeout/connect/decode) are recorded in the
+  telemetry window and trace as `ok=False` and returned as a JSON-RPC error (502) instead of an
+  unrecorded bare 500.
+- **`control/qpc_controller.py`** — `--no-warm-start` (no load/save of persisted probe state),
+  passed by every experiment harness (E7/E9/E11/E14/E15) so reps are independent.
+  `--apply-model-caps` opts in to actuating the optimizer's caps (default: logged only, as in all
+  published results).
+- **`experiments/e9_shift.py`** — run config saved as `phase1_s`/`phase2_s`; it was being
+  overwritten by the phase statistics (duplicate dict keys).
+
+### Canonical results
+- **F6** and **`paper/tables/evaluation.md`** (E7) now come from the 5-rep runs in `results/reps/e7`
+  (mean ± Student-t 95% CI), matching `reps_e7.md`. Interpretation numbers are computed, not typed.
+- **`results/`** small artifacts (CSV, `.meta.json`, `.json`, `.md`; ~33 MB) are now versioned;
+  raw traces (`*.jsonl`) stay out.
+- **README / CLAUDE.md** — E7 table corrected to the rep data. README previously claimed every
+  static config fails in mismatch; static c=4 passes (99.8%).
+
+### CI / tests
+- CI runs the full unit suite (was `test_trust.py` only). +9 tests (scheduler cancellation,
+  proxy failure accounting, warm-start opt-out): 182 total.
+
+## Phase 3 — Novelty Audit (2026-08-08)
+
+### New Files
+- **`docs/16-novelty-audit.md`** — Full 10-level novelty audit report: search scope + exact queries,
+  neighbour inventory, systems×features matrix, GitHub/products/patents/citation sweeps, top-10
+  closest with one-line deltas, per-contribution stress-tests, rejected-claims registry, defended
+  novelty statement, and pre-submission action list. Verdict: novelty survives; strongest single-axis
+  prior art = RSVP/MBAC probing + US20080301696A1 (2008) black-box capacity estimation (flagged for
+  the paper's Related Work).
+- **`scripts/arxiv_sweep.py`** — Reproducible arXiv related-work sweep: 10 frozen phrase-quoted
+  queries, 2024-01-01 → today, `cat:cs.*` filters, rate-limit/5xx backoff. **Merges** into
+  `results/arxiv_sweep.csv` (deduped by arXiv id per query — re-runs never clobber prior hits).
+- **`results/arxiv_sweep.csv`** — 224 unique hits on record after the 2026-08-08 pass.
+
+### Modified Files
+- **`Makefile`** — Added `novelty` target (re-runs the sweep; points to `docs/16`).
+
+### Audit findings recorded (for the paper, flagged not edited)
+- New neighbours to cite: PASTE (arXiv:2603.18897, MSR speculative tool execution + LLM/tool
+  co-scheduling), INFRAMIND (2606.11440), Scheduling-the-Unschedulable (2604.06970, black-box LLM
+  API scheduling w/ admission), SpecBox (2607.23933), cloud-scale MCP gateway (2607.15593),
+  Execution Envelopes (2605.08267).
+- Products (Kong/Envoy/Cloudflare/Solo/Microsoft gateways) all do static limits or reactive circuit
+  breaking — none does online capacity identification or QoS placement.
+- Forward citation closure of HiveMind/AgentRM/CONCUR is entirely at the inference/agent-OS layer.
+
+### Red-team (Level 10) — hostile verdict (2026-08-08)
+- **`docs/16-novelty-audit.md` §12** — Completed the red-team from PENDING to a hostile verdict.
+  Four adversarial reviewers (classical / adaptive-concurrency / modern agent-MCP / products-patents-GitHub),
+  primary sources only. Verdict: **no invalidating hit**; strongest attacks = US20080301696A1 (2008,
+  closest single-axis prior art, pre-empted), Envoy MCP-filter + adaptive-concurrency composability
+  (reframes claim to "first shipped as a unitary system"), per-pillar patents (US7792025, EP4036729B1,
+  US8869148B2). Key evidence: **HiveMind §6 explicitly rejects probing** ("we do not implement slow
+  start … or fast recovery"); Netflix/Envoy reactive limiters converge a *limit*, not a *capacity*.
+  Three overreaches trimmed (probing is classical; reactive ≠ identifier; HiveMind is a decoy).
+- **`docs/16-novelty-audit.md` §13** — Defended statement reworded to "first system to ship as a
+  unitary controller…" (consistent with the red-team reframing).
+- **`docs/16-novelty-audit.md` §14** — Action list updated with the §12 citation set and red-team
+  completion marker.
+
 ## Phase 2 — Trust Adversarial Eval, Convergence Proof, Discussion (2025-07-19)
 
 ### New Files

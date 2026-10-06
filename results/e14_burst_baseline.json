@@ -1,0 +1,21 @@
+{
+  "policy": "baseline",
+  "burst_bg": 40,
+  "burst_window_s": [
+    15.0,
+    27.0
+  ],
+  "duration_s": 40.0,
+  "interactive_in_burst": {
+    "n": 100,
+    "p99": 1244.7,
+    "p50": 115.9,
+    "compliance": 0.57
+  },
+  "interactive_out_burst": {
+    "n": 322,
+    "p99": 79.6,
+    "p50": 16.1,
+    "compliance": 1.0
+  }
+}

@@ -30,6 +30,12 @@ class Sample:
     proxy_overhead_ms: float
     total_ms: float
     ok: bool
+    # MCP protocol context (additive; legacy rows carry era="legacy" and nulls).
+    protocol_era: str = "legacy"
+    protocol_version: str | None = None
+    trace_id: str | None = None          # W3C traceparent trace-id (observability, not a task)
+    parent_span_id: str | None = None    # the caller's span id
+    reported_client: str | None = None   # self-reported clientInfo.name — not authenticated
 
 
 class TraceWriter:

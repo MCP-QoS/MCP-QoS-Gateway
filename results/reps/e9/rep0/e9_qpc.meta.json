@@ -1,0 +1,25 @@
+{
+  "policy": "qpc",
+  "c_hi": 8,
+  "c_lo": 2,
+  "warmup": 22.0,
+  "phase1": {
+    "n": 196,
+    "p50": 102.9,
+    "p95": 142.7,
+    "p99": 425.1,
+    "compliance": 0.9796,
+    "pass": true
+  },
+  "phase2": {
+    "n": 155,
+    "p50": 131.7,
+    "p95": 203.1,
+    "p99": 260.3,
+    "compliance": 0.9935,
+    "pass": true
+  },
+  "settle": 15.0,
+  "shift_at_s": 37.0,
+  "interactive_slo_ms": 300.0
+}

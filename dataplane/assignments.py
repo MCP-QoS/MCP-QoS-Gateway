@@ -11,7 +11,9 @@ two gaps:
 This module closes both with a small persisted table of **bindings**: for a given agent
 (the MCP `clientInfo.name`) and tool, an operator assigns a QoS **tier**. The gateway then:
 
-  * derives the effective tier from the binding (the client can no longer self-promote), and
+  * derives the effective tier from the binding (the client-declared tier header no longer
+    decides it — but the agent *name* the binding is keyed on is still self-reported, so this
+    only prevents self-promotion once caller identity is authenticated upstream), and
   * (when `enforce` is on) admits only agent→tool pairs that have an explicit binding.
 
 Backward-compatible by design. With no bindings and `enforce` off it is a no-op: the proxy
@@ -88,8 +90,9 @@ class AssignmentStore:
     # ------------------------------------------------------------------ resolution (hot path)
     def resolve_tier(self, agent: str, tool: str, header_tier: str) -> str:
         """Effective QoS tier for this call. An explicit binding (or per-agent default) is
-        authoritative and overrides the client-supplied header (so an agent cannot self-promote
-        to `interactive`). With no binding for this agent we fall back to `header_tier`, which
+        authoritative and overrides the client-supplied header. Caveat: `agent` is a self-reported
+        label (X-Agent-Name / clientInfo.name), so a client can still claim another agent's
+        bindings until identity is authenticated upstream. With no binding for this agent we fall back to `header_tier`, which
         preserves the exact pre-assignment behaviour (the load generator, existing experiments)."""
         with self._lock:
             tier = (self._bindings.get(agent) or {}).get(tool)

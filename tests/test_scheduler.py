@@ -195,6 +195,58 @@ class TestAcquireRelease:
         assert int_task.done()
 
 
+# ── async: cancelled waiters must not leak capacity ──────────────────────────
+
+@pytest.mark.asyncio
+class TestCancellation:
+    async def test_release_skips_cancelled_waiter(self):
+        """A waiter cancelled while queued must not swallow the slot on release."""
+        gate = _BackendGate(capacity=1)
+        await gate.acquire("interactive")
+        t_gone = asyncio.create_task(gate.acquire("batch"))
+        t_live = asyncio.create_task(gate.acquire("batch"))
+        await asyncio.sleep(0.01)
+        t_gone.cancel()
+        await asyncio.sleep(0.01)
+        await gate.release()
+        await asyncio.wait_for(t_live, timeout=1.0)   # handed to the live waiter
+        assert gate.in_flight == 1
+        await gate.release()
+        assert gate.in_flight == 0 and not gate._waiters
+
+    async def test_release_with_only_cancelled_waiters_frees_slot(self):
+        gate = _BackendGate(capacity=1)
+        await gate.acquire("interactive")
+        t = asyncio.create_task(gate.acquire("batch"))
+        await asyncio.sleep(0.01)
+        t.cancel()
+        await asyncio.sleep(0.01)
+        await gate.release()
+        assert gate.in_flight == 0
+
+    async def test_set_capacity_skips_cancelled_waiter(self):
+        gate = _BackendGate(capacity=1)
+        await gate.acquire("interactive")
+        t = asyncio.create_task(gate.acquire("batch"))
+        await asyncio.sleep(0.01)
+        t.cancel()
+        await asyncio.sleep(0.01)
+        await gate.set_capacity(4)
+        assert gate.in_flight == 1   # only the original holder
+
+    async def test_cancel_after_handover_returns_slot(self):
+        """Slot handed to a waiter that is cancelled before it resumes is given back."""
+        gate = _BackendGate(capacity=1)
+        await gate.acquire("interactive")
+        t = asyncio.create_task(gate.acquire("batch"))
+        await asyncio.sleep(0.01)
+        await gate.release()      # hands the slot over (fut resolved, task not yet resumed)
+        t.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await t
+        assert gate.in_flight == 0
+
+
 # ── async: WFQAdmission (multi-backend) ──────────────────────────────────────
 
 @pytest.mark.asyncio

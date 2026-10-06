@@ -1,0 +1,69 @@
+{
+  "experiment": "e11_real_mcp",
+  "policy": "qpc",
+  "servers": [
+    "filesystem",
+    "postgres"
+  ],
+  "real_mcp": true,
+  "agents": {
+    "interactive": 8,
+    "batch": 60,
+    "background": 8
+  },
+  "duration_s": 30.0,
+  "warmup_s": 10.0,
+  "heavy_sec": 0.1,
+  "objective_J": 1.7786,
+  "per_tier": {
+    "interactive": {
+      "n": 559,
+      "ok_frac": 1.0,
+      "p50": 27.4,
+      "p95": 62.3,
+      "p99": 88.8,
+      "slo_ms": 150.0,
+      "compliance": 1.0,
+      "pass": true
+    },
+    "batch": {
+      "n": 2018,
+      "ok_frac": 1.0,
+      "p50": 793.3,
+      "p95": 877.9,
+      "p99": 3076.1,
+      "slo_ms": 2000.0,
+      "compliance": 0.9643,
+      "pass": true
+    },
+    "background": {
+      "n": 9943,
+      "ok_frac": 1.0,
+      "p50": 2.7,
+      "p95": 8.3,
+      "p99": 14.3,
+      "slo_ms": 2000.0,
+      "compliance": 1.0
+    }
+  },
+  "backends": {
+    "qos_enabled": true,
+    "weights": {
+      "interactive": 8.0,
+      "batch": 5.0,
+      "background": 1.0
+    },
+    "gates": {
+      "postgres": {
+        "capacity": 8,
+        "in_flight": 0,
+        "waiting": 0
+      },
+      "fs": {
+        "capacity": 32,
+        "in_flight": 0,
+        "waiting": 0
+      }
+    }
+  }
+}

@@ -102,7 +102,7 @@ def run_blind(args) -> None:
                                                "caps": {"external_api": BUDGET_CAP}})
     controller = subprocess.Popen(
         [sys.executable, "-m", "control.qpc_controller", "--proxy", base, "--interval", "1.0",
-         "--dwell", "3", "--budget-cap", str(BUDGET_CAP), "--log", QPC_LOG],
+         "--dwell", "3", "--budget-cap", str(BUDGET_CAP), "--log", QPC_LOG, "--no-warm-start"],
         env={**os.environ, "PYTHONPATH": os.getcwd()})
     plan = ([("interactive", i, args.think_int) for i in range(args.interactive)]
             + [("batch", i, 0.0) for i in range(args.batch)]

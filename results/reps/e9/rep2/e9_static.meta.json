@@ -1,0 +1,25 @@
+{
+  "policy": "static",
+  "c_hi": 8,
+  "c_lo": 2,
+  "warmup": 22.0,
+  "phase1": {
+    "n": 198,
+    "p50": 99.9,
+    "p95": 153.2,
+    "p99": 374.4,
+    "compliance": 0.9798,
+    "pass": true
+  },
+  "phase2": {
+    "n": 92,
+    "p50": 355.0,
+    "p95": 422.6,
+    "p99": 436.7,
+    "compliance": 0.087,
+    "pass": false
+  },
+  "settle": 15.0,
+  "shift_at_s": 37.0,
+  "interactive_slo_ms": 300.0
+}
