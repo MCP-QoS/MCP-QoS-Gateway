@@ -284,5 +284,45 @@ estimand or gate.
 ## 10. Amendments
 *(Dated entries only. The prompt SHA-256 and day-1 calibration operating points are recorded here.)*
 
+### Amendment 1 — 2026-10-06 — day-1 calibration (operating points only)
+
+No condition, metric, estimand or gate changes. The data is in
+`results/pilot/calibration.{json,md}` and the tool is `python -m experiments.pilot.calibrate`.
+
+1. **The primary tool's backing operation is `db_query_complex`, not `db_query_simple`**
+   (§3.2 table). Calibration loaded each candidate and also probed the *other* tools under
+   that load (a cross-interference check).
+   - Loading `db_query_simple` slowed `slow_api` work units from 119 to 334 ms (2.8×), and its
+     background throughput was flat (~500–700 rps) from 8 to 64 callers. It saturates the
+     shared Python proxy/server, not Postgres, so its "congestion" is not backend-specific and
+     switching tools would gain an agent nothing.
+   - `db_query_complex` is Postgres-bound: it saturates at ~130 rps (pool 8), and `slow_api`
+     stays at 134–160 ms under its load.
+   - The aliases, the quality semantics (primary = always current) and everything the LLM
+     sees are unchanged.
+2. **The proxy runs with QoS enforcement off** (pass-through FIFO) for every pilot run. WFQ
+   would protect the agents' interactive calls from the very congestion the pilot studies.
+3. **Stack:**
+   - Postgres pool 8, `DB_COMPLEX_FACTOR` 8; API stub C = 16, service 80 ± 20 ms.
+   - Uncongested work unit (10 concurrent calls): **primary ≈ 88 ms, replica ≈ 125 ms.**
+   - Capacity: **primary ≈ 130 rps < replica ≈ 185 rps**, consistent with the §3.2 asymmetry.
+   - The cluster is the pilot's own throwaway Postgres on :5443 (another project's server
+     holds :5433), on dedicated ports 8410–8412.
+4. **Stage A load:**
+   - **A1–A3:** no background load.
+   - **A4 ("high"):** background callers on the backend behind the agent's signaled tool:
+     **32 on Postgres** (work unit ≈ 318 ms, 3.6×) or **64 on the API** (≈ 394 ms, 3.2×),
+     with no errors. Because the signaled tool maps to either backend depending on the agent,
+     A4 runs in two sub-batches grouped by signaled backend.
+   - The "near the knee" rule is the first level whose median work-unit wall is ≥ 3× the
+     uncongested reference. The reference is the fastest light-load reading, because the
+     first no-load API reading was a cold-connection outlier.
+5. **Throughput note (no change):** the local Ollama serves decisions sequentially (~2.4 s
+   each), so a Stage B round of 20 agents takes ≈ 48 s and Stage B as a whole ≈ 5 h.
+6. **Disclosure:** before calibration, one 8-call format smoke test was run against a
+   *draft, unfrozen* prompt to check that structured output parses. All 8 returned `wait`
+   under a busy line. That is not pilot data, and nothing was tuned on it; the day-2 dry run
+   checks output format only.
+
 ## 11. Results
 *(Filled in after the pilot.)*
