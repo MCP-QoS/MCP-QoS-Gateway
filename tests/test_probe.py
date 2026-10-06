@@ -377,3 +377,39 @@ class TestPersistence:
             with patch("control.qpc_controller._STATE_FILE", state_file):
                 state_file.write_text("{invalid json")
                 assert _load_probe_state() is None
+
+
+class TestWarmStartOptOut:
+    """Experiments run with warm_start=False: a run must neither inherit nor leave behind
+    probe state, otherwise consecutive reps are coupled and the probe gains foreknowledge."""
+
+    def _run(self, state_file: Path, warm_start: bool) -> None:
+        from control import qpc_controller
+        with patch.object(qpc_controller, "_STATE_FILE", state_file), \
+                patch.object(qpc_controller, "_STATE_DIR", state_file.parent):
+            # Unreachable proxy: every interval is a telemetry miss; the loop just ticks.
+            qpc_controller.run("http://127.0.0.1:9", interval=0.05, epsilon=0.05, dwell=1,
+                               budget_cap=32, duration=0.2,
+                               log_path=str(state_file.parent / "log.jsonl"), window_s=2.0,
+                               warm_start=warm_start)
+
+    def test_no_warm_start_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            sf = Path(d) / "probe_state.json"
+            self._run(sf, warm_start=False)
+            assert not sf.exists()
+
+    def test_no_warm_start_ignores_existing_state(self):
+        with tempfile.TemporaryDirectory() as d:
+            sf = Path(d) / "probe_state.json"
+            stale = json.dumps({"ts": time.time(), "probes": {"postgres": {"phase": "settled",
+                                "cap": 2, "settled_x": 9.0}}, "xput_by_cap": {"postgres": {}}})
+            sf.write_text(stale)
+            self._run(sf, warm_start=False)
+            assert sf.read_text() == stale   # neither consumed nor overwritten
+
+    def test_default_still_saves_on_exit(self):
+        with tempfile.TemporaryDirectory() as d:
+            sf = Path(d) / "probe_state.json"
+            self._run(sf, warm_start=True)
+            assert sf.exists()

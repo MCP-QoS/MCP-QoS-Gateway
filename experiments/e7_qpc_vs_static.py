@@ -173,7 +173,8 @@ def run_one(args) -> None:
             log = f"results/qpc_log_{args.regime}.jsonl"
             controller = subprocess.Popen(
                 [sys.executable, "-m", "control.qpc_controller", "--proxy", base,
-                 "--interval", str(args.qpc_interval), "--dwell", "4", "--log", log],
+                 "--interval", str(args.qpc_interval), "--dwell", "4", "--log", log,
+                 "--no-warm-start"],
                 env={**os.environ, "PYTHONPATH": os.getcwd()})
         elif args.policy == "adaptive":
             # Payload-agnostic gradient limiter: same budget ceiling (32) and warmup window

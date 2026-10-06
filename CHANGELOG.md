@@ -1,5 +1,35 @@
 # Changelog
 
+## Phase 4 — Substrate fixes + canonical results (2026-10-06)
+
+Correctness and reproducibility fixes. The default QPC policy is unchanged, so every saved
+result remains a valid baseline.
+
+### Fixed
+- **`dataplane/scheduler.py`** — cancelled waiters no longer leak admission slots (skipped on
+  release / `set_capacity`; a waiter cancelled after hand-over returns its slot).
+- **`dataplane/proxy.py`** — upstream failures (timeout/connect/decode) are recorded in the
+  telemetry window and trace as `ok=False` and returned as a JSON-RPC error (502) instead of an
+  unrecorded bare 500.
+- **`control/qpc_controller.py`** — `--no-warm-start` (no load/save of persisted probe state),
+  passed by every experiment harness (E7/E9/E11/E14/E15) so reps are independent.
+  `--apply-model-caps` opts in to actuating the optimizer's caps (default: logged only, as in all
+  published results).
+- **`experiments/e9_shift.py`** — run config saved as `phase1_s`/`phase2_s`; it was being
+  overwritten by the phase statistics (duplicate dict keys).
+
+### Canonical results
+- **F6** and **`paper/tables/evaluation.md`** (E7) now come from the 5-rep runs in `results/reps/e7`
+  (mean ± Student-t 95% CI), matching `reps_e7.md`. Interpretation numbers are computed, not typed.
+- **`results/`** small artifacts (CSV, `.meta.json`, `.json`, `.md`; ~33 MB) are now versioned;
+  raw traces (`*.jsonl`) stay out.
+- **README / CLAUDE.md** — E7 table corrected to the rep data. README previously claimed every
+  static config fails in mismatch; static c=4 passes (99.8%).
+
+### CI / tests
+- CI runs the full unit suite (was `test_trust.py` only). +9 tests (scheduler cancellation,
+  proxy failure accounting, warm-start opt-out): 182 total.
+
 ## Phase 3 — Novelty Audit (2026-08-08)
 
 ### New Files

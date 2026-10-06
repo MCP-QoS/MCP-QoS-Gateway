@@ -1,0 +1,77 @@
+{
+  "regime": "mismatch",
+  "policy": "qpc",
+  "pool": 1,
+  "agents": {
+    "interactive": 8,
+    "batch": 28,
+    "background": 28
+  },
+  "duration_s": 25.0,
+  "warmup_s": 18.0,
+  "wall_s": 45.8,
+  "measured_calls": 3003,
+  "objective_J": 1.729,
+  "per_tier": {
+    "interactive": {
+      "n": 383,
+      "ok_frac": 1.0,
+      "p50": 10.3,
+      "p95": 64.5,
+      "p99": 72.0,
+      "slo_ms": 150.0,
+      "compliance": 1.0,
+      "pass": true
+    },
+    "batch": {
+      "n": 1913,
+      "ok_frac": 1.0,
+      "p50": 343.1,
+      "p95": 544.1,
+      "p99": 586.3,
+      "slo_ms": 500.0,
+      "compliance": 0.8897,
+      "pass": false
+    },
+    "background": {
+      "n": 707,
+      "ok_frac": 1.0,
+      "p50": 1031.1,
+      "p95": 1849.9,
+      "p99": 2119.8,
+      "slo_ms": 2000.0,
+      "compliance": 0.976
+    }
+  },
+  "proxy_health": {
+    "status": "ok",
+    "target": "http://127.0.0.1:8001/mcp",
+    "qos_enabled": true,
+    "token_bucket": false
+  },
+  "final_config": {
+    "qos_enabled": true,
+    "weights": {
+      "interactive": 8.0,
+      "batch": 5.0,
+      "background": 1.0
+    },
+    "gates": {
+      "postgres": {
+        "capacity": 32,
+        "in_flight": 0,
+        "waiting": 0
+      },
+      "external_api": {
+        "capacity": 32,
+        "in_flight": 0,
+        "waiting": 0
+      },
+      "fs": {
+        "capacity": 32,
+        "in_flight": 0,
+        "waiting": 0
+      }
+    }
+  }
+}

@@ -530,9 +530,16 @@ async def proxy(request: Request) -> JSONResponse:
             resp = await _client.post(MCP_SERVER_URL, content=raw,
                                       headers={"content-type": "application/json"})
             payload, status = resp.json(), resp.status_code
-        t_forwarded = time.perf_counter_ns()
-        t_completed = time.perf_counter_ns()
+    except Exception as e:  # noqa: BLE001 -- upstream timeout/connect/decode failure
+        # Record the failure instead of letting it escape as a bare 500: a call that times
+        # out under overload is exactly the outcome the telemetry (ok_frac, p99) and the
+        # trace must not silently drop.
+        payload = _rpc_err(req_id, -32603, f"upstream error: {type(e).__name__}",
+                           data={"detail": str(e)[:200]})
+        status = 502
     finally:
+        t_forwarded = time.perf_counter_ns()
+        t_completed = t_forwarded
         if gate is not None:
             await gate.release()
 

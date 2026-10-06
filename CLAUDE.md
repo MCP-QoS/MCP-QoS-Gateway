@@ -180,12 +180,15 @@ Directory: `control/`
     guaranteed in O(D·log(C_budget/c*)) steps (Proposition 1, paper §4.5).
   - **Regime-change & capacity-shift detection**: clears the stale `X(cap)` table and
     re-identifies when arrival rate change-points (z-score) or a settled-cap throughput drop
-    (3 consecutive intervals > 30%) are seen. This is what makes E9 (shift) work.
+    (deviation > `QOS_SHIFT_RATIO`=40% from the settled anchor for `QOS_SHIFT_STREAK`=5
+    consecutive intervals) are seen. This is what makes E9 (shift) work.
   - **Persistent warm start**: saves probe state + `X(cap)` table to `~/.mcpqos/probe_state.json`
     every 5 intervals. On restart, loads saved state if <5 min old, so the probe warm-starts
     from the last identified cap rather than descending from the full budget (paper limitation #7).
     State file is deleted on regime change to prevent loading stale data. Configurable via
     `QOS_PROBE_SAVE_EVERY`, `QOS_PROBE_MAX_STATE_AGE`, `MCPQOS_STATE_DIR` env vars.
+    **Every experiment harness passes `--no-warm-start`** (no load, no save) so reps stay
+    independent and the probe never inherits foreknowledge; only the lab uses warm start.
   - **Safe fallback**: re-applies the last-known-good config after 5 missed telemetry windows.
   - Writes one JSON line per interval to `results/qpc_lab.jsonl` (the lab reads its tail).
 - **`estimator.py`** — online EWMA: per-tier rate/demand/p99/tail-ratio/ok-frac; per-backend
@@ -197,10 +200,12 @@ Directory: `control/`
   book: **interactive p99 ≤ 150 ms @ 99% (v=1.0)**, **batch ≤ 500 ms @ 95% (v=0.6)**,
   **background ≤ 2000 ms @ 50% (v=0.2)**. Searches `qos_on/off × weight presets` via WFQ
   water-filling. `search_caps=True` (model-driven cap search) uses the multi-class closed-network
-  model to predict per-backend optimal caps.
+  model to predict per-backend optimal caps — **these are logged as the `proposal`, not
+  actuated**: the probe owns the caps in every published result. `--apply-model-caps` opts in
+  to actuating them once the probe settles (unevaluated).
 - **`qnetwork_model.py`** — exact load-dependent MVA; predicts R(N)/X(N)/U(N) and the knee
-  `N* = c·(1+Z/S)`. Validated in G3/G5. **Multi-class extension** (Tier 2.1): Reiser-Lavenberg
-  MVA for K tiers sharing a backend with per-tier populations, think times, and service demands.
+  `N* = c·(1+Z/S)`. Validated in G3/G5. **Multi-class extension** (Tier 2.1): approximate
+  (iterative fixed-point, not exact) Reiser-Lavenberg-style MVA for K tiers sharing a backend with per-tier populations, think times, and service demands.
   Uniform-demand fast path collapses to single-class; non-uniform demands use iterative
   fixed-point MVA (converges <10 iterations for K=3).
 
@@ -254,15 +259,19 @@ All numbers are regenerated from `results/*.csv` by the paper pipeline (§10). M
 5.5% (engine sanity 0.6%). **Scale (sim, to 2000 agents):** baseline interactive compliance
 collapses to ~40%; QoS stays ~100%.
 
-**E7 — interactive p99 (post-warmup), objective J (max 1.8):**
+**E7 — interactive p99 / compliance / objective J (max 1.8), post-warmup, mean ± Student-t 95% CI
+over 5 randomized-order reps** (`paper/tables/reps_e7.md`; F6 plots the same data):
 
 | Regime | Baseline | Static c=4 | Static c=8 | QPC |
 |---|---|---|---|---|
-| **Cliff** (pool=8) | 1305 ms, 37% ✗, J=1.09 | 86 ms, 100% ✓, J=1.80 | 82 ms, 100% ✓, J=1.80 | 124 ms, 99.5% ✓, J=1.79 |
-| **Mismatch** (pool=1) | 1847 ms, 28% ✗, J=0.96 | 142 ms, 100% ✓, J=1.77 | **189 ms, 92.4% ✗**, J=1.70 | 74 ms, 100% ✓, J=1.71 |
+| **Cliff** (pool=8) | 1170±225 ms, 41% ✗, J=1.14 | 88±11 ms, 100% ✓, J=1.80 | 99±24 ms, 99.9% ✓, J=1.80 | 86±12 ms, 100% ✓, J=1.77 |
+| **Mismatch** (pool=1) | 1790±390 ms, 28% ✗, J=0.92 | 129±10 ms, 99.8% ✓, J=1.74 | **194±20 ms, 92.3% ✗**, J=1.68 | 73±3 ms, 100% ✓, J=1.74 |
+
+(An earlier single run — 124/189 ms, 92.4% — is what `main.tex` still quotes; the
+top-level `results/e7_*` files are a *later* single run and match neither. Cite the reps.)
 
 Reading it honestly: baseline fails catastrophically in both regimes. The *natural* fixed
-cap (c=8, matching the pool) meets the SLO in cliff but **fails in mismatch (92.4%)**. QPC
+cap (c=8, matching the pool) meets the SLO in cliff but **fails in mismatch (92.3%)**. QPC
 identifies concurrency online and holds the SLO in **both** without regime-specific tuning.
 (A conservative fixed c=4 also passes here — the point is QPC *discovers* the cap rather than
 relying on a lucky fixed guess.)
@@ -404,6 +413,7 @@ make paper                        # → paper/figures/*.{pdf,png} + paper/tables
 make latex                        # → paper/tex/main.pdf (tectonic, 2 passes)
 make test                         # → 173 unit tests (classifier, scheduler, estimator, qnetwork, trust, optimizer, probe)
 make stats-all                    # → across-rep tables for E7/E9/E12/E15
+make novelty                      # → re-runs the arXiv related-work sweep (scripts/arxiv_sweep.py)
 python -m experiments.repeat --exp e7 --reps 5     # multi-rep stats (needs testbed)
 python -m experiments.repeat --exp e9 --reps 5
 python -m experiments.repeat --exp e12 --reps 3
@@ -413,7 +423,6 @@ python -m experiments.repeat --exp e15 --reps 5
 ---
 
 ## 13. Project status: done vs remaining
-make novelty                      # → re-runs the arXiv related-work sweep (scripts/arxiv_sweep.py)
 **Done & validated:** P0–P6, Gates **G0–G6 PASS**. Data plane, control plane (QPC),
 simulator, E1/E4/E6/E7/E8/E9/E11/E12/E13/E15 with saved results. React lab (Dashboard, Digital
 Twin, Workflow Studio, Results). Paper pipeline (stats + figures + tables + `make paper` + multi-rep

@@ -1,0 +1,53 @@
+{
+  "regime": "mismatch",
+  "policy": "static8",
+  "pool": 1,
+  "agents": {
+    "interactive": 8,
+    "batch": 28,
+    "background": 28
+  },
+  "duration_s": 25.0,
+  "warmup_s": 18.0,
+  "wall_s": 44.6,
+  "measured_calls": 3149,
+  "objective_J": 1.7249,
+  "per_tier": {
+    "interactive": {
+      "n": 357,
+      "ok_frac": 1.0,
+      "p50": 53.6,
+      "p95": 144.5,
+      "p99": 175.8,
+      "slo_ms": 150.0,
+      "compliance": 0.9552,
+      "pass": false
+    },
+    "batch": {
+      "n": 1999,
+      "ok_frac": 1.0,
+      "p50": 345.4,
+      "p95": 485.5,
+      "p99": 555.9,
+      "slo_ms": 500.0,
+      "compliance": 0.9575,
+      "pass": true
+    },
+    "background": {
+      "n": 793,
+      "ok_frac": 1.0,
+      "p50": 883.9,
+      "p95": 1909.0,
+      "p99": 2071.3,
+      "slo_ms": 2000.0,
+      "compliance": 0.976
+    }
+  },
+  "proxy_health": {
+    "status": "ok",
+    "target": "http://127.0.0.1:8001/mcp",
+    "qos_enabled": true,
+    "token_bucket": false
+  },
+  "final_config": null
+}

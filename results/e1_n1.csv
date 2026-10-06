@@ -1,0 +1,9 @@
+agent_id,tier,tool,latency_ms,ok
+0,interactive,file_read,12.345,True
+0,interactive,db_query_simple,38.19,True
+0,interactive,file_read,14.323,True
+0,interactive,db_query_simple,33.224,True
+0,interactive,file_read,8.01,True
+0,interactive,db_query_simple,26.634,True
+0,interactive,db_query_complex,60.746,True
+0,interactive,file_read,12.323,True

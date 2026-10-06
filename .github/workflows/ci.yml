@@ -48,16 +48,17 @@ jobs:
       - name: CLI smoke (mcpqos doctor)
         run: pip install -e . && mcpqos version && mcpqos doctor || true
 
-  trust-tests:
-    name: Trust layer unit tests
+  tests:
+    name: Unit tests (all modules)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pytest
-      - run: python -m pytest tests/test_trust.py -q
+      - run: pip install -r requirements.txt pytest pytest-asyncio
+      # Scheduler, probe, estimator, optimizer, queueing model, proxy, classifier, trust.
+      - run: python -m pytest tests -q
 
   smoke:
     name: Smoke test (Gate G0)

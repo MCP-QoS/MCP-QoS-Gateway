@@ -1,0 +1,107 @@
+{
+  "pool": 4,
+  "reps": 5,
+  "interactive": 6,
+  "batch": 44,
+  "background": 6,
+  "warmup_s": 5.0,
+  "duration_s": 15.0,
+  "rows": [
+    {
+      "code": "A0",
+      "label": "No QoS",
+      "p99_mean": 430.3,
+      "p99_lo": 198.2,
+      "p99_hi": 662.3,
+      "compliance_mean": 0.7611,
+      "compliance_lo": 0.5469,
+      "J_mean": 1.5561,
+      "p99_reps": [
+        256.9,
+        488.6,
+        269.4,
+        422.7,
+        713.7
+      ],
+      "compliance_reps": [
+        0.8924,
+        0.7785,
+        0.8758,
+        0.7933,
+        0.4656
+      ]
+    },
+    {
+      "code": "OP",
+      "label": "Opaque limiter",
+      "p99_mean": 24.4,
+      "p99_lo": 15.6,
+      "p99_hi": 33.2,
+      "compliance_mean": 1.0,
+      "compliance_lo": 1.0,
+      "J_mean": 1.8,
+      "p99_reps": [
+        20.8,
+        23.3,
+        19.8,
+        21.4,
+        36.9
+      ],
+      "compliance_reps": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "code": "A1",
+      "label": "Scheduling only (WFQ)",
+      "p99_mean": 581.3,
+      "p99_lo": 127.6,
+      "p99_hi": 1035.0,
+      "compliance_mean": 0.7185,
+      "compliance_lo": 0.4596,
+      "J_mean": 1.5025,
+      "p99_reps": [
+        288.2,
+        340.4,
+        319.2,
+        1027.4,
+        931.3
+      ],
+      "compliance_reps": [
+        0.9161,
+        0.8278,
+        0.8421,
+        0.4167,
+        0.5896
+      ]
+    },
+    {
+      "code": "A2",
+      "label": "WFQ + Admission",
+      "p99_mean": 37.1,
+      "p99_lo": 12.2,
+      "p99_hi": 62.0,
+      "compliance_mean": 1.0,
+      "compliance_lo": 1.0,
+      "J_mean": 1.7997,
+      "p99_reps": [
+        66.2,
+        25.6,
+        17.6,
+        49.2,
+        26.8
+      ],
+      "compliance_reps": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

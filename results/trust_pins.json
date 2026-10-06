@@ -1,0 +1,9 @@
+{
+  "http://127.0.0.1:8001/mcp": {
+    "db_query_complex": "d2e6d95d47412dbd17c0590a9027400f401398adec6b9848416860454e499c51",
+    "db_query_simple": "944fe29c58d2101ef65d86866224a9e989c140399c9b34dfbdb619b1c8eb0aac",
+    "file_read": "c75a3e400f8bf7570cb29424f0bc54deb7efe007d278bc2ea3924711d466c174",
+    "slow_api": "3ffe563bcdd3be4692f2a1d3324cb2768d430524356320ba69ec1cf49496bd43",
+    "write_record": "a53a7625179d8b230633aaf9a1565b8f5f9f96fde823cc9b452b3385d55396be"
+  }
+}

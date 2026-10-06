@@ -1,0 +1,21 @@
+{
+  "policy": "qpc",
+  "burst_bg": 40,
+  "burst_window_s": [
+    15.0,
+    27.0
+  ],
+  "duration_s": 40.0,
+  "interactive_in_burst": {
+    "n": 136,
+    "p99": 138.0,
+    "p50": 27.7,
+    "compliance": 0.9926
+  },
+  "interactive_out_burst": {
+    "n": 321,
+    "p99": 87.1,
+    "p50": 13.5,
+    "compliance": 1.0
+  }
+}

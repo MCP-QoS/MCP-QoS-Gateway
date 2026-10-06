@@ -1,0 +1,69 @@
+{
+  "experiment": "e12_blind_id",
+  "real_mcp": true,
+  "backend": "postgres",
+  "ground_truth_c": 10,
+  "swept_knee": 10,
+  "blind_identified_cap": 8,
+  "blind_capacity_est_diag": 8,
+  "heavy_sec": 0.1,
+  "agents": 40,
+  "xput_by_cap": [
+    [
+      1,
+      9.0
+    ],
+    [
+      2,
+      18.5
+    ],
+    [
+      3,
+      25.5
+    ],
+    [
+      4,
+      36.0
+    ],
+    [
+      5,
+      45.5
+    ],
+    [
+      6,
+      54.5
+    ],
+    [
+      7,
+      63.0
+    ],
+    [
+      8,
+      72.0
+    ],
+    [
+      9,
+      81.0
+    ],
+    [
+      10,
+      89.5
+    ],
+    [
+      11,
+      98.5
+    ],
+    [
+      12,
+      97.5
+    ],
+    [
+      14,
+      95.0
+    ],
+    [
+      16,
+      98.0
+    ]
+  ]
+}

@@ -1,0 +1,5 @@
+code,label,p99_mean,p99_lo,p99_hi,compliance_mean,J_mean
+A0,No QoS,430.3,198.2,662.3,0.7611,1.5561
+OP,Opaque limiter,24.4,15.6,33.2,1.0000,1.8
+A1,Scheduling only (WFQ),581.3,127.6,1035.0,0.7185,1.5025
+A2,WFQ + Admission,37.1,12.2,62.0,1.0000,1.7997

@@ -48,7 +48,7 @@ for policy in baseline qpc; do
     curl -s -X POST "http://127.0.0.1:$PROXY_PORT/control/config" -H 'content-type: application/json' \
         -d '{"qos_enabled":true,"weights":{"interactive":8,"batch":5,"background":1},"caps":{"postgres":8,"external_api":8}}' >/dev/null || true
     $PY -m control.qpc_controller --proxy "http://127.0.0.1:$PROXY_PORT" --interval 1.0 --dwell 4 \
-        --log results/qpc_log_e14.jsonl &
+        --log results/qpc_log_e14.jsonl --no-warm-start &
     CTRL=$!
   fi
   $PY -m experiments.e14_burst --policy "$policy" --target "$TARGET" \

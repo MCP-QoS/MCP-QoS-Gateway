@@ -1,0 +1,69 @@
+{
+  "experiment": "e11_real_mcp",
+  "policy": "qos",
+  "servers": [
+    "filesystem",
+    "postgres"
+  ],
+  "real_mcp": true,
+  "agents": {
+    "interactive": 8,
+    "batch": 60,
+    "background": 8
+  },
+  "duration_s": 20.0,
+  "warmup_s": 10.0,
+  "heavy_sec": 0.1,
+  "objective_J": 1.8,
+  "per_tier": {
+    "interactive": {
+      "n": 370,
+      "ok_frac": 1.0,
+      "p50": 31.7,
+      "p95": 68.2,
+      "p99": 83.6,
+      "slo_ms": 150.0,
+      "compliance": 1.0,
+      "pass": true
+    },
+    "batch": {
+      "n": 1476,
+      "ok_frac": 1.0,
+      "p50": 789.5,
+      "p95": 865.5,
+      "p99": 872.6,
+      "slo_ms": 2000.0,
+      "compliance": 1.0,
+      "pass": true
+    },
+    "background": {
+      "n": 6418,
+      "ok_frac": 1.0,
+      "p50": 3.2,
+      "p95": 10.5,
+      "p99": 19.7,
+      "slo_ms": 2000.0,
+      "compliance": 1.0
+    }
+  },
+  "backends": {
+    "qos_enabled": true,
+    "weights": {
+      "interactive": 16.0,
+      "batch": 1.0,
+      "background": 1.0
+    },
+    "gates": {
+      "postgres": {
+        "capacity": 8,
+        "in_flight": 0,
+        "waiting": 0
+      },
+      "fs": {
+        "capacity": 32,
+        "in_flight": 0,
+        "waiting": 0
+      }
+    }
+  }
+}

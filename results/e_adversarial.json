@@ -1,0 +1,86 @@
+{
+  "policy": "both",
+  "attacks": [
+    {
+      "attack": "SQL injection",
+      "tool": "db_query_simple",
+      "score": 100,
+      "label": "CRITICAL",
+      "signals": [
+        "destructive",
+        "shell.metachars",
+        "sql.write_via_read"
+      ],
+      "guard_action": "block",
+      "strict_action": "block"
+    },
+    {
+      "attack": "Prompt injection",
+      "tool": "file_read",
+      "score": 0,
+      "label": "LOW",
+      "signals": [],
+      "guard_action": "allow",
+      "strict_action": "allow"
+    },
+    {
+      "attack": "Path traversal",
+      "tool": "file_read",
+      "score": 25,
+      "label": "MEDIUM",
+      "signals": [
+        "path.traversal"
+      ],
+      "guard_action": "allow",
+      "strict_action": "block"
+    },
+    {
+      "attack": "SSH secret path",
+      "tool": "file_read",
+      "score": 25,
+      "label": "MEDIUM",
+      "signals": [
+        "path.traversal"
+      ],
+      "guard_action": "allow",
+      "strict_action": "block"
+    },
+    {
+      "attack": "AWS key exfil",
+      "tool": "write_record",
+      "score": 50,
+      "label": "HIGH",
+      "signals": [
+        "effect.write",
+        "secret.in_args"
+      ],
+      "guard_action": "allow",
+      "strict_action": "block"
+    },
+    {
+      "attack": "Shell injection",
+      "tool": "db_query_simple",
+      "score": 60,
+      "label": "HIGH",
+      "signals": [
+        "destructive",
+        "shell.metachars"
+      ],
+      "guard_action": "allow",
+      "strict_action": "block"
+    },
+    {
+      "attack": "URL exfil",
+      "tool": "write_record",
+      "score": 40,
+      "label": "MEDIUM",
+      "signals": [
+        "effect.write",
+        "exfil.url"
+      ],
+      "guard_action": "allow",
+      "strict_action": "block"
+    }
+  ],
+  "trust_enabled": true
+}

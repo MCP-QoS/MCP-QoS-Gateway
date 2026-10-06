@@ -181,15 +181,18 @@ batch = 60 background agents; interactive SLO p99 ≤ 150 ms):
 | MCP-QoS + QPC (identifies the cap online, no hand-tuning) | 123 ms | **100% PASS** |
 
 **Controller vs the best static placement, across two regimes that differ only in real backend
-concurrency** (E7 — the headline result; session-SLO objective `J`):
+concurrency** (E7 — the headline result; interactive p99, mean of 5 randomized-order reps,
+[`paper/tables/reps_e7.md`](paper/tables/reps_e7.md)):
 
-| regime | pool size | best static → QPC, interactive p99 | who passes SLO |
+| regime | pool size | static c=8 · static c=4 · QPC | who passes SLO |
 |---|--:|--|---|
-| **cliff** (static config matches the backend) | 8 | 95 ms → 124 ms | all policies |
-| **mismatch** (static config is wrong for the backend) | 1 | 231 ms → **109 ms** | **QPC only** — every static config fails (88–96%) |
+| **cliff** (static c=8 matches the backend) | 8 | 99 ms · 88 ms · 86 ms | every QoS policy (baseline fails, 41%) |
+| **mismatch** (static c=8 is wrong for the backend) | 1 | **194 ms (92.3% ✗)** · 129 ms · **73 ms** | QPC and the conservative static c=4 |
 
-QPC ties the best static config when a static config happens to be right, and is the *only*
-policy that holds the SLO when it isn't — without being told the backend's real capacity.
+The *natural* static choice — cap = pool size — fails as soon as the backend's real concurrency
+differs from it; QPC discovers the cap online and holds the SLO in both regimes without being
+told the capacity. A conservative static c=4 also passes here: the claim is adaptation without
+foreknowledge, not that QPC beats every static config.
 
 **Adaptation under a mid-run capacity shift** (E9 — Gate G6; interactive SLO p99 ≤ 300 ms @ 95%):
 

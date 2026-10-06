@@ -1,0 +1,11 @@
+agent_id,tier,tool,latency_ms,ok
+0,batch,write_record,12.343,True
+0,batch,db_query_simple,4.238,True
+0,batch,write_record,3.936,True
+0,batch,db_query_simple,3.312,True
+0,batch,write_record,3.846,True
+0,batch,db_query_simple,3.372,True
+0,batch,write_record,3.633,True
+0,batch,db_query_simple,3.596,True
+0,batch,db_query_simple,2.461,True
+0,batch,db_query_simple,2.878,True

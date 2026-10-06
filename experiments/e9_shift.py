@@ -133,7 +133,8 @@ def run_one(args) -> None:
                                                    "caps": {"external_api": args.c_hi}})
             controller = subprocess.Popen(
                 [sys.executable, "-m", "control.qpc_controller", "--proxy", base,
-                 "--interval", "1.0", "--dwell", "3", "--log", "results/qpc_log_shift.jsonl"],
+                 "--interval", "1.0", "--dwell", "3", "--log", "results/qpc_log_shift.jsonl",
+                 "--no-warm-start"],
                 env={**os.environ, "PYTHONPATH": os.getcwd()})
 
     shift_at = args.warmup + args.phase1
@@ -170,7 +171,7 @@ def run_one(args) -> None:
             fh.write(",".join(str(x) for x in r) + "\n")
     with open(out + ".meta.json", "w") as fh:
         json.dump({"policy": args.policy, "c_hi": args.c_hi, "c_lo": args.c_lo,
-                   "warmup": args.warmup, "phase1": args.phase1, "phase2": args.phase2,
+                   "warmup": args.warmup, "phase1_s": args.phase1, "phase2_s": args.phase2,
                    "settle": args.settle, "shift_at_s": shift_at,
                    "interactive_slo_ms": INT_SLO_MS,
                    "phase1": p1, "phase2": p2}, fh, indent=2)
