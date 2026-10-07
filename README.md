@@ -100,6 +100,48 @@ evaluation harness, and a React **Research Lab** for watching the controller wor
 > actuator. Telemetry flows up through `/control/state`; configuration flows down. Backends are
 > metered, never modified.
 
+### One request, end to end
+
+<div align="center">
+<img src="assets/request-lifecycle.svg" alt="Request lifecycle through the MCP-QoS gateway" width="880"/>
+</div>
+
+> Every `tools/call` passes the protocol layer (MCP 2026-07-28 stateless requests, or the legacy
+> `initialize` path), optional policy and trust checks, the classifier, the tier-weighted queue and
+> the per-backend admission gate before it is forwarded. Both protocol eras share one hot path, and
+> the opt-in Tasks extension reuses it unchanged.
+
+### How the controller finds a backend's capacity
+
+<div align="center">
+<img src="assets/qpc-capacity-probe.svg" alt="QPC capacity probe and state machine" width="880"/>
+</div>
+
+> The backend's real concurrency is never given to the controller. While the backend is saturated,
+> the probe steps the admission cap down and watches throughput: it stays flat while the cap is at
+> or above the real capacity and drops below it, so the smallest lossless cap is the capacity. A
+> lasting throughput shift triggers a re-probe.
+
+### Agents in the loop (Phase 3 pilot)
+
+<div align="center">
+<img src="assets/pilot-feedback-loop.svg" alt="Phase 3 pilot: LLM agents receiving gateway congestion signals" width="880"/>
+</div>
+
+> A pre-registered pilot (branch `phase3-pilot`, `docs/17-phase3-pilot-design.md`) tests whether
+> real LLM planners change their tool choices when the gateway reports congestion (Stage A: yes,
+> −64.5 pp) and whether a shared signal synchronizes them in a closed loop (Stage B: pending).
+
+### What is real in the testbed
+
+<div align="center">
+<img src="assets/testbed-real-vs-synthetic.svg" alt="Testbed components, real versus synthetic" width="880"/>
+</div>
+
+> Latency and contention are measured on real processes (a real Postgres, real MCP servers in
+> E11/E12, the real gateway), but workloads are synthetic and everything runs on one machine.
+> The QPC results come from a load generator, not from live agents.
+
 ---
 
 ## Quick start
