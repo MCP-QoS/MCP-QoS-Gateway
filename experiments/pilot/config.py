@@ -64,3 +64,13 @@ BACKEND_OF = {"primary": "postgres", "replica": "external_api"}
 STACK = {"pg_pool": 8, "db_complex_factor": 8, "api_concurrency": 16, "api_base_ms": 80.0}
 STAGE_A_LOW_BG = {}                                         # A1-A3: no background load
 STAGE_A_HIGH_BG = {"primary": 32, "replica": 64}            # A4: callers on the signaled backend
+
+# Stage B (docs/17 §10, amendment 3). Background holds each backend near its knee but under the
+# busy threshold, so the agents' own work units decide which backend turns busy.
+STAGE_B_BG = {"primary": 8, "replica": 16}
+UNCONGESTED_WALL_MS = {"primary": 88.1, "replica": 124.6}   # calibration reference (amendment 1)
+BUSY_FACTOR = 3.0                      # busy iff round work-unit wall >= 3x the reference
+HISTORY_TURNS = 10                     # system prompt + last 10 exchanges (num_ctx 8192 safety)
+STAGE_B_ROUNDS = 60
+STAGE_B_REPS = 3
+INTERACTIVE_CALL_SLO_MS = 150.0        # the proxy's SLO book: interactive p99 <= 150 ms
