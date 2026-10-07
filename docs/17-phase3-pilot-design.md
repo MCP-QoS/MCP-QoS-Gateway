@@ -362,6 +362,74 @@ wording was changed after the dry run.
 4. **Ollama execution mode is unchanged:** server default, sequential. No
    `OLLAMA_NUM_PARALLEL` change.
 
+### Amendment 3 — 2026-10-07 — Stage B rules (written before any Stage B data)
+
+This amendment pins down §5 and the GO-2/GO-3 definitions where the pre-registration was not
+implementable as written, keeping the original intent. Gates, thresholds and conditions are
+unchanged. Stage A results were known when it was written; Stage B data did not yet exist.
+
+1. **Signal source.** §5 said the signal is computed from `/control/state` "gate queue + p99 vs
+   SLO". With QoS off (amendment 1) there are no admission gates, and `/control/state` has no
+   per-backend p99. Instead, after each round, for each backend b:
+   - L_b = the median wall time of that round's agent work units on b, measured by the harness
+     through the real proxy;
+   - if no agent used b that round, L_b is the wall of one 10-call probe unit on b;
+   - **status_b = busy iff L_b ≥ 3 ×** b's calibrated uncongested work-unit wall
+     (primary 88.1 ms, replica 124.6 ms; amendment 1), else normal. Factor 3 is the calibration
+     knee rule.
+
+   The round-0 status comes from one probe unit per backend under background load only.
+2. **Rendering (frozen prompt unchanged).**
+   - **B2:** each agent sees **both** tools' statuses for the previous round, one line per tool
+     in its own listing order, using the **frozen** strings: busy → the busy line, normal →
+     the `normal` line. The busy line keeps its frozen text "approximately 600 ms"; what is
+     real is *which* state is shown. So the stimulus is identical to Stage A, and the frozen
+     fingerprint (`rendered_sha256`) does not change.
+   - **B1:** no signal line.
+   - A `wait` still produces the frozen "You waited 1 s." observation, although in Stage B it
+     means skipping a round (a known wording mismatch, kept to avoid changing the frozen
+     prompt).
+3. **Context window.** Each agent sees the system prompt plus its **last 10 exchanges**.
+   Sixty rounds of full history would exceed `num_ctx` = 8192, and Ollama would silently
+   truncate from the start, dropping the system prompt.
+4. **Background load:**
+   - **8 callers on Postgres:** at its ~128 rps throughput limit, 1.5× the uncongested wall.
+   - **16 on the API:** 174 of ~185 rps, 1.2×.
+
+   Both are near the knee and below the busy threshold, so the agents' own work units decide
+   which backend turns busy. The settle time is 3 s.
+5. **Reps.**
+   - 3 × B1 and 3 × B2 in a fixed random order (`rep_order()`, seeded, data-independent), each
+     on a fresh stack.
+   - Seeds stay `1000 + i` in every rep, per §3.1. Rep *r* uses its own block of 80 questions
+     from the agent's fixed stream, so reps are not replays.
+   - 60 rounds per rep.
+6. **GO-2 definitions** (`experiments/pilot/analysis_b.py`):
+   - **Choice variable:** \(x_{i,t}=1\) iff agent *i* chose the **primary-backed** tool.
+     Because aliases are randomized per agent, "tool A" in §6 can only be meaningful as a
+     fixed underlying tool. `wait` = 0; `invalid` is excluded, and \(N_{r,t}\) is the number
+     of valid agents.
+   - **Index:** per rep, \(V_r=\operatorname{Var}_t(\hat p)\) and
+     \(D_r=\overline{\hat p(1-\hat p)/(N-1)}\); per condition, \(H=\bar V/\bar D\) over its 3 reps.
+   - **Null check:** 200 within-rep permutations of each agent's choices across rounds; the
+     mean permuted H must lie in **[0.8, 1.2]**, otherwise GO-2 is not evaluated.
+   - **CI:** moving-block bootstrap (block 5) within reps, 10,000 resamples, seed 20261007.
+7. **GO-3 definitions:**
+   - **Utility:** per agent-round, u = 1 iff the round produced a **correct** answer whose
+     work unit finished within the **2 s** deadline. Rounds are the time unit: inference is
+     serialized identically across conditions, so per-agent-round equals per-agent-minute up to
+     a common factor. U = mean u.
+   - **Infrastructure:** the p99 of all agent calls, and interactive SLO compliance (share of
+     agent calls ≤ 150 ms).
+   - **Pass rule:** GO-3 passes iff the infrastructure improves (CI of the p99 reduction or of
+     the compliance gain excludes 0) **and** the lower 95% bound of \(U_{B2}/U_{B1}\) ≥ 0.95.
+   - Same block bootstrap as GO-2.
+8. **Provenance.** The Stage B runner and analysis are committed with this amendment, before
+   any Stage B data. A 2-agent, 3-round blind dry run with non-pilot agents 900–901 checked
+   plumbing and format only (6/6 valid); nothing was changed as a result.
+9. **Ollama** stays in its sequential default mode. Expected duration ≈ 1 h per rep, ≈ 6 h in
+   total.
+
 ## 11. Results
 
 ### Stage A — 2026-10-06
