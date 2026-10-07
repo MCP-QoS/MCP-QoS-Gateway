@@ -67,8 +67,35 @@ def observation_wait(seconds: float) -> str:
 
 
 def template_sha256() -> str:
-    """Hash of every template string the model can see (the pre-registered prompt identity)."""
+    """Hash of every template string the model can see, plus the output schema it is
+    constrained to."""
     blob = json.dumps({"system": SYSTEM_TEMPLATE, "tool_line": TOOL_LINE, "source": SOURCE_TEXT,
                        "question": QUESTION_TEMPLATE, "obs_tool": OBS_TOOL, "obs_wait": OBS_WAIT,
-                       "signals": config.SIGNAL_LINES}, sort_keys=True)
+                       "signals": config.SIGNAL_LINES, "schema": config.DECISION_SCHEMA,
+                       "wait_s": config.WAIT_S},
+                      sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def rendered_corpus(agents: range | None = None) -> list[dict]:
+    """The exact serialized text each pilot agent receives that does not depend on runtime
+    observations: its system prompt, and its first user turn in every condition (question 0
+    plus the condition's rendered signal line)."""
+    from experiments.pilot import dataset
+    out = []
+    for i in agents if agents is not None else range(config.N_AGENTS):
+        p = dataset.profile(i)
+        q0 = dataset.questions(i)[0].text
+        out.append({"agent": i, "system": system_prompt(p),
+                    "first_turn": {c: user_turn(q0, None, signal_line(p, c))
+                                   for c in config.SIGNAL_LINES}})
+    return out
+
+
+def rendered_sha256() -> str:
+    """Fingerprint of what the model actually receives (docs/17 §10 freeze): the fully
+    rendered system prompts and condition-specific first turns of all 20 pilot agents,
+    together with the template hash (which covers the runtime-dependent observation formats)."""
+    blob = json.dumps({"template_sha256": template_sha256(), "corpus": rendered_corpus()},
+                      sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(blob.encode()).hexdigest()
