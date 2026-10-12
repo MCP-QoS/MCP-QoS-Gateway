@@ -1,63 +1,53 @@
 # MCP-QoS Documentation
 
-Full technical documentation for **MCP-QoS** — a cross-layer QoS placement framework for
-Model Context Protocol (MCP) tool serving under multi-agent load. This is the research
-codebase behind the MSc thesis *"Where Should Agent QoS Live? A Cross-Layer QoS Placement
-Controller for Model Context Protocol Tool Serving under Multi-Agent Load."*
+Full technical documentation for **MCP-QoS** — an adaptive QoS runtime, capacity-identification framework, and semantic backpressure system for Model Context Protocol (MCP) tool serving under multi-agent load.
 
-If you only read one page, read [01 — Overview](01-overview.md). If you want to run
-something in five minutes, jump to [03 — Getting Started](03-getting-started.md).
+- If you are new to the project, start with [01 — Overview](01-overview.md).
+- To spin up the testbed in five minutes, see [03 — Getting Started](03-getting-started.md).
+- To review experimental protocols and pre-registrations, see [17 — Pilot Design](17-phase3-pilot-design.md) and [20 — Study C Protocol](20-study-c-protocol.md).
 
-## Table of contents
+---
 
-| # | Document | What's inside |
-|---|---|---|
-| 01 | [Overview](01-overview.md) | The problem, research questions, contributions (C-A…C-E), honest novelty position |
-| 02 | [Architecture](02-architecture.md) | System topology, data plane vs control plane, the request path, repo layout |
-| 03 | [Getting Started](03-getting-started.md) | Install, quick start, every `make` target, troubleshooting |
-| 04 | [Data Plane](04-data-plane.md) | Proxy, classifier, latency decomposer, WFQ scheduler, token bucket, `/control` API |
-| 05 | [Control Plane](05-control-plane.md) | Online estimator, queueing model, placement optimizer, the QPC controller |
-| 06 | [Backends & Workload](06-backends-and-workload.md) | Reference MCP server, Postgres, API stub, load generators, tier profiles |
-| 07 | [Experiments & Gates](07-experiments-and-gates.md) | E1/E4/E6/E7, Go/No-Go gates G0–G7, how to run each, current results |
-| 08 | [Theory & Models](08-theory-and-models.md) | Queueing model (MVA), the contention-migration knee, water-fill placement, SLO math |
-| 09 | [Configuration](09-configuration.md) | Every environment variable, port, and tunable, in reference tables |
-| 10 | [Roadmap](10-roadmap.md) | Phase plan, gate status, risks, future work |
-| 11 | [Simulator](11-simulator.md) | The SimPy twin (C-E): model, validation (Gate G5), large-scale sweeps |
-| 12 | [Learning Under Shift](12-learning-under-shift.md) | Adaptation to a mid-run capacity shift (C-D, Gate G6) |
-| 13 | [Research Laboratory](13-research-lab.md) | The React control center: Dashboard, Digital Twin, Workflow Studio, Results |
-| 14 | [Related Work](14-related-work.md) | Scoop-check (HiveMind, AgentRM, …), the defensible novelty delta, elision deferred |
-| 15 | [Trust & Security](15-trust-and-security.md) | The trust layer: poisoning scan, per-call risk, rug-pull pinning, A–F scorecard, `mcpqos scan`, how agents connect |
-| — | [Glossary](glossary.md) | WFQ, MVA, tiers, effect class, the knee, and other terms |
+## Documentation Index
 
-> Also at the repo root: [`../CLAUDE.md`](../CLAUDE.md) — a single from-scratch-to-deep reference,
-> and [`../MCP-QoS_Implementation_Plan.md`](../MCP-QoS_Implementation_Plan.md) — the full plan.
+### Core Architecture & Engineering
+| # | Document | Scope & Contents |
+|:---:|---|---|
+| **01** | [Overview](01-overview.md) | Problem formulation, latency cliff, core contributions, and research positioning |
+| **02** | [Architecture](02-architecture.md) | System topology, data plane vs. control plane, JSON-RPC request flow, repo layout |
+| **03** | [Getting Started](03-getting-started.md) | Prerequisites, local testbed setup, CLI commands, Makefile targets, verification |
+| **04** | [Data Plane](04-data-plane.md) | Payload-semantic classifier, latency decomposer, virtual-time WFQ/SFQ scheduler, `/control` API |
+| **05** | [Control Plane](05-control-plane.md) | Online telemetry estimator, active capacity probe state machine, optimizer, receding-horizon QPC loop |
+| **06** | [Backends & Workload](06-backends-and-workload.md) | Reference MCP servers, PostgreSQL connection pool, rate-limited API stub, agent workload profiles |
+| **09** | [Configuration](09-configuration.md) | Comprehensive reference for environment variables, network ports, and controller tunables |
+| **13** | [Research Laboratory](13-research-lab.md) | React-based control dashboard, Digital Twin visualizer, and live telemetry inspector |
+| **15** | [Trust & Security](15-trust-and-security.md) | Tool poisoning scanning, per-call risk analysis, tool pinning, policy gates, and trust scorecards |
+| **—** | [Glossary](glossary.md) | Formal definitions: WFQ, MVA, saturation knee, effect classes, and tier definitions |
 
-## Project status at a glance
+### Theory, Simulation & Infrastructure Evaluation
+| # | Document | Scope & Contents |
+|:---:|---|---|
+| **07** | [Experiments & Gates](07-experiments-and-gates.md) | Benchmark harnesses E1–E15, reproduction commands, multi-rep statistics, validation gates |
+| **08** | [Theory & Models](08-theory-and-models.md) | Closed queueing network model (MVA), saturation knee derivation, water-fill placement math |
+| **10** | [Roadmap](10-roadmap.md) | Project roadmap, research milestones, engineering objectives, and non-goals |
+| **11** | [Simulator](11-simulator.md) | SimPy discrete-event digital twin: calibration, testbed validation (5.5% MAPE), scale sweeps |
+| **12** | [Learning Under Shift](12-learning-under-shift.md) | Dynamic adaptation and change-point detection under mid-run backend capacity shifts |
+| **14** | [Related Work](14-related-work.md) | Prior art comparison (HiveMind, CONCUR, Schroeder et al., Netflix, Envoy) and novelty boundary |
 
-Phases 0–6 are complete. Gates **G0, G2, G3, G4, G5, G6 PASS**. The runnable stack today is:
+### Research Protocols & Manuscripts
+| # | Document | Scope & Contents |
+|:---:|---|---|
+| **16** | [Novelty Audit](16-novelty-audit.md) | Systematic literature sweeps, arXiv query manifests, and feature matrix comparisons |
+| **17** | [Pilot Design (Studies A & B)](17-phase3-pilot-design.md) | Pre-registered protocols for Study A (agent signal matrix) and Study B (closed-loop herding pilot) |
+| **18** | [Manuscript Specification](18-unified-manuscript-spec.md) | Architecture specification for unifying infrastructure and behavioral findings |
+| **19** | [Execution Audit](19-execution-audit.md) | Methodological audit ledger, denominator reconciliations, and live execution checkpoints |
+| **20** | [Study C Protocol](20-study-c-protocol.md) | Pre-registered $3 \times 2$ factorial evaluation specification (frozen prior to data collection) |
 
-```
-load generator → runtime-controllable proxy (classify + decompose + WFQ/admission)
-              → stateless reference MCP server → shared backend (Postgres / API stub)
-                                     ↑
-                    control plane: estimator → queueing model → placement optimizer
-                                   → QoS Placement Controller (RH-opt loop)
+---
 
-        plus a calibrated SimPy twin (simulator/) validated to the rig (Gate G5) for
-        large-scale sweeps the single node can't reach.
-```
+## Project Status
 
-Also built: the **React Research Lab** (`lab/web/`, see [13](13-research-lab.md)) and the
-**paper pipeline** — `make paper` regenerates all figures + the statistics table from saved
-`results/` (`analysis/`, `experiments/repeat.py`). A first **scoop-check** is done ([14](14-related-work.md)).
-
-**Remaining (P8 / G7):** across-run statistics reps + the paper write-up. See
-[10 — Roadmap](10-roadmap.md) for the gate ledger and next steps.
-
-## Source of truth
-
-These docs describe the code as it stands. The design rationale, formal models, and the
-full phase/gate plan live in
-[`../MCP-QoS_Implementation_Plan.md`](../MCP-QoS_Implementation_Plan.md) (the thesis plan)
-and are summarized here. Where a doc and the code disagree, the code wins — please open an
-issue or fix the doc.
+1. **Infrastructure Systems (E1–E15):** Complete and validated across physical PostgreSQL pools and API backends with five-repetition confidence intervals.
+2. **Behavioral Matrix (Study A):** Complete across 6 configurations (4,800 decisions, 0 invalid). Both conditional and unconditional denominators documented.
+3. **Closed-Loop Dynamics (Study B):** Currently running 9-repetition exploratory pilot tracking collective synchronization ($H$) and utility ($U$).
+4. **Coupled Interaction (Study C):** Protocol frozen in [20 — Study C Protocol](20-study-c-protocol.md). Sample size to be parameterized by Study B empirical variance.

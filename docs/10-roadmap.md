@@ -1,121 +1,71 @@
-# 10 — Roadmap
+# 10 — Project Roadmap & Research Horizons
 
-The critical path (CP) is the must-have thesis: testbed + model + controller + payload-semantic
-data plane + simulator calibration. Stretch (S) adds full learning, federation, isolation, and
-large sweeps. This chapter tracks phases, gate status, risks, and what comes next.
+**Status:** ACTIVE PROJECT ROADMAP
+**Parent Documentation:** [01 — Overview](01-overview.md), [07 — Experiments & Gates](07-experiments-and-gates.md), [20 — Study C Protocol](20-study-c-protocol.md)
 
-## Phase plan and status
+---
 
-| Phase | Scope | Deliverable | Gate | Status |
-|---|---|---|---|---|
-| **P0** Setup & spec | k8s/Compose skeleton; stateless round-trip | stack boots | **G0** | ✅ done |
-| **P1** Characterization (CP) | decomposer, load gen, ≥3 servers, shared backend; E1 | reproduce known ranges | **G1** | ◑ real cliff shown; multi-impl pending |
-| **P2** Data-plane proxy + CN2 (CP) | classifier/cost/effect, token bucket, backend admission; E3, E4 | cost-model report | **G2** | ✅ done (overhead 0.35 ms) |
-| **P3** Queueing model (CP) | MVA solver, parameterize from E1; E2, E5 | model error term; knee | **G3** | ✅ done (MAPE 7.4%) |
-| **P4** QPC controller (CP, headline) | estimator + QPC + optimizer + actuator; E6/E7 | controller vs static | **G4** | ✅ done (ties in cliff; uniquely protects interactive in mismatch) |
-| **P5** Simulator (CP) | SimPy twin, calibrate to testbed; E8 | sim-vs-testbed validation | **G5** | ✅ done (MAPE 5.5%) |
-| **P6** Learning under shift (S) | shift generator; QPC vs static; E9 | convergence/adaptation | **G6** | ✅ done (QPC holds SLO across a capacity shift; static drops it) |
-| **P7** Scale/federation/isolation (S) | large sweeps, multi-backend, cross-tenant | isolation findings | — | ◑ partial (in the validated simulator's sweeps, P5) |
-| **P8** Write-up + artifact (CP) | thesis + paper; Helm artifact; scoop-check re-run | thesis draft + repo | **G7** | ⏳ submission |
+## 1. Project Overview
 
-The thesis is **complete at P5 + P8**; P6–P7 are stretch. See the plan §11 for the full table
-and the Gantt.
+MCP-QoS is an open-source QoS runtime and adaptive capacity-identification framework for Model Context Protocol (MCP) tool serving. It provides admission control, fair queuing, and calibrated congestion feedback to protect interactive agent tasks from tail latency collapse when shared backends are congested.
 
-## Gate ledger
+This roadmap outlines both the current research experimental program and the engineering milestones towards a production-ready agent serving runtime.
 
-`G0` stateless round-trip ✅ · `G1` reproduce known characterization ◑ (real cliff shown,
-multi-impl pending) · `G2` proxy overhead < 5 ms ✅ (0.35 ms) · `G3` queueing-model error ≤
-target ✅ (MAPE 7.4%) · `G4` controller ≥ best static in ≥1 regime ✅ (ties in cliff; uniquely
-protects interactive in mismatch) · `G5` simulator within error ✅ (MAPE 5.5%) · `G6` QPC holds
-SLO under shift where static drops ✅ · `G7` stats cited + "first" scoped + scoop-check re-run +
-artifact reproduces ⏳.
+---
 
-## Phase 5 — the simulator (Gate G5) — DONE
+## 2. Research Milestones
 
-A **SimPy discrete-event twin** of the exact topology (closed-loop agents → proxy WFQ +
-per-backend admission → backend pool), driven by the same workload profiles. Calibrated by
-fitting service time + spread to the uncontended testbed point and **validated** to the real
-backend within **MAPE 5.5%** (Gate G5, ≤ 20%); the DES engine also reproduces analytical MVA at
-0.6%. Once validated it sweeps regimes the physical rig can't reach: interactive SLO to 2000
-agents, bottleneck migration across backends, noisy-neighbour isolation. Full write-up in
-[11 — Simulator](11-simulator.md).
+### Phase 1: Infrastructure QoS & Capacity Probing (Completed)
+- [x] **Latency Cliff Characterization (E1–E4):** Quantified tail latency inflation ($12\,\text{ms} \to 1.45\,\text{s}$ at $N=64$ on pool $c=8$) and proved queueing migrates inside opaque backends.
+- [x] **Analytical Queueing Network Model (E6):** Closed-network load-dependent MVA predicting $R(N)$ with an overall MAPE of $2.65\%$ across 9 observations ($N \in [1, 32]$) and identifying the saturation knee $N^* = c(1 + Z/S) = 4$.
+- [x] **Autonomous Capacity Discovery (E7, E12, E15):** Active probing algorithm identifying effective concurrency knees without prior configuration across PostgreSQL connection pools ($c=8$) and rate-limited API stubs ($C=6$).
+- [x] **Dynamic Regime Adaptation (E9):** Autonomous re-probing under mid-run capacity cuts, holding $99.6\%$ interactive compliance where static configurations degrade to $6.5\%$.
+- [x] **Digital Twin Simulator (E8):** Calibrated SimPy discrete-event twin ($5.5\%$ MAPE vs testbed) validating scale to $2,000$ concurrent agents.
 
-## Phase 6 — learning under distribution shift (Gate G6, stretch) — DONE
+### Phase 2: Agent Behavioral Response (Study A — Completed)
+- [x] **Multi-Model Signal Matrix ($2 \times 3$):** Evaluated `qwen3:8b` and `llama3.1:8b` across Qualitative (P1), Timeout (P2), and Penalty (P3) framings ($4,800$ decisions, $0$ invalid).
+- [x] **Semantic Sensitivity:** Validated that natural-language congestion signals produce strong, statistically significant avoidance ($\Delta_{\mathrm{signal}} \in [-64.5, -37.5]$ pp).
+- [x] **Physical Latency Insensitivity:** Confirmed near-zero behavioral adaptation under physical latency stress ($\Delta_{\mathrm{latency}} \in [-1.5, 0.0]$ pp) across tested framings.
+- [x] **Denominator Reconciliation:** Documented that P1 deferrals represent $83.6\%$ ($92/110$) when the primary tool is flagged busy, and $46.0\%$ ($92/200$) across all cell decisions.
 
-Injects a mid-run **capacity shift** (the resizable API stub drops its concurrency) and compares
-QPC against a static config frozen at the pre-shift optimum. QPC re-identifies the new capacity
-(cap 8 → 2) and holds the interactive SLO at 99% where the static config collapses to 5% — **Gate
-G6 PASS**. Built on the change-point machinery already in the estimator; this phase also fixed a
-latent Start-time-Fair-Queuing virtual-time bug in the real WFQ scheduler that the heavier
-workload exposed. Full write-up in [12 — Learning Under Shift](12-learning-under-shift.md). The
-contextual-bandit comparison the plan lists as optional is left as future work.
+### Phase 3: Closed-Loop Dynamics (Study B — In Progress)
+- [x] **Protocol & Instrumentation (Amendments 1–5):** Established B1 (baseline), B2 (broadcast), and B3 (calibrated randomized marking) policies with moving-block and run-level estimators.
+- [ ] **Exploratory 9-Run Pilot Execution:** Measuring collective synchronization index $H$ (GO-2) and task utility $U$ (GO-3) across $N=3$ independent runs per condition.
+- [ ] **Run-Level Variance Estimation:** Quantifying empirical between-run variance $\hat{\sigma}^2_{\mathrm{run}}$ to parameterize Study C power sizing.
 
-## What's next: Phase 8 — write-up + artifact (Gate G7)
+### Phase 4: Coupled Interaction Factorial (Study C — Pre-Registered)
+- [x] **Pre-Registration Frozen ([docs/20-study-c-protocol.md](20-study-c-protocol.md)):** $3 \times 2$ factorial crossing controllers (Static $c=4$, Adaptive Limiter, QPC) with feedback (No Signal, Calibrated Marking).
+- [x] **Primary Estimand Defined:** Interactive SLO compliance $\beta_{\mathrm{interactive}}$ with hypothesis $\Delta_{\mathrm{interaction}} > 0$.
+- [ ] **Confirmatory Campaign Execution:** Running pre-registered sample size ($N_{\mathrm{reps}} \ge 5$ runs per cell) once Study B variance parameters are extracted.
 
-The critical path is complete (P0–P5) and both stretch demonstrations (P6 shift, P7 sweeps via
-the simulator) are in place. The **paper pipeline is now built** — figures and statistics are
-generated from saved `results/` with `make paper` (see
-[07 — Experiments & Gates](07-experiments-and-gates.md#paper-artifacts)):
+---
 
-- `analysis/stats.py` — bootstrap CIs, Mann–Whitney U, Cliff's δ, Wilson/t CIs, MAPE.
-- `analysis/figures.py` → `paper/figures/*.{pdf,png}` (6 publication figures, measured/post-warmup
-  windows matching the gates).
-- `analysis/report.py` → `paper/tables/evaluation.md` (per-policy p99 + CIs, compliance, objective J).
-- `experiments/repeat.py` — the multi-rep runner + aggregator (randomized policy order per rep →
-  mean ± t-CI); the *run* phase needs the testbed.
+## 3. Engineering & Productization Milestones
 
-What remains for submission:
-1. **Statistics reps** — run `experiments/repeat.py --exp e7 --reps 5` and `--exp e9 --reps 5`
-   on the testbed for across-run CIs, then `make paper`.
-2. **The paper/thesis** — no `.tex` yet; figures + `evaluation.md` are ready to drop in.
-3. **Related Work + scoop-check** — a first sweep is done (2025–2026: HiveMind, AgentRM, CONCUR,
-   SLOs-Serve, HexAGenT, Aequitas, FairBatching); see [14 — Related Work](14-related-work.md) for
-   the neighbourhood, the precise defensible delta, and the required **HiveMind head-to-head**.
-   Re-run right before submission.
-4. **Artifact** — Helm/Docker packaging; the repo already reproduces figures/tables via `make paper`.
+### v1.0 — Usable Research Runtime (Current Baseline)
+- [x] **Console CLI (`mcpqos`):**
+  - `mcpqos doctor` — Environment and backend readiness verification.
+  - `mcpqos serve` — Integrated runtime (reference server, proxy, and QPC controller).
+  - `mcpqos benchmark` — Automated end-to-end evaluation runner.
+  - `mcpqos lab` — React-based Research Lab management dashboard.
+- [x] **Container Infrastructure:** Standalone Dockerfile and `docker compose up` profile for runtime + PostgreSQL.
+- [x] **Reproducible Paper Pipeline:** One-command regeneration of evaluation figures and statistics tables via `make paper`.
+- [x] **Unit & Integration Suite:** 296 test cases validating classifiers, schedulers, MVA solver, trust layer, and pilot harnesses.
 
-Open modeling item: the single-class placement-model gap (the multi-class closed-network model
-that lets `optimizer.solve(search_caps=True)` switch on). Deferred, non-blocking. **Semantic
-elision** (a third QoS lever using MCP effect semantics) is scoped as future work / Paper 2 —
-see [14 — Related Work](14-related-work.md#semantic-elision--deferred-future-work--paper-2).
+### v1.1 — Production Gateway & High Availability
+- [ ] **Distributed Admission State:** Shared token/concurrency coordination across multi-instance proxy deployments using Redis or Etcd.
+- [ ] **Kubernetes Custom Resource & Controller:** Kubernetes Operator (`MCPQoSRuntime`) for automated sidecar injection and cluster-level tool admission.
+- [ ] **Streaming JSON-RPC Protocol Support:** First-class support for chunked responses and SSE/WebSocket MCP transports.
+- [ ] **Frontier Model Evaluation:** Expanding behavioral pilots beyond local 8B models to hosted frontier models (Claude 3.7 Sonnet, GPT-4.5, Gemini 2.5 Flash).
 
-## Known limitations (carried forward honestly)
+### Beyond v1.1 — Advanced Systems Research
+- [ ] **Multi-Class Co-Optimization:** Simultaneous dynamic optimization of WFQ weights and admission caps across heterogeneous backends.
+- [ ] **Non-Intrusive Passive Capacity Identification:** Online capacity estimation leveraging gradient-free Bayesian optimization to eliminate active probing drops.
+- [ ] **Adaptive Tool Result Compression:** Dynamic tool payload compression triggered by token budget backpressure.
 
-| # | Limitation | Where addressed |
-|---|---|---|
-| Single-class placement model | Water-fill predictor scores interactive protection but not the volume tiers' gain from a larger gate → model-driven cap search over-throttles them | **P6** multi-class closed-network model; `optimizer.solve(search_caps=True)` ready to switch on |
-| Constant-S queueing model | Overpredicts in the under-saturated + cache-warming regime | holds when the backend is the bottleneck; report + correction factor |
-| Single backend types | Postgres pool + API stub only | **P7** federation / multi-backend |
-| Synthetic latencies for LLM | Inference modeled as delay/cost, no GPU | future work: real GPU-layer arm |
-| Client header requirement | Tier from `X-Agent-Tier` (with call-rate fallback) | CN4 dynamic tiering |
-| Single-rep experiments | Fresh-backend isolation, but not yet 3–5 reps w/ CIs | **P8** full stats (Mann–Whitney U, bootstrap CIs, Cliff's δ) |
-| Fixed K (no scale-out) locally | Scale-out is a k8s concern, modeled with delay | **P7** cluster deployment |
+---
 
-## Risk register (abridged; full version in the plan §13)
+## 4. Scope & Non-Goals
 
-| Risk | Mitigation |
-|---|---|
-| Scope: "all four axes" overruns | CP/stretch split; thesis complete at P5 + P8 |
-| Proxy overhead > 5 ms | G2 → Go/Rust hot path (not needed: 0.35 ms) |
-| Queueing model error too high | report + empirical correction; model still frames the controller (not needed: 7.4%) |
-| QPC unstable / oscillates placement | hysteresis + min dwell + safe static fallback (implemented) |
-| Placement gain marginal vs static | **designed-in**: reframe as *when placement is trivial*; attribution + model still stand (this is the mismatch-regime finding) |
-| Scooped by an unseen paper | pre-submission scoop-check; claims hedged; measurement is the fallback value |
-
-## Discipline (why no single outcome sinks the thesis)
-
-- If the controller **beats** static, C-A wins.
-- If static **wins** on aggregate, the *attribution + model + contention-migration* (C-B / CN1 /
-  CN3) are the finding — and the controller still uniquely protects the latency-critical tier.
-- The **simulator and testbed** are contributions regardless.
-
-This is why the G4 result is framed as it is: QPC ties the best static where placement is easy
-and uniquely protects interactive where it is hard, and the honest aggregate-J limitation is a
-documented, designed-for outcome pointing at the P6 model.
-
-## Thesis chapters (plan §16)
-
-1 Introduction · 2 Background (MCP, stateless spec, QoS/queueing, MPC) · 3 Related Work · 4
-System Model & Problem Formulation · 5 Design (data plane + control plane + simulator) · 6
-Implementation · 7 Evaluation (E1–E9, F1–F9) · 8 Discussion & Limitations · 9 Conclusion &
-Future Work.
+1. **Tool-Layer Focus:** MCP-QoS governs the *tool-call and backend half* of the agent loop. It does not replace LLM model-serving schedulers (e.g., vLLM, SGLang, Orca).
+2. **MCP-Semantic Design:** MCP-QoS is intentionally payload-semantic and MCP-specific. It is not intended to serve as a general-purpose L7 HTTP service mesh.

@@ -106,7 +106,7 @@ MAPE = 5.5%   GATE G5: PASS (<=20%)
 
 **Gate G5 PASS at MAPE 5.5%** — tight through the saturating tail; the lone high point (N=4)
 is the fixed proxy/network overhead (~1 ms) dominating a sub-10 ms latency, not a model error.
-This is slightly better than the analytical model's G3 (7.4%) because the sim shares the same
+This is consistent with the analytical model's G3 validation (2.65% overall MAPE, 7.4% in historical calibration) because the sim shares the same
 mean-value physics but is calibrated with the measured service spread.
 
 **Honest limitation.** Under the *heavy* analytics query (`DB_COMPLEX_FACTOR=8`, ~34 ms

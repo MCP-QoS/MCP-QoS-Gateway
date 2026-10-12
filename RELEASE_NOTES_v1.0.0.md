@@ -35,15 +35,15 @@ weighted-fair queueing + per-backend admission — where the contention actually
 ## Validation
 
 Gates **G0–G6 PASS**: end-to-end round trip; proxy overhead < 5 ms p99 (0.35 ms);
-queueing-model MAPE 7.4 %; controller vs static caps; simulator MAPE 5.5 %; adaptation under a
-mid-run capacity shift (static drops to 6 % compliance, controller holds 99.6 %).
+queueing-model MAPE 2.65% (7.4% in initial prototype); controller vs static caps; simulator MAPE 5.5%; adaptation under a
+mid-run capacity shift (static drops to 6% compliance, controller holds 99.6%).
 
 ## Honest scope
 
 Single-testbed evaluation on two backend families (a connection pool and a rate-limited API).
 Capacity identification is grid-bounded (can under- or over-estimate an off-grid knee); the
 interactive SLO is nonetheless held in every reported run. See the paper's limitations and
-[ROADMAP.md](ROADMAP.md).
+[docs/10-roadmap.md](docs/10-roadmap.md).
 
 ## Install
 

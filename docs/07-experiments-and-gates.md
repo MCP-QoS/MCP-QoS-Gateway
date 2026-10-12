@@ -10,7 +10,7 @@ test them, how to run each, and the current results.
 | **G0** | Stateless round-trip works | ✅ PASS | `make smoke` |
 | **G1** | Reproduce known degradation characterization | ◑ real cliff shown; multi-impl pending | E1 (`make e1`) |
 | **G2** | Proxy overhead < 5 ms | ✅ PASS (0.35 ms p99) | E3 / proxy decomposition |
-| **G3** | Queueing-model error ≤ target (≤20%) | ✅ PASS (MAPE 7.4%) | E6 (`make e6`) |
+| **G3** | Queueing-model error ≤ target (≤20%) | ✅ PASS (MAPE 2.65%, hist. 7.4%) | E6 (`make e6`) |
 | **G4** | Controller ≥ best static in ≥1 regime | ✅ PASS (ties in cliff; uniquely protects interactive in mismatch) | E7 (`make e7`) |
 | **G5** | Simulator within target error (≤20%) | ✅ PASS (MAPE 5.5%) | E8 (`make e8`) |
 | **G6** | QPC holds SLO under shift where static drops | ✅ PASS (stretch) | E9 (`make e9`) |
@@ -104,7 +104,7 @@ python -m experiments.e6_model_validation --target http://127.0.0.1:8000/mcp \
 ```
 
 **Observed** (pool `c=4`, think=0, saturating regime): predicted vs measured `R(N)` within
-**MAPE 7.4%**, knee at `N*=4` — **Gate G3 PASS**. Honest limitation: in the *under-saturated +
+**MAPE 2.65%** (max error 10.27% at saturation knee `N*=4`; 7.4% in historical initial calibration) — **Gate G3 PASS**. Honest limitation: in the *under-saturated +
 cache-warming* regime (large think time, fast query), real service time drops under load, so
 the constant-`S` model overpredicts — i.e. the model holds when the backend is the bottleneck.
 

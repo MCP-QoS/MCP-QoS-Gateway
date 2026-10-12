@@ -100,9 +100,9 @@ per-tier weights, per-backend admission caps. Locally, `K` is carried but fixed 
 ## Repository layout
 
 ```
-MCP-QoS_Implementation_Plan.md   the thesis plan: rationale, models, phases, gates (source of truth)
-README.md                        top-level quick start + phase results
-docs/                            this documentation set
+README.md                        top-level project overview + quick start
+docs/                            technical documentation and research protocols
+paper/                           LaTeX manuscript and reproducible tables
 
 dataplane/                       the request path
   proxy.py                       FastAPI proxy + /control API (Phase 4)
