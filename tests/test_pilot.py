@@ -193,7 +193,7 @@ def test_dry_run_agents_are_outside_the_pilot():
 def _episode(monkeypatch, actions, cell="A3", agent=0):
     seen = []
 
-    async def fake_decide(client, messages, seed):
+    async def fake_decide(client, messages, seed, **kwargs):
         seen.append((list(messages), seed))
         a = actions[len(seen) - 1]
         raw = "garbage" if a == "invalid" else json.dumps({"action": a, "reason": "r"})
@@ -398,7 +398,6 @@ def test_go3_utility_and_infrastructure():
     assert res["p99_ms"]["B1"] == pytest.approx(100.0) and res["p99_ms"]["B2"] == pytest.approx(80.0)
     assert res["pass"]                       # p99 improved, utility non-inferior
 
-
 def test_go3_fails_when_agents_stop_working():
     rows = _brows(lambda c, t, rng: 0.5)
     for r in rows:                           # under B2 most agents just wait
@@ -406,3 +405,23 @@ def test_go3_fails_when_agents_stop_working():
             r.update(action="wait", chose_primary=False, quality=None, correct=None,
                      on_time=None, call_ms=[])
     assert analysis_b.go3(rows)["pass"] is False
+
+
+
+def test_three_arm_stage_b_analysis():
+    def gen(c, t, rng):
+        if c == "B2":
+            return 0.9 if t % 4 < 2 else 0.1
+        return 0.6
+    rows = _brows(gen, conditions=("B1", "B2", "B3"))
+    res2 = analysis_b.go2(rows)
+    assert res2["pass"]
+    assert "H_B3" in res2
+    assert res2["diff_b2_minus_b3"] > 3
+    assert res2["b3_desync_pass"]
+
+    res3 = analysis_b.go3(rows)
+    assert "B3" in res3["U"]
+    assert "ratio_B3_B1" in res3["U"]
+    assert res3["b3_pass"]
+

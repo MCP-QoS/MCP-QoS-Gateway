@@ -22,6 +22,7 @@ results/**
 !results/**/*.csv
 !results/**/*.json
 !results/**/*.md
+!results/**/*.sha256
 # Pilot decision logs are the pilot's primary data (small); its proxy traces stay out.
 !results/pilot/stage_*.jsonl
 

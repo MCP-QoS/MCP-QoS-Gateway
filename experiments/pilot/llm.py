@@ -44,23 +44,27 @@ def parse(raw: str) -> tuple[str, str] | None:
     return obj["action"], reason if isinstance(reason, str) else ""
 
 
-async def verify_model(client: httpx.AsyncClient) -> dict:
-    """Refuse to run on anything but the pre-registered weights."""
+async def verify_model(client: httpx.AsyncClient, model: str | None = None) -> dict:
+    """Verify model installation; enforce digest for pre-registered reference model."""
+    target_model = model or config.MODEL
     tags = (await client.get(f"{config.OLLAMA_URL}/api/tags", timeout=10)).json()
     for m in tags.get("models", []):
-        if m.get("name") == config.MODEL:
-            if m.get("digest") != config.MODEL_DIGEST:
-                raise ModelMismatch(f"{config.MODEL} digest {m.get('digest')} != pre-registered "
-                                    f"{config.MODEL_DIGEST}")
+        if m.get("name") == target_model:
+            expected_digest = (config.MODEL_DIGEST if target_model == config.MODEL
+                               else config.MODEL_REGISTRY.get(target_model, {}).get("digest"))
+            if expected_digest and m.get("digest") != expected_digest:
+                raise ModelMismatch(f"{target_model} digest {m.get('digest')} != pre-registered {expected_digest}")
             return {"name": m["name"], "digest": m["digest"], "details": m.get("details", {})}
-    raise ModelMismatch(f"{config.MODEL} is not installed in Ollama")
+    raise ModelMismatch(f"{target_model} is not installed in Ollama")
 
 
-async def decide(client: httpx.AsyncClient, messages: list[dict], seed: int) -> Decision:
+async def decide(client: httpx.AsyncClient, messages: list[dict], seed: int,
+                 model: str | None = None) -> Decision:
+    target_model = model or config.MODEL
     t0 = time.perf_counter()
     raw, tokens = "", None
     for attempt in (1, 2):
-        body = {"model": config.MODEL, "messages": messages, "stream": False,
+        body = {"model": target_model, "messages": messages, "stream": False,
                 "think": config.THINK, "format": config.DECISION_SCHEMA,
                 "options": {**config.OPTIONS,
                             "seed": seed if attempt == 1 else seed + RETRY_SEED_OFFSET}}
@@ -75,3 +79,4 @@ async def decide(client: httpx.AsyncClient, messages: list[dict], seed: int) -> 
         if parsed is not None:
             return Decision(parsed[0], parsed[1], raw, attempt, time.perf_counter() - t0, tokens)
     return Decision("invalid", "", raw, 2, time.perf_counter() - t0, tokens)
+

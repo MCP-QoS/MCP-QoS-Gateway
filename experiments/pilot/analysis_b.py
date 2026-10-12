@@ -96,21 +96,40 @@ def _block_index(n: int, rng) -> np.ndarray:
 # ── GO-2 ──────────────────────────────────────────────────────────────────────
 
 def go2(rows: list[dict]) -> dict:
+    has_b3 = any(r.get("condition") == "B3" for r in rows)
     b1, b2 = reps_matrix(rows, "B1"), reps_matrix(rows, "B2")
     h1, h2 = sync_index(b1), sync_index(b2)
     null = {"B1": permuted_null(b1), "B2": permuted_null(b2)}
+    if has_b3:
+        b3 = reps_matrix(rows, "B3")
+        h3 = sync_index(b3)
+        null["B3"] = permuted_null(b3)
     valid = all(NULL_BAND[0] <= v <= NULL_BAND[1] for v in null.values())
     rng = np.random.default_rng(SEED)
     diffs = np.empty(N_BOOT)
+    diffs_b3 = np.empty(N_BOOT) if has_b3 else None
     for i in range(N_BOOT):
         r1 = [m[_block_index(m.shape[0], rng)] for m in b1]
         r2 = [m[_block_index(m.shape[0], rng)] for m in b2]
         diffs[i] = sync_index(r2) - sync_index(r1)
+        if has_b3:
+            r3 = [m[_block_index(m.shape[0], rng)] for m in b3]
+            diffs_b3[i] = sync_index(r2) - sync_index(r3)
     lo, hi = np.nanpercentile(diffs, [2.5, 97.5])
-    return {"pass": bool(valid and lo > 0), "evaluated": valid,
-            "H_B1": h1, "H_B2": h2, "diff": h2 - h1, "ci95": [float(lo), float(hi)],
-            "H_per_rep": {"B1": [sync_index([m]) for m in b1], "B2": [sync_index([m]) for m in b2]},
-            "null_permuted_H": null, "null_band": list(NULL_BAND)}
+    res = {"pass": bool(valid and lo > 0), "evaluated": valid,
+           "H_B1": h1, "H_B2": h2, "diff": h2 - h1, "ci95": [float(lo), float(hi)],
+           "H_per_rep": {"B1": [sync_index([m]) for m in b1], "B2": [sync_index([m]) for m in b2]},
+           "null_permuted_H": null, "null_band": list(NULL_BAND)}
+    if has_b3:
+        lo3, hi3 = np.nanpercentile(diffs_b3, [2.5, 97.5])
+        res.update({
+            "H_B3": h3,
+            "diff_b2_minus_b3": h2 - h3,
+            "b3_desync_ci95": [float(lo3), float(hi3)],
+            "b3_desync_pass": bool(lo3 > 0),
+        })
+        res["H_per_rep"]["B3"] = [sync_index([m]) for m in b3]
+    return res
 
 
 # ── GO-3 ──────────────────────────────────────────────────────────────────────
@@ -144,31 +163,56 @@ def _metrics(series) -> tuple[float, float, float]:
 
 
 def go3(rows: list[dict]) -> dict:
+    has_b3 = any(r.get("condition") == "B3" for r in rows)
     s1, s2 = _cond_series(rows, "B1"), _cond_series(rows, "B2")
     (u1, p1, c1), (u2, p2, c2) = _metrics(s1), _metrics(s2)
+    s3 = _cond_series(rows, "B3") if has_b3 else None
+    u3, p3, c3 = _metrics(s3) if has_b3 else (None, None, None)
+
     rng = np.random.default_rng(SEED + 1)
     ratio, dp99, dcomp = (np.empty(N_BOOT) for _ in range(3))
+    ratio_b3, dp99_b3, dcomp_b3 = (np.empty(N_BOOT) for _ in range(3)) if has_b3 else (None, None, None)
+
     for i in range(N_BOOT):
         r1 = [[rep[j] for j in _block_index(len(rep), rng)] for rep in s1]
         r2 = [[rep[j] for j in _block_index(len(rep), rng)] for rep in s2]
         (bu1, bp1, bc1), (bu2, bp2, bc2) = _metrics(r1), _metrics(r2)
         ratio[i] = bu2 / bu1 if bu1 > 0 else np.nan
         dp99[i], dcomp[i] = bp1 - bp2, bc2 - bc1
+        if has_b3:
+            r3 = [[rep[j] for j in _block_index(len(rep), rng)] for rep in s3]
+            (bu3, bp3, bc3) = _metrics(r3)
+            ratio_b3[i] = bu3 / bu1 if bu1 > 0 else np.nan
+            dp99_b3[i], dcomp_b3[i] = bp1 - bp3, bc3 - bc1
+
     ci = lambda x: [float(v) for v in np.nanpercentile(x, [2.5, 97.5])]  # noqa: E731
     r_ci, p_ci, c_ci = ci(ratio), ci(dp99), ci(dcomp)
     infra = p_ci[0] > 0 or c_ci[0] > 0
-    return {"pass": bool(infra and r_ci[0] >= U_RATIO_FLOOR),
-            "U": {"B1": u1, "B2": u2, "ratio": u2 / u1 if u1 else float("nan"), "ratio_ci95": r_ci},
-            "p99_ms": {"B1": p1, "B2": p2, "improvement_ci95": p_ci},
-            "slo_compliance": {"B1": c1, "B2": c2, "improvement_ci95": c_ci},
-            "infra_improved": bool(infra), "u_ratio_floor": U_RATIO_FLOOR}
+    res = {"pass": bool(infra and r_ci[0] >= U_RATIO_FLOOR),
+           "U": {"B1": u1, "B2": u2, "ratio": u2 / u1 if u1 else float("nan"), "ratio_ci95": r_ci},
+           "p99_ms": {"B1": p1, "B2": p2, "improvement_ci95": p_ci},
+           "slo_compliance": {"B1": c1, "B2": c2, "improvement_ci95": c_ci},
+           "infra_improved": bool(infra), "u_ratio_floor": U_RATIO_FLOOR}
+    if has_b3:
+        r3_ci, p3_ci, c3_ci = ci(ratio_b3), ci(dp99_b3), ci(dcomp_b3)
+        infra_b3 = p3_ci[0] > 0 or c3_ci[0] > 0
+        res["U"]["B3"] = u3
+        res["U"]["ratio_B3_B1"] = u3 / u1 if u1 else float("nan")
+        res["U"]["ratio_B3_B1_ci95"] = r3_ci
+        res["p99_ms"]["B3"] = p3
+        res["p99_ms"]["b3_improvement_ci95"] = p3_ci
+        res["slo_compliance"]["B3"] = c3
+        res["slo_compliance"]["b3_improvement_ci95"] = c3_ci
+        res["b3_pass"] = bool(infra_b3 and r3_ci[0] >= U_RATIO_FLOOR)
+    return res
 
 
 # ── reported, not gating ──────────────────────────────────────────────────────
 
 def descriptives(rows: list[dict]) -> dict:
     out = {}
-    for c in ("B1", "B2"):
+    conds = ("B1", "B2", "B3") if any(r.get("condition") == "B3" for r in rows) else ("B1", "B2")
+    for c in conds:
         rs = [r for r in rows if r["condition"] == c]
         n = len(rs) or 1
         tool = [r for r in rs if r.get("quality")]

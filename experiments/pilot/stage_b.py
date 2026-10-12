@@ -32,13 +32,15 @@ from experiments.pilot.stack import ROOT, Stack
 
 OUT = os.path.join(ROOT, "results", "pilot")
 CONDITIONS = ("B1", "B2")
+CONDITIONS_THREE_ARM = ("B1", "B2", "B3")
 DRY_RUN_AGENTS = (900, 901)
 QUESTIONS_PER_REP = 80          # >= rounds; rep r uses its own block of the agent's stream
 
 
-def rep_order() -> list[str]:
-    """3 x B1 + 3 x B2 in a fixed random order (seeded; independent of any data)."""
-    order = [c for c in CONDITIONS for _ in range(config.STAGE_B_REPS)]
+def rep_order(three_arm: bool = False) -> list[str]:
+    """Fixed random order of reps (seeded; independent of any data)."""
+    conds = CONDITIONS_THREE_ARM if three_arm else CONDITIONS
+    order = [c for c in conds for _ in range(config.STAGE_B_REPS)]
     random.Random("stage-b-rep-order").shuffle(order)
     return order
 
@@ -55,6 +57,24 @@ def signal_block(p: dataset.AgentProfile, statuses: dict[str, str] | None) -> st
     key = {"busy": "busy", "normal": "placebo"}
     return "\n".join(config.SIGNAL_LINES[key[statuses[p.quality_of[a]]]].format(tool=f"lookup_{a}")
                      for a in p.listing)
+
+
+def signal_block_b3(p: dataset.AgentProfile, statuses: dict[str, str],
+                    latency: dict[str, float], rng: random.Random) -> str:
+    """Randomized, calibrated marking ramp for Arm B3 (docs/17 Amendment 4)."""
+    lines = []
+    for a in p.listing:
+        q = p.quality_of[a]
+        stat = statuses.get(q, "normal")
+        if stat == "busy":
+            lat = latency.get(q, config.RAMP_W0_MS)
+            prob = max(0.0, min(1.0, (lat - config.RAMP_W0_MS) / (config.RAMP_W1_MS - config.RAMP_W0_MS)))
+            line_key = "busy" if rng.random() < prob else "placebo"
+        else:
+            line_key = "placebo"
+        lines.append(config.SIGNAL_LINES[line_key].format(tool=f"lookup_{a}"))
+    return "\n".join(lines)
+
 
 
 @dataclass
@@ -87,11 +107,22 @@ async def run_rep(proxy: str, rep: int, condition: str, agents: list[int], round
             for q in ("primary", "replica"):
                 u = await run_work_unit(http, proxy, config.REAL_TOOL[q], f"r{rep}-init-{q}")
                 statuses[q] = status_of(u.wall_ms, q)
+            latency = {q: config.UNCONGESTED_WALL_MS[q] for q in ("primary", "replica")}
             for t in range(rounds):
                 t0 = time.time()
-                shown = statuses if condition == "B2" else None
-                users = [prompt.user_turn(s.questions[s.k].text, s.observation,
-                                          signal_block(s.profile, shown)) for s in states]
+                if condition == "B2":
+                    shown = statuses
+                    users = [prompt.user_turn(s.questions[s.k].text, s.observation,
+                                              signal_block(s.profile, statuses)) for s in states]
+                elif condition == "B3":
+                    shown = statuses
+                    users = [prompt.user_turn(s.questions[s.k].text, s.observation,
+                                              signal_block_b3(s.profile, statuses, latency,
+                                                              random.Random(f"b3-r{rep}-t{t}-a{s.profile.agent}")))
+                             for s in states]
+                else:  # B1
+                    shown = None
+                    users = [prompt.user_turn(s.questions[s.k].text, s.observation, None) for s in states]
                 decs = await asyncio.gather(*[llm.decide(http, s.messages(u), s.profile.seed)
                                               for s, u in zip(states, users)])
                 t_dec = time.time()
@@ -113,8 +144,8 @@ async def run_rep(proxy: str, rep: int, condition: str, agents: list[int], round
                         walls[q].append(wu.wall_ms)
                         ans, correct = dataset.answer(s.profile.agent, s.questions[s.k], q)
                         row.update(quality=q, chose_primary=q == "primary", wall_ms=round(wu.wall_ms, 1),
-                                   call_ms=wu.call_ms, calls_ok=wu.n_ok, correct=correct,
-                                   on_time=wu.wall_ms <= config.USER_DEADLINE_S * 1000.0)
+                                    call_ms=wu.call_ms, calls_ok=wu.n_ok, correct=correct,
+                                    on_time=wu.wall_ms <= config.USER_DEADLINE_S * 1000.0)
                         s.turns.append((u, d.raw))
                         s.observation = prompt.observation_tool(d.action, wu.wall_ms, ans)
                         s.k += 1
@@ -152,6 +183,7 @@ async def run_rep(proxy: str, rep: int, condition: str, agents: list[int], round
 def main() -> None:
     ap = argparse.ArgumentParser(description="Phase 3 pilot, Stage B")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--three-arm", action="store_true", help="Run three-arm trial (B1, B2, B3) per Amendment 4")
     ap.add_argument("--settle", type=float, default=3.0)
     a = ap.parse_args()
     if a.dry_run:
@@ -160,7 +192,7 @@ def main() -> None:
         live = prompt.rendered_sha256()
         if config.FROZEN_PROMPT_SHA256 is None or live != config.FROZEN_PROMPT_SHA256:
             raise SystemExit(f"refusing to run Stage B: prompt not frozen or changed (live {live})")
-        agents, rounds, plan = list(range(config.N_AGENTS)), config.STAGE_B_ROUNDS, rep_order()
+        agents, rounds, plan = list(range(config.N_AGENTS)), config.STAGE_B_ROUNDS, rep_order(three_arm=a.three_arm)
 
     async def verify() -> dict:
         async with httpx.AsyncClient() as c:
@@ -175,6 +207,14 @@ def main() -> None:
             d, r = asyncio.run(run_rep(stack.proxy, rep, condition, agents, rounds, a.settle))
         decisions += d
         rounds_log += r
+
+        if not a.dry_run:
+            os.makedirs(OUT, exist_ok=True)
+            with open(os.path.join(OUT, "stage_b_decisions.jsonl"), "w") as fh:
+                fh.writelines(json.dumps(x) + "\n" for x in decisions)
+            with open(os.path.join(OUT, "stage_b_rounds.jsonl"), "w") as fh:
+                fh.writelines(json.dumps(x) + "\n" for x in rounds_log)
+            print(f"  [checkpoint] rep {rep} ({condition}) saved ({len(decisions)} decisions total)", flush=True)
 
     if a.dry_run:
         n = len(decisions)
