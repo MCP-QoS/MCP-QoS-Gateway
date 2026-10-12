@@ -129,3 +129,23 @@
    - Update `paper/tex/main_sb.tex` with all empirical results.
    - Compile via `tectonic` and verify the PDF.
    - Produce final audit report.
+
+---
+
+## 5. Live Inspection of Study B & Methodological Scoping (Audit Snapshot: 2026-10-12 19:19)
+
+### A. Live Process & Testbed State
+- **Process PID 1877 (`stage_b --three-arm`):** Actively running.
+- **Ollama Runner PID 1747 (`qwen3:8b`):** Actively serving decisions via port `65327`.
+- **Proxy Telemetry (`http://127.0.0.1:8410/control/state`):** Verified healthy:
+  - Interactive tier: 146 calls, `ok_frac: 1.0` (zero dropped requests).
+  - Background tier: 303 calls, `ok_frac: 1.0` (32/64 callers loading Postgres and API).
+- **Log State (`task-1181.log`):**
+  - Rep 0 (Condition **B1**: No-Signal Baseline) completed rounds 1 through 8 (round 8 wall: 171.3s); round 9 in flight.
+  - Round durations scaled from 49.5s (round 1) to ~170s (round 8) as conversation history reached `HISTORY_TURNS = 10`. Once capped at 10 exchanges, round duration plateaus at ~2.8 minutes per round.
+
+### B. Scientific Scoping & Run-Level Limitations
+1. **Study A Scoping:** The agent-cluster bootstrap intervals describe variability across the sampled agent profiles ($N=20$) under these specific executions; they do not measure run-to-run variability.
+2. **Study B Exploratory Status:** The 9-run campaign ($3 \times \text{B1}, 3 \times \text{B2}, 3 \times \text{B3}$) is an **exploratory pilot** ($N_{\text{runs}} = 3$ independent units per condition). It is designed to evaluate instrumentation, measure run-level variance components, and inform confirmatory sizing.
+3. **Run-Order Audit:** The data-independent seeded pseudo-random order `['B1', 'B2', 'B2', 'B2', 'B3', 'B1', 'B3', 'B3', 'B1']` includes three consecutive B2 runs (reps 1–3). Analysis will explicitly test for temporal drift across repetitions.
+4. **Pre-Study C Protocol:** Observed variance from Study B will be used to conduct formal sample-size and precision calculations before freezing the Study C factorial protocol.
