@@ -58,7 +58,7 @@ distribution of the same network with `N−1` customers. For a single bottleneck
 seeded by `Q(0)=0` and iterated `N = 1,2,…`. The multi-server (`c>1`) case uses a
 **load-dependent** service rate `μ(k) = min(k,c)/S`; the project implements exactly this in
 [`control/qnetwork_model.py`](../../control/qnetwork_model.py), and Gate G3 validates it against
-the real testbed at **7.4% MAPE**.
+the real testbed at **2.65% MAPE** (7.4% in historical initial calibration).
 
 **The knee, derived from two bounds.** You do not need the full recursion to locate the cliff.
 Two ceilings bound throughput:
@@ -244,7 +244,7 @@ us the stability PID's derivative term would otherwise provide, without the tuni
 
 - **Little's law** (`X = N/(R+Z)`) and **load-dependent MVA** give exact `R(N)`, `X(N)`; two
   asymptotic bounds cross at the knee **`N* = c·(1+Z/S)`**, and past it response time grows
-  linearly — the cliff, with a formula (model validated to 7.4% MAPE).
+  linearly — the cliff, with a formula (model validated to 2.65% MAPE, hist. 7.4%).
 - **Kingman** explains the sharpness (`1/(1−ρ)`) and why high-variance service (`db_query_complex`)
   worsens it — keeping `ρ` off 1 via admission beats shaving `S`.
 - **SFQ** with virtual-time tags gives weighted, bounded-delay scheduling; the **must-get-right**

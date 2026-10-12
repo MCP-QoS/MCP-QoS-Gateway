@@ -38,14 +38,20 @@ nav:
   - Architecture: 02-architecture.md
   - Data plane: 04-data-plane.md
   - Control plane: 05-control-plane.md
-  - Scheduler & admission: 04-data-plane.md
+  - Backends & workload: 06-backends-and-workload.md
+  - Configuration: 09-configuration.md
+  - Research Lab: 13-research-lab.md
+  - Trust & security: 15-trust-and-security.md
   - Theory & models: 08-theory-and-models.md
   - Simulator (digital twin): 11-simulator.md
   - Learning under shift: 12-learning-under-shift.md
-  - Backends & workload: 06-backends-and-workload.md
-  - Experiments & gates: 07-experiments-and-gates.md
-  - Configuration: 09-configuration.md
-  - Research Lab: 13-research-lab.md
+  - Experiments & evaluation: 07-experiments-and-gates.md
   - Related work: 14-related-work.md
   - Roadmap: 10-roadmap.md
+  - Research protocols:
+      - Novelty audit: 16-novelty-audit.md
+      - Pilot protocol (Studies A & B): 17-phase3-pilot-design.md
+      - Manuscript specification: 18-unified-manuscript-spec.md
+      - Execution audit: 19-execution-audit.md
+      - Study C protocol: 20-study-c-protocol.md
   - Glossary: glossary.md

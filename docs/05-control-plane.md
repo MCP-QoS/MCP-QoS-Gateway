@@ -81,8 +81,8 @@ Postgres pool of size `c`). The model:
 
 `knee(c, S, Z)` returns the **contention-migration knee** `N* = c · (1 + Z/S)`: the
 population at which the backend saturates. Below `N*`, response is roughly flat; above it, it
-grows roughly linearly. This is validated against the real backend by E6 (Gate G3, MAPE
-7.4%). It is textbook queueing theory applied to the MCP tool layer — its value is that it
+grows roughly linearly. This is validated against the real backend by E6 (Gate G3, overall MAPE
+2.65%, historical calibration 7.4%). It is textbook queueing theory applied to the MCP tool layer — its value is that it
 predicts *this* system's cliff within a bounded error and is fast enough to call inside the
 controller loop. See [08 — Theory & Models](08-theory-and-models.md) for the math.
 

@@ -51,7 +51,7 @@ tier that doesn't; the controller closes the last mile.*
 ## 10.3 E6 — we can model it (Gate G3)
 
 A clean single-tool closed-loop workload (so the single-station model holds); calibrate `S` from
-`N=1`, predict `R(N)` across the sweep: **MAPE 7.4%**, knee at the predicted `N*`. **Gate G3 PASS.**
+`N=1`, predict `R(N)` across the sweep: **MAPE 2.65%** (max error 10.27% at saturation knee `N*=4`; 7.4% in historical initial calibration). **Gate G3 PASS.**
 
 ⚖️ **Honest limitation (in-code).** In the *under-saturated + cache-warming* regime (large think
 time, fast query), real service time *drops* under load, so the constant-`S` model over-predicts.
@@ -281,7 +281,7 @@ Read end to end, the chain is airtight where it claims to be and honest where it
 ## Key takeaways
 
 - **E1**: interactive p99 ~12→~1451 ms — the cliff is real. **E4**: WFQ+admission cuts interactive
-  p99 ~5× and moves delay onto background. **E6**: model MAPE 7.4%.
+  p99 ~5× and moves delay onto background. **E6**: model MAPE 2.65% (hist. 7.4%).
 - **E7 (headline)**: baseline fails both regimes; the *natural* static (c=8) fails mismatch
   (92.4%); **QPC passes both (99.5%/100%) by discovering the cap online**. A conservative c=4 also
   passes — so the claim is **adaptation without foreknowledge**, not universal dominance.

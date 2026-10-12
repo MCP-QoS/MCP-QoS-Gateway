@@ -79,7 +79,7 @@ knee is where enforcement should move layers.
 ### Validation and limits (E6 / Gate G3)
 
 Calibrate `S` from the uncontended `N=1` latency (`R(1) = S`), then predict `R(N)`. **MAPE
-7.4%** in the saturating regime (pool `c=4`, think=0). Limitation: with large think time and a
+2.65%** in the saturating regime (pool `c=4`, think=0, max error 10.27% at saturation knee; 7.4% in historical prototype calibration). Limitation: with large think time and a
 fast query (under-saturated, cache-warming), real `S` drops under load, so the constant-`S`
 model overpredicts. The model holds **when the backend is the bottleneck** — which is exactly
 the regime the controller cares about.

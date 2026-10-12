@@ -95,4 +95,4 @@ brew install pango                       # native libs WeasyPrint needs (pango/c
   into a coherent narrative with theory front-loaded.
 - **`paper/`** — generated figures + the evaluation table the paper cites. The handbook reuses
   those figures (Volume III) rather than inventing numbers.
-- **`MCP-QoS_Implementation_Plan.md`** — the P0–P8 / G0–G7 plan and figure manifest.
+- **`docs/10-roadmap.md`** — the project roadmap, research gates, and future horizons.

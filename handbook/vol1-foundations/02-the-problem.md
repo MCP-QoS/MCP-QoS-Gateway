@@ -69,7 +69,7 @@ Read it as: each of the `c` servers can keep `(1 + Z/S)` agents busy — one bei
 of them thinking — so the system stays unsaturated up to `c·(1+Z/S)` agents and saturates
 beyond. Chapter 4 derives this from Mean Value Analysis; the project's exact load-dependent MVA
 predicts `R(N)`, `X(N)`, and this `N*` in [`control/qnetwork_model.py`](../../control/qnetwork_model.py),
-and Gate G3 validates it against the testbed to **7.4% MAPE**.
+and Gate G3 validates it against the testbed to **2.65% MAPE** (7.4% in historical initial calibration).
 
 The practical content of `N*`: it depends on `c`. **Halve the pool and you halve the knee.** A
 deployment that was comfortably below `N*` yesterday can be past it today because a DBA shrank

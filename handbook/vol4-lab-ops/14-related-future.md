@@ -148,7 +148,7 @@ built, but *why every piece is the way it is*, and where the edges are.
 - Full related-work sweep + novelty positioning: [`docs/14-related-work.md`](../../docs/14-related-work.md).
 - HiveMind (2604.17111), AgentRM (2603.13110), CONCUR (2601.22705), SLOs-Serve (2504.08784),
   FairBatching (2510.14392), Aequitas (SIGCOMM 2022).
-- The P0–P8 / G0–G7 plan: [`MCP-QoS_Implementation_Plan.md`](../../MCP-QoS_Implementation_Plan.md).
+- The project roadmap: [`docs/10-roadmap.md`](../../docs/10-roadmap.md).
 
 ## Links to the implementation
 

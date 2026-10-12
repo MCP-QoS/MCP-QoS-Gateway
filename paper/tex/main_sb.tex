@@ -101,9 +101,8 @@ weighted-fair queueing to prevent queueing inside opaque backends. On the agent 
 live queue state into calibrated, randomized textual hints that guide agents without inducing destructive
 temporal synchronization. In an initial pre-registered pilot ($N=20$ agents), we uncover a striking
 behavioral asymmetry: a roughly $13\times$ increase in real tool latency (\SI{114}{\milli\second} to
-\SI{1511}{\milli\second}) produced zero behavioral adaptation (0~pp shift), whereas an explicit textual
-``busy'' notice cut use of the signaled tool by 64.5~pp, predominantly inducing deferrals ($84\%$) rather
-than tool substitution ($16\%$). Across physical testbed measurements, an unmodified reference PostgreSQL
+\SI{1511}{\milli\second}) produced zero behavioral adaptation (0~pp shift under tested conditions), whereas an explicit textual
+``busy'' notice cut use of the signaled tool by 64.5~pp, predominantly inducing deferrals when the authoritative primary tool was flagged busy ($83.6\%$, or $46.0\%$ across all busy-condition decisions) rather than tool substitution ($15.5\%$ and $38.5\%$, respectively). Across physical testbed measurements, an unmodified reference PostgreSQL
 server, and a calibrated twin, we benchmark against tuned static caps and established adaptive limiters
 (Netflix concurrency-limits, Envoy gradient control). We evaluate whether coordinating infrastructure-side
 admission control with agent-side semantic feedback can prevent collective multi-agent synchronization
@@ -368,10 +367,9 @@ locally served \texttt{qwen3:8b} (Q4\_K\_M), with 20 agents and 200 decisions pe
 \Cref{tab:stagea} shows two things. First, real congestion had no effect: median wall time on the signaled tool
 rose from \SI{114}{\milli\second} (A1) to \SI{1511}{\milli\second} (A4), roughly $13\times$, yet the
 action sequences were identical in A1 and A4 for all 20 agents, even though each observation reports the elapsed time.
-Second, a one-line textual notice cut use of the signaled tool by 64.5 pp. The response is not a clean diversion:
-when the congested primary was flagged, agents waited on 84\% of decisions and switched on 16\%, whereas when the
-replica was flagged all agents switched. The response therefore depends on \emph{which} tool is flagged, a point
-\cref{sec:agentmodel} builds in. We read the pilot as evidence that, for this model, text is the effective
+Second, a one-line textual notice cut use of the signaled tool by 64.5 pp. The response is not a uniform diversion:
+when the authoritative primary was flagged ($N=110$ decisions), agents waited on $83.6\%$ of decisions (92 waits), switched to the replica on $15.5\%$ (17 choices), and chose the flagged primary on $0.9\%$ (1 choice), yielding an overall waiting rate of $46.0\%$ ($92/200$) across the cell. Conversely, when the replica was flagged ($N=90$ decisions), agents switched to the primary on $66.7\%$ (60 choices) and remained with the flagged replica on $33.3\%$ (30 choices), with zero deferrals ($0.0\%$). The response therefore depends on \emph{which} tool is flagged, a point
+\cref{sec:agentmodel} builds in. We read the pilot as evidence that, for this model and prompt, text is the effective
 congestion channel and latency is not; \cref{sec:limits} states why we do not read it more strongly.
 The agent prompt instructs that ``the user is waiting and wants accurate answers'' but does not define an explicit latency deadline or penalty; thus A4 reflects agent choice when latency is directly observed in tool feedback but not explicitly penalized.
 
@@ -1409,7 +1407,7 @@ single-agent latency ($S=\SI{5.2}{\milli\second}$) and running the sweep with ze
 population with no further fitting. With $Z=0$ the knee of \cref{eq:knee} sits at
 $N^{*}=c(1+Z/S)=c=4$. \Cref{fig:model} plots the two: response is flat below the predicted
 knee $N^{*}=4$ and grows linearly above it, and the prediction tracks the measurement to a
-mean absolute error of \SI{2.65}{\percent} across the sweep. This check covers a single backend and a single query
+mean absolute percentage error of \SI{2.65}{\percent} across the 9-point sweep ($N \in [1, 32]$, with a maximum error of \SI{10.27}{\percent} at the transition knee $N^*=4$; an earlier prototype calibration in repository records reported \SI{7.4}{\percent} in the saturating regime, with both comfortably passing the preregistered $\le \SI{20}{\percent}$ Gate G3 threshold). This check covers a single backend and a single query
 class; we use ``validated'' in that scope, as evidence the model is a faithful \emph{fast
 predictor} here, not a claim that the constant-service-time assumption holds across every
 tool (the regime where it breaks is noted in \cref{sec:limits}). \textbf{Takeaway:} the
@@ -1503,17 +1501,12 @@ with the tightest interval ($\pm\SI{3}{\milli\second}$)---given no capacity info
 \Cref{fig:latencybox} shows this at the distribution level: the interactive latency spread
 narrows and drops from the baseline to the controller, whose entire box sits below the SLO.
 
-We read this conservatively. On this testbed and workload, across five repetitions, the
-controller matches the best static cap in the cliff regime and attains the lowest interactive
-tail in the mismatch regime, beating both the naive static cap (which fails) and a reactive
-adaptive limiter (which passes, but at nearly twice the tail). Its edge over the adaptive
-limiter is \emph{precision}: identifying the concurrency by probing settles the cap at the knee
-directly, whereas a latency-gradient limiter converges to a safe-but-loose limit and carries a
-higher, noisier tail. We do not claim dominance over \emph{every} conceivable static cap in
-\emph{every} regime---a conservative $c{=}4$ is close in both, and a single testbed cannot
-support a universal claim---but the operative point holds either way: the controller needs no
-capacity guess. RQ6 and RQ7 exercise the cases where no static cap can be chosen at all because
-the concurrency is unknown or shifting.
+We read this conservatively and distinguish two distinct measurement windows:
+\begin{enumerate}
+  \item \textbf{Steady-state post-warmup window ($t \ge \SI{18}{\second}$, \cref{tab:e7reps}):} Evaluating admission control once limits stabilize. Across five repetitions, the controller matches the best static cap in the cliff regime (\SI{86}{\milli\second} vs.\ \SI{88}{\milli\second}, both at \SI{100}{\percent}) and attains the lowest interactive tail in the mismatch regime (\SI{73}{\milli\second} at \SI{100}{\percent}), outperforming both the natural static cap $c{=}8$ (which fails at \SI{92.3}{\percent}) and the reactive adaptive limiter (\SI{136}{\milli\second} at \SI{99.5}{\percent}).
+  \item \textbf{Full unmasked window ($0 \le t \le \SI{44}{\second}$):} Incorporating the initial \SI{18}{\second} capacity-probing transient. Because \qpc{} and the adaptive limiter start blind with no prior knowledge of backend limits, their online probing transient incurs an initial queueing penalty before settling (yielding unmasked $p^{99}$ of \SI{365.7}{\milli\second} and \SI{383.2}{\milli\second} for \qpc{}, and \SI{327.0}{\milli\second} and \SI{275.1}{\milli\second} for the adaptive limiter). In contrast, pre-configured static caps carry zero startup convergence cost because their limits are fixed from $t=0$ (\SI{88.2}{\milli\second} for $c=4$ in cliff; \SI{139.5}{\milli\second} in mismatch).
+\end{enumerate}
+This contrast defines the trade-off: a pre-tuned static cap incurs zero convergence cost if the operator knows backend limits in advance, but degrades catastrophically when that guess is mismatched ($c=8$ in mismatch) or when backend capacity shifts dynamically (RQ6, \cref{sec:e9}). \qpc{} trades a bounded initial convergence window for autonomous tail protection without operator tuning. RQ6 and RQ7 exercise the cases where no static cap can be chosen at all because concurrency is unknown or shifting.
 
 \begin{table}[t]
   \centering\small

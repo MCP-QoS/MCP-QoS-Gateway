@@ -21,7 +21,7 @@ criterion. This is how the project avoids the trap of "it feels like it works." 
 | **G0** | stateless round-trip works + a trace row is written | ✅ PASS | `make smoke` |
 | **G1** | reproduce the degradation / the cliff | ◑ real cliff shown; multi-impl pending | E1 |
 | **G2** | proxy overhead < 5 ms p99 | ✅ **PASS (0.35 ms)** | E3 / decomposition |
-| **G3** | queueing-model error ≤ 20% | ✅ **PASS (MAPE 7.4%)** | E6 |
+| **G3** | queueing-model error ≤ 20% | ✅ **PASS (MAPE 2.65%, hist. 7.4%)** | E6 |
 | **G4** | controller ≥ best static in ≥ 1 regime | ✅ **PASS** | E7 |
 | **G5** | simulator error ≤ 20% | ✅ **PASS (MAPE 5.5%, engine 0.6%)** | E8 |
 | **G6** | controller holds SLO under a capacity shift where static fails | ✅ **PASS** | E9 |
@@ -143,7 +143,7 @@ This is the single most important invariant in the analysis pipeline.
 ## References
 
 - Project experiment/gate reference: [`docs/07-experiments-and-gates.md`](../../docs/07-experiments-and-gates.md).
-- The full P0–P8 / G0–G7 plan: [`MCP-QoS_Implementation_Plan.md`](../../MCP-QoS_Implementation_Plan.md).
+- The project roadmap: [`docs/10-roadmap.md`](../../docs/10-roadmap.md).
 
 ## Links to the implementation
 

@@ -21,4 +21,4 @@ make lab-build && make lab      # http://127.0.0.1:8100 → Workflow Studio / Di
 
 > These examples reuse the experiment harnesses so every scenario is reproducible and records
 > results under `results/`. Dedicated minimal snippets (one file per scenario) are planned — see
-> [ROADMAP.md](../ROADMAP.md).
+> [10 — Roadmap](../docs/10-roadmap.md).

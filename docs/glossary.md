@@ -103,7 +103,7 @@ service times, and tail ratios across control intervals.
 **Tail ratio (γ)** — p99 / mean, used to turn a predicted mean latency into a predicted p99.
 
 **MAPE (Mean Absolute Percentage Error)** — the model-validation error metric for E6 / Gate G3
-(7.4% observed).
+(2.65% observed across 9-point sweep; 7.4% historical initial calibration).
 
 ## Contribution & claim tags
 
