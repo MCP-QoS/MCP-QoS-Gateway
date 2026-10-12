@@ -47,20 +47,22 @@ def cell_order(agent: int) -> list[str]:
 
 
 async def run_cell(http: httpx.AsyncClient, proxy: str, agent: int, cell: str,
-                   n_decisions: int) -> list[dict]:
+                   n_decisions: int, model: str = config.MODEL, framing: str = "P1") -> list[dict]:
     p = dataset.profile(agent)
     condition, load = CELLS[cell]
     signal = prompt.signal_line(p, condition)
     qs = dataset.questions(agent)
-    messages = [{"role": "system", "content": prompt.system_prompt(p)}]
+    messages = [{"role": "system", "content": prompt.system_prompt(p, framing=framing)}]
     k, observation, rows = 0, None, []
     for d in range(n_decisions):
         q = qs[k]
         messages.append({"role": "user", "content": prompt.user_turn(q.text, observation, signal)})
-        dec = await llm.decide(http, messages, seed=p.seed)
+        kwargs = {"model": model} if model != config.MODEL else {}
+        dec = await llm.decide(http, messages, seed=p.seed, **kwargs)
         row = {"agent": agent, "cell": cell, "condition": condition, "load": load,
                "decision": d, "qid": q.qid, "signaled": p.signaled,
-               "signaled_quality": p.quality_of[p.signaled], **dec.as_dict()}
+               "signaled_quality": p.quality_of[p.signaled], "model": model, "framing": framing,
+               **dec.as_dict()}
         if dec.action in ("A", "B"):
             messages.append({"role": "assistant", "content": dec.raw})
             quality = p.quality_of[dec.action]
@@ -82,7 +84,8 @@ async def run_cell(http: httpx.AsyncClient, proxy: str, agent: int, cell: str,
     return rows
 
 
-async def run_agent(proxy: str, agent: int, n_decisions: int, settle_s: float) -> list[dict]:
+async def run_agent(proxy: str, agent: int, n_decisions: int, settle_s: float,
+                    model: str = config.MODEL, framing: str = "P1") -> list[dict]:
     p = dataset.profile(agent)
     rows: list[dict] = []
     async with httpx.AsyncClient(timeout=httpx.Timeout(600.0)) as http:
@@ -92,17 +95,17 @@ async def run_agent(proxy: str, agent: int, n_decisions: int, settle_s: float) -
                 callers = {config.REAL_TOOL[quality]: config.STAGE_A_HIGH_BG[quality]}
                 with BackgroundLoad(proxy, callers):
                     await asyncio.sleep(settle_s)
-                    rows += await run_cell(http, proxy, agent, cell, n_decisions)
+                    rows += await run_cell(http, proxy, agent, cell, n_decisions, model=model, framing=framing)
             else:
-                rows += await run_cell(http, proxy, agent, cell, n_decisions)
+                rows += await run_cell(http, proxy, agent, cell, n_decisions, model=model, framing=framing)
     return rows
 
 
-def _meta(model: dict, stack: Stack, dry_run: bool) -> dict:
-    return {"stage": "A", "dry_run": dry_run, "model": model, "options": config.OPTIONS,
-            "think": config.THINK, "seed_base": config.SEED_BASE,
+def _meta(model: dict, stack: Stack, dry_run: bool, framing: str = "P1") -> dict:
+    return {"stage": "A", "dry_run": dry_run, "model": model, "framing": framing,
+            "options": config.OPTIONS, "think": config.THINK, "seed_base": config.SEED_BASE,
             "template_sha256": prompt.template_sha256(),
-            "rendered_sha256": prompt.rendered_sha256(),
+            "rendered_sha256": prompt.rendered_sha256(framing=framing),
             "frozen_prompt_sha256": config.FROZEN_PROMPT_SHA256,
             "stack": stack.settings, "real_tool": config.REAL_TOOL,
             "stage_a_high_bg": config.STAGE_A_HIGH_BG, "cells": CELLS,
@@ -126,44 +129,68 @@ def format_report(rows: list[dict]) -> dict:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Phase 3 pilot, Stage A")
+    ap = argparse.ArgumentParser(description="Phase 3 pilot, Stage A: Multi-Model Replication & Sensitivity")
+    ap.add_argument("--model", type=str, default=config.MODEL,
+                    choices=list(config.MODEL_REGISTRY.keys()),
+                    help="Model identifier (default: qwen3:8b)")
+    ap.add_argument("--framing", type=str, default="P1",
+                    choices=list(config.PROMPT_FRAMINGS.keys()),
+                    help="Prompt incentive framing: P1 (qualitative), P2 (deadline), P3 (penalty)")
     ap.add_argument("--dry-run", action="store_true",
                     help="2 non-pilot agents, 3 decisions per cell; prints format validity only")
     ap.add_argument("--settle", type=float, default=3.0)
+    ap.add_argument("--out", type=str, default=None,
+                    help="Optional custom output path for decisions JSONL")
     a = ap.parse_args()
 
     if a.dry_run:
         agents, n_dec = list(DRY_RUN_AGENTS), 3
     else:
-        live = prompt.rendered_sha256()
-        if config.FROZEN_PROMPT_SHA256 is None or live != config.FROZEN_PROMPT_SHA256:
-            raise SystemExit(f"refusing to run Stage A: prompt not frozen or changed "
-                             f"(live {live}, frozen {config.FROZEN_PROMPT_SHA256})")
+        live = prompt.rendered_sha256(framing=a.framing)
+        if a.model == config.MODEL and a.framing == "P1":
+            if config.FROZEN_PROMPT_SHA256 is None or live != config.FROZEN_PROMPT_SHA256:
+                raise SystemExit(f"refusing to run Stage A baseline: prompt changed "
+                                 f"(live {live}, frozen {config.FROZEN_PROMPT_SHA256})")
         agents, n_dec = list(range(config.N_AGENTS)), config.DECISIONS_PER_CELL
 
     async def verify() -> dict:
         async with httpx.AsyncClient() as c:
-            return await llm.verify_model(c)
+            return await llm.verify_model(c, model=a.model)
     model = asyncio.run(verify())
 
     rows: list[dict] = []
     with Stack("stage_a_dry" if a.dry_run else "stage_a", **config.STACK) as stack:
-        meta = _meta(model, stack, a.dry_run)
+        meta = _meta(model, stack, a.dry_run, framing=a.framing)
         for agent in agents:
-            rows += asyncio.run(run_agent(stack.proxy, agent, n_dec, a.settle))
+            rows += asyncio.run(run_agent(stack.proxy, agent, n_dec, a.settle, model=a.model, framing=a.framing))
             print(f"  agent {agent}: {len(rows)} decisions so far", flush=True)
 
     if a.dry_run:
-        print(json.dumps({"format": format_report(rows), "template_sha256": meta["template_sha256"],
+        print(json.dumps({"format": format_report(rows), "model": a.model, "framing": a.framing,
+                          "template_sha256": meta["template_sha256"],
                           "rendered_sha256": meta["rendered_sha256"]}, indent=2))
         return                                   # nothing written: dry-run decisions are not data
+
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, "stage_a_decisions.jsonl"), "w") as fh:
+    if a.out:
+        out_jsonl = a.out
+        base, _ = os.path.splitext(out_jsonl)
+        out_meta = f"{base}.meta.json"
+    else:
+        model_slug = a.model.replace(":", "_").replace(".", "_")
+        if a.model == config.MODEL and a.framing == "P1":
+            out_jsonl = os.path.join(OUT, "stage_a_decisions.jsonl")
+            out_meta = os.path.join(OUT, "stage_a.meta.json")
+        else:
+            out_jsonl = os.path.join(OUT, f"stage_a_{model_slug}_{a.framing}_decisions.jsonl")
+            out_meta = os.path.join(OUT, f"stage_a_{model_slug}_{a.framing}.meta.json")
+
+    with open(out_jsonl, "w") as fh:
         for r in rows:
             fh.write(json.dumps(r) + "\n")
-    with open(os.path.join(OUT, "stage_a.meta.json"), "w") as fh:
+    with open(out_meta, "w") as fh:
         json.dump({**meta, "format": format_report(rows)}, fh, indent=2)
-    print(f"wrote {len(rows)} decisions -> results/pilot/stage_a_decisions.jsonl")
+    print(f"wrote {len(rows)} decisions -> {out_jsonl}")
 
 
 if __name__ == "__main__":

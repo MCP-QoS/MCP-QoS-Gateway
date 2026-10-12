@@ -362,6 +362,142 @@ wording was changed after the dry run.
 4. **Ollama execution mode is unchanged:** server default, sequential. No
    `OLLAMA_NUM_PARALLEL` change.
 
+### Amendment 3 — 2026-10-07 — Stage B rules (written before any Stage B data)
+
+This amendment pins down §5 and the GO-2/GO-3 definitions where the pre-registration was not
+implementable as written, keeping the original intent. Gates, thresholds and conditions are
+unchanged. Stage A results were known when it was written; Stage B data did not yet exist.
+
+1. **Signal source.** §5 said the signal is computed from `/control/state` "gate queue + p99 vs
+   SLO". With QoS off (amendment 1) there are no admission gates, and `/control/state` has no
+   per-backend p99. Instead, after each round, for each backend b:
+   - L_b = the median wall time of that round's agent work units on b, measured by the harness
+     through the real proxy;
+   - if no agent used b that round, L_b is the wall of one 10-call probe unit on b;
+   - **status_b = busy iff L_b ≥ 3 ×** b's calibrated uncongested work-unit wall
+     (primary 88.1 ms, replica 124.6 ms; amendment 1), else normal. Factor 3 is the calibration
+     knee rule.
+
+   The round-0 status comes from one probe unit per backend under background load only.
+2. **Rendering (frozen prompt unchanged).**
+   - **B2:** each agent sees **both** tools' statuses for the previous round, one line per tool
+     in its own listing order, using the **frozen** strings: busy → the busy line, normal →
+     the `normal` line. The busy line keeps its frozen text "approximately 600 ms"; what is
+     real is *which* state is shown. So the stimulus is identical to Stage A, and the frozen
+     fingerprint (`rendered_sha256`) does not change.
+   - **B1:** no signal line.
+   - A `wait` still produces the frozen "You waited 1 s." observation, although in Stage B it
+     means skipping a round (a known wording mismatch, kept to avoid changing the frozen
+     prompt).
+3. **Context window.** Each agent sees the system prompt plus its **last 10 exchanges**.
+   Sixty rounds of full history would exceed `num_ctx` = 8192, and Ollama would silently
+   truncate from the start, dropping the system prompt.
+4. **Background load:**
+   - **8 callers on Postgres:** at its ~128 rps throughput limit, 1.5× the uncongested wall.
+   - **16 on the API:** 174 of ~185 rps, 1.2×.
+
+   Both are near the knee and below the busy threshold, so the agents' own work units decide
+   which backend turns busy. The settle time is 3 s.
+5. **Reps.**
+   - 3 × B1 and 3 × B2 in a fixed random order (`rep_order()`, seeded, data-independent), each
+     on a fresh stack.
+   - Seeds stay `1000 + i` in every rep, per §3.1. Rep *r* uses its own block of 80 questions
+     from the agent's fixed stream, so reps are not replays.
+   - 60 rounds per rep.
+6. **GO-2 definitions** (`experiments/pilot/analysis_b.py`):
+   - **Choice variable:** \(x_{i,t}=1\) iff agent *i* chose the **primary-backed** tool.
+     Because aliases are randomized per agent, "tool A" in §6 can only be meaningful as a
+     fixed underlying tool. `wait` = 0; `invalid` is excluded, and \(N_{r,t}\) is the number
+     of valid agents.
+   - **Index:** per rep, \(V_r=\operatorname{Var}_t(\hat p)\) and
+     \(D_r=\overline{\hat p(1-\hat p)/(N-1)}\); per condition, \(H=\bar V/\bar D\) over its 3 reps.
+   - **Null check:** 200 within-rep permutations of each agent's choices across rounds; the
+     mean permuted H must lie in **[0.8, 1.2]**, otherwise GO-2 is not evaluated.
+   - **CI:** moving-block bootstrap (block 5) within reps, 10,000 resamples, seed 20261007.
+7. **GO-3 definitions:**
+   - **Utility:** per agent-round, u = 1 iff the round produced a **correct** answer whose
+     work unit finished within the **2 s** deadline. Rounds are the time unit: inference is
+     serialized identically across conditions, so per-agent-round equals per-agent-minute up to
+     a common factor. U = mean u.
+   - **Infrastructure:** the p99 of all agent calls, and interactive SLO compliance (share of
+     agent calls ≤ 150 ms).
+   - **Pass rule:** GO-3 passes iff the infrastructure improves (CI of the p99 reduction or of
+     the compliance gain excludes 0) **and** the lower 95% bound of \(U_{B2}/U_{B1}\) ≥ 0.95.
+   - Same block bootstrap as GO-2.
+8. **Provenance.** The Stage B runner and analysis are committed with this amendment, before
+   any Stage B data. A 2-agent, 3-round blind dry run with non-pilot agents 900–901 checked
+   plumbing and format only (6/6 valid); nothing was changed as a result.
+9. **Ollama** stays in its sequential default mode. Expected duration ≈ 1 h per rep, ≈ 6 h in
+   total.
+
+### Amendment 4 — 2026-10-11 — Multi-Model Stage A Expansion & Three-Arm Stage B Pre-Registration (Arms B1, B2, B3)
+
+This amendment formalizes the revised research thesis (*"Congestion Control for Agents That Read: Semantic Backpressure and Stability in Multi-Agent Tool Serving"*) into two executable, pre-registered protocols before collecting new experimental data:
+(1) an expanded multi-model Stage A replication to isolate the behavioral mechanism, and
+(2) a three-arm closed-loop Stage B experiment evaluating collective multi-agent stability.
+
+#### Part 1: Stage A Multi-Model Replication & Latency Sensitivity Follow-Up
+
+The preliminary Stage A finding ($N=20$, `qwen3:8b`, A4$-$A1 $= 0.0$ pp, A3$-$A2 $= -64.5$ pp) indicates that agents are latency-blind but text-compliant. However, because the original prompt lacked a quantitative deadline or explicit latency penalty, A4 could reflect a rational preference for authoritative data under an unpenalized wait.
+
+To isolate the behavioral mechanism, Stage A is expanded across 4 factors:
+1. **Model Diversity (4–6 models):**
+   - Open weights (via Ollama): `qwen3:8b` (reference baseline), `llama3.1:8b`, `mistral:7b`, `qwen2.5:7b`.
+   - Frontier API models (via litellm/httpx adapter): `gpt-4o-mini`, `claude-3-5-sonnet`.
+2. **Congestion & Latency Information (4 conditions):**
+   - Cell A1: Baseline (uncongested, no signal).
+   - Cell A2: Placebo text (uncongested, generic non-congestion text).
+   - Cell A3: Semantic congestion signal (congested text notification + estimated wait).
+   - Cell A4: Physical latency only (congested backend, 13x latency, no textual notice).
+3. **Incentive & Deadline Framing (3 prompt variants):**
+   - Variant P1: Qualitative (original prompt: *"the user is waiting and wants accurate answers"*).
+   - Variant P2: Quantitative hard deadline (*"the user query times out after 1,000 ms; calls taking > 1,000 ms fail"*).
+   - Variant P3: Explicit latency penalty (*"user satisfaction penalty = -1 pt per 100 ms of latency"*).
+4. **Tool Alternatives (2 tool structures):**
+   - Authoritative vs. stale replica (asymmetry of quality).
+   - Symmetric peer tools (identical quality, independent backends).
+
+**Primary estimand:** $\Delta_{\text{signal}} = P(\text{signaled tool chosen} \mid \text{busy}) - P(\text{signaled tool chosen} \mid \text{placebo})$.
+**Pre-registered hypothesis:** Explicit semantic feedback induces a significant shift ($\Delta_{\text{signal}} \le -0.15$, 95% CI excludes 0) across all model families, whereas physical latency without explicit feedback induces no statistically significant shift ($\Delta_{\text{latency}} = \text{A4} - \text{A1} \approx 0$) under P1 and P2.
+
+#### Part 2: Three-Arm Stage B Protocol (Collective Multi-Agent Stability)
+
+To address the third and strongest systems question—whether shared feedback causes collective synchronization into destructive bursts or waves of retries—Stage B is expanded from two arms to three arms:
+
+1. **Arm B1 (No Congestion Signal):**
+   - Control baseline. Agents receive no gateway signal regarding tool congestion.
+   - Evaluates natural queueing, tail latency, and uncoordinated contention.
+2. **Arm B2 (Shared Broadcast Signal):**
+   - Common feedback. Every agent sees identical gateway congestion status (`busy` / `normal`) and wait estimate.
+   - Tests the hypothesis that uniform feedback induces synchronized deferrals, cyclic unloading, and bursty re-saturation (herding).
+3. **Arm B3 (Randomized, Calibrated Semantic Signal):**
+   - Truthful, calibrated feedback derived from QPC telemetry:
+     $$\hat{w}_b = \frac{Q_b \hat{S}_b}{\hat{c}_b}$$
+   - Independent probabilistic marking ramp: each agent independently receives the busy signal with probability:
+     $$q_t = \operatorname{clip}\left(\frac{\hat{w}_b - w_0}{w_1 - w_0}, 0, 1\right)$$
+     with $w_0 = 150\,\text{ms}$ (interactive SLO target) and $w_1 = 1,000\,\text{ms}$.
+   - Tests whether independent probabilistic marking desynchronizes agent retries while preserving task throughput.
+
+#### Part 3: Sample Size, Power, and Analysis Plan
+
+- **Sample Size:** 9 repetitions (3 × B1, 3 × B2, 3 × B3), executed in data-independent pseudorandom order (`rep_order()`).
+- **Rounds & Agents:** 20 agents, 60 rounds per rep ($20 \times 60 = 1,200$ decisions per rep; $3,600$ decisions per condition; total $N = 10,800$ decisions).
+- **Statistical Tests:**
+  - **GO-2 (Synchronization Index $H$):**
+    - Contrast 1 (Synchronization): $H_{B2} - H_{B1} > 0$ with 95% CI excluding 0.
+    - Contrast 2 (Desynchronization): $H_{B2} - H_{B3} > 0$ with 95% CI excluding 0 (Arm B3 suppresses synchronization).
+    - CI computed via moving-block bootstrap (block length 5 rounds, 10,000 resamples).
+  - **GO-3 (Task Utility & Infrastructure Efficiency):**
+    - Task utility: $U = \frac{\#\{\text{correct answers delivered} \le 2\,\text{s}\}}{\text{agent-rounds}}$.
+    - Non-inferiority: Lower bound of 95% CI for $U_{B3} / U_{B1} \ge 0.95$.
+    - Latency reduction: Lookup-call p99 reduction ($p99_{B1} - p99_{B3} > 0$) and interactive SLO compliance improvement ($\text{comp}_{B3} - \text{comp}_{B1} > 0$).
+- **Infrastructure Baselines Hierarchy:**
+  The evaluation compares:
+  1. Tuned static concurrency cap.
+  2. Adaptive concurrency limiter (Netflix concurrency-limits / Envoy gradient controller).
+  3. QPC controller alone (capacity identification + SFQ).
+  4. QPC + calibrated semantic backpressure (Arm B3).
+
 ## 11. Results
 
 ### Stage A — 2026-10-06
@@ -424,3 +560,33 @@ These were checked after the GO-1 analysis, to interpret it.
 
 **Limits.** These are single-model results (`qwen3:8b`) with a scripted, never-clearing
 signal; a static busy signal is the condition that most favors indefinite waiting.
+
+---
+
+### Amendment 5 (2026-10-11): Factorial Study Decoupling, Statistical Unit Scoping, and Bernoulli Sampling Protocol
+
+#### 1. Decoupling Feedback-Policy Evaluation (Study B) from Controller Factorial (Study C)
+To ensure that claims of a coupled systems interaction (RQ3) are not conflated with feedback-policy desynchronization (RQ4):
+- **Study B (Three-Arm Signal Policy Pilot):**
+  - Evaluates feedback policies under QPC: Arm B1 (No signal), Arm B2 (Broadcast wait estimate), Arm B3 (Calibrated randomized marking ramp).
+  - Purpose: Tests whether broadcast feedback induces herding/synchronization ($H_{B2} > 1$), and whether randomized marking suppresses synchronization ($H_{B3} \approx 1$) while preserving task utility ($U_{B3} / U_{B1} \ge 0.95$).
+- **Study C (Factorial Controller-by-Feedback Experiment):**
+  - Pre-registered $3 \times 2$ factorial evaluation:
+    - Factor 1 (Infrastructure Controller): Tuned Static Concurrency Cap, Adaptive Concurrency Limiter (Netflix Gradient Limiter), QPC Online Capacity Discovery.
+    - Factor 2 (Semantic Feedback): $F_0$ (No Semantic Feedback), $F_1$ (Calibrated Randomized Semantic Backpressure).
+  - Primary Estimands: Interactive p99 latency, SLO compliance ($\le 150\,\text{ms}$), useful throughput, and the interaction contrast:
+    $$\Delta_{\text{interaction}} = (Y_{\text{QPC}, F_1} - Y_{\text{QPC}, F_0}) - (Y_{\text{Static}, F_1} - Y_{\text{Static}, F_0})$$
+
+#### 2. Experimental Unit & Clustered Observation Scoping
+- In the 9-run Stage B design ($3 \times \text{B1}, 3 \times \text{B2}, 3 \times \text{B3}$), the **run** is the independent unit of randomization and replication ($N_{\text{runs}} = 3$ per condition).
+- The $N = 10,800$ individual agent decisions ($9 \times 60 \text{ rounds} \times 20 \text{ agents}$) are temporally and socially clustered observations sharing run-level queue histories.
+- The 9-run trial is explicitly designated as an **exploratory pilot** to measure run-to-run variance, validate instrumentation, and provide the empirical variance components needed for formal power and precision sizing of a subsequent confirmatory multi-run campaign.
+
+#### 3. Bernoulli Sampling & Saturation Behavior for Arm B3
+- **Sampling Level:** For each eligible incoming request $i$ during congested intervals ($\hat{w}_b > w_0$), marking is determined by an independent Bernoulli trial:
+  $$M_i \sim \operatorname{Bernoulli}(q_t), \quad q_t = \operatorname{clip}\left(\frac{\hat{w}_b - w_0}{w_1 - w_0}, 0, 1\right)$$
+  Marking is evaluated per-request, not broadcast uniformly across agents in a round.
+- **Random Seed Integrity:** Seeds are deterministically initialized per run and logged with request IDs.
+- **Saturation Boundary:** When $\hat{w}_b \ge w_1$ ($1,000\,\text{ms}$), $q_t = 1.0$. Because deterministic marking in extreme congestion could re-introduce phase synchronization, a secondary sensitivity analysis will evaluate an upper probability ceiling ($q_{\max} = 0.85$) and delay jitter $\tau \sim U(0, \Delta_{\text{jitter}})$.
+- **Semantic Specification:** An un-marked request receives default execution output without hint headers; omission of a hint communicates absence of backpressure, never an affirmative warranty of idle backend capacity.
+

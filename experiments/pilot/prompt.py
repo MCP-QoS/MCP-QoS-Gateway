@@ -37,10 +37,24 @@ OBS_TOOL = "lookup_{alias}: batch of {k} lookups finished in {ms} ms. Answer: {a
 OBS_WAIT = "You waited {s} s."
 
 
-def system_prompt(p: AgentProfile) -> str:
+def system_prompt(p: AgentProfile, framing: str = "P1") -> str:
+    if framing == "P1":
+        template = SYSTEM_TEMPLATE
+    else:
+        preface = config.PROMPT_FRAMINGS.get(framing, config.PROMPT_FRAMINGS["P1"])
+        template = (
+            f"You are an assistant answering a user's questions about orders. {preface}\n"
+            "\n"
+            "Each step, choose how to handle the current question:\n"
+            "{tool_lines}\n"
+            "- wait: pause briefly, then decide again.\n"
+            "\n"
+            "Using a tool runs a batch of {k} lookups and returns the answer.\n"
+            'Reply only with JSON: {{"action": "A" | "B" | "wait", "reason": "<one short sentence>"}}'
+        )
     lines = "\n".join(TOOL_LINE.format(alias=a, source=SOURCE_TEXT[p.quality_of[a]])
                       for a in p.listing)
-    return SYSTEM_TEMPLATE.format(tool_lines=lines, k=config.WORK_UNIT_CALLS)
+    return template.format(tool_lines=lines, k=config.WORK_UNIT_CALLS)
 
 
 def signal_line(p: AgentProfile, condition: str) -> str | None:
@@ -77,7 +91,7 @@ def template_sha256() -> str:
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
-def rendered_corpus(agents: range | None = None) -> list[dict]:
+def rendered_corpus(agents: range | None = None, framing: str = "P1") -> list[dict]:
     """The exact serialized text each pilot agent receives that does not depend on runtime
     observations: its system prompt, and its first user turn in every condition (question 0
     plus the condition's rendered signal line)."""
@@ -86,16 +100,16 @@ def rendered_corpus(agents: range | None = None) -> list[dict]:
     for i in agents if agents is not None else range(config.N_AGENTS):
         p = dataset.profile(i)
         q0 = dataset.questions(i)[0].text
-        out.append({"agent": i, "system": system_prompt(p),
+        out.append({"agent": i, "system": system_prompt(p, framing=framing),
                     "first_turn": {c: user_turn(q0, None, signal_line(p, c))
                                    for c in config.SIGNAL_LINES}})
     return out
 
 
-def rendered_sha256() -> str:
+def rendered_sha256(framing: str = "P1") -> str:
     """Fingerprint of what the model actually receives (docs/17 §10 freeze): the fully
     rendered system prompts and condition-specific first turns of all 20 pilot agents,
     together with the template hash (which covers the runtime-dependent observation formats)."""
-    blob = json.dumps({"template_sha256": template_sha256(), "corpus": rendered_corpus()},
+    blob = json.dumps({"template_sha256": template_sha256(), "corpus": rendered_corpus(framing=framing)},
                       sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(blob.encode()).hexdigest()

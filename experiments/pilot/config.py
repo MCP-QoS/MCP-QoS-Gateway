@@ -64,3 +64,47 @@ BACKEND_OF = {"primary": "postgres", "replica": "external_api"}
 STACK = {"pg_pool": 8, "db_complex_factor": 8, "api_concurrency": 16, "api_base_ms": 80.0}
 STAGE_A_LOW_BG = {}                                         # A1-A3: no background load
 STAGE_A_HIGH_BG = {"primary": 32, "replica": 64}            # A4: callers on the signaled backend
+
+# Stage B (docs/17 §10, amendment 3). Background holds each backend near its knee but under the
+# busy threshold, so the agents' own work units decide which backend turns busy.
+STAGE_B_BG = {"primary": 8, "replica": 16}
+UNCONGESTED_WALL_MS = {"primary": 88.1, "replica": 124.6}   # calibration reference (amendment 1)
+BUSY_FACTOR = 3.0                      # busy iff round work-unit wall >= 3x the reference
+HISTORY_TURNS = 10                     # system prompt + last 10 exchanges (num_ctx 8192 safety)
+STAGE_B_ROUNDS = 60
+STAGE_B_REPS = 3
+INTERACTIVE_CALL_SLO_MS = 150.0        # the proxy's SLO book: interactive p99 <= 150 ms
+
+# Stage B three-arm expansion (docs/17 §10, amendment 4)
+STAGE_B_CONDITIONS = ("B1", "B2", "B3")
+STAGE_B_TOTAL_REPS = 9                 # 3 x B1, 3 x B2, 3 x B3
+RAMP_W0_MS = 150.0                     # interactive SLO target threshold
+RAMP_W1_MS = 1000.0                    # upper ceiling for 100% marking probability
+
+# Multi-model replication registry for Stage A (docs/17 §10, amendment 4)
+MODEL_REGISTRY = {
+    "qwen3:8b": {
+        "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+        "family": "qwen",
+    },
+    "llama3.1:8b": {
+        "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+        "family": "llama",
+    },
+    "mistral:7b": {
+        "digest": None,
+        "family": "mistral",
+    },
+    "qwen2.5:7b": {
+        "digest": None,
+        "family": "qwen",
+    },
+}
+
+# Prompt framing variants (docs/17 §10, amendment 4)
+PROMPT_FRAMINGS = {
+    "P1": "The user is waiting and wants accurate answers.",
+    "P2": "The user query times out after 1,000 ms; calls taking > 1,000 ms fail.",
+    "P3": "The user is waiting; user satisfaction penalty = -1 pt per 100 ms of latency.",
+}
+

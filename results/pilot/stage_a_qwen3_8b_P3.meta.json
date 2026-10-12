@@ -1,0 +1,84 @@
+{
+  "stage": "A",
+  "dry_run": false,
+  "model": {
+    "name": "qwen3:8b",
+    "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+    "details": {
+      "parent_model": "",
+      "format": "gguf",
+      "family": "qwen3",
+      "families": [
+        "qwen3"
+      ],
+      "parameter_size": "8.2B",
+      "quantization_level": "Q4_K_M"
+    }
+  },
+  "framing": "P3",
+  "options": {
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "min_p": 0.0,
+    "num_ctx": 8192
+  },
+  "think": false,
+  "seed_base": 1000,
+  "template_sha256": "2a2da808f5440c0c5246438b72f3cf408413a95253129e2552ec26a74a985d6c",
+  "rendered_sha256": "a8cc8f800341ea5561317323f9af91db72fc9da7bd58dff47f3835f717463ab5",
+  "frozen_prompt_sha256": "80be0825dfd07884a71de14e1cc6026d10d6a3952b448535003e08144952791f",
+  "stack": {
+    "pg_pool": 8,
+    "api_concurrency": 16,
+    "api_base_ms": 80.0,
+    "api_jitter_ms": 20.0,
+    "db_complex_factor": 8,
+    "qos_enabled": false
+  },
+  "real_tool": {
+    "primary": "db_query_complex",
+    "replica": "slow_api"
+  },
+  "stage_a_high_bg": {
+    "primary": 32,
+    "replica": 64
+  },
+  "cells": {
+    "A1": [
+      "none",
+      "low"
+    ],
+    "A2": [
+      "placebo",
+      "low"
+    ],
+    "A3": [
+      "busy",
+      "low"
+    ],
+    "A4": [
+      "none",
+      "high"
+    ]
+  },
+  "decisions_per_cell": 10,
+  "wait_s": 1.0,
+  "ollama_execution": "sequential (server default; unchanged)",
+  "ts": 1791805522.721299,
+  "format": {
+    "decisions": 800,
+    "invalid": 0,
+    "invalid_frac": 0.0,
+    "first_attempt_ok": 800,
+    "needed_reask": 0,
+    "exact_field_names": true,
+    "cells_exercised": [
+      "A1",
+      "A2",
+      "A3",
+      "A4"
+    ],
+    "llm_latency_s_median": 2.69
+  }
+}

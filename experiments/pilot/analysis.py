@@ -147,11 +147,27 @@ def report_md(res: dict) -> str:
 
 
 def main() -> None:
-    res = analyze(load())
-    with open(os.path.join(OUT, "stage_a_analysis.json"), "w") as fh:
+    import argparse
+    ap = argparse.ArgumentParser(description="Stage A GO-1 analysis across models and framings")
+    ap.add_argument("--input", type=str, default=None,
+                    help="Input decisions JSONL file (default: stage_a_decisions.jsonl)")
+    a = ap.parse_args()
+
+    in_path = a.input or os.path.join(OUT, "stage_a_decisions.jsonl")
+    res = analyze(load(in_path))
+
+    if a.input:
+        base, _ = os.path.splitext(a.input)
+        out_json = f"{base}_analysis.json"
+        out_md = f"{base}_analysis.md"
+    else:
+        out_json = os.path.join(OUT, "stage_a_analysis.json")
+        out_md = os.path.join(OUT, "stage_a_analysis.md")
+
+    with open(out_json, "w") as fh:
         json.dump(res, fh, indent=2)
     md = report_md(res)
-    with open(os.path.join(OUT, "stage_a_analysis.md"), "w") as fh:
+    with open(out_md, "w") as fh:
         fh.write(md)
     print(md)
 
