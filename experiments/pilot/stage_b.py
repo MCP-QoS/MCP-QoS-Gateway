@@ -200,7 +200,30 @@ def main() -> None:
     model = asyncio.run(verify())
 
     decisions, rounds_log, settings = [], [], None
+    completed_reps = set()
+    dec_file = os.path.join(OUT, "stage_b_decisions.jsonl")
+    rnd_file = os.path.join(OUT, "stage_b_rounds.jsonl")
+    if not a.dry_run and os.path.exists(dec_file):
+        with open(dec_file) as fh:
+            decisions = [json.loads(line) for line in fh if line.strip()]
+        if os.path.exists(rnd_file):
+            with open(rnd_file) as fh:
+                rounds_log = [json.loads(line) for line in fh if line.strip()]
+        rep_counts = {}
+        for d in decisions:
+            rep_counts[d["rep"]] = rep_counts.get(d["rep"], 0) + 1
+        expected_per_rep = len(agents) * rounds
+        completed_reps = {r for r, count in rep_counts.items() if count >= expected_per_rep}
+        # Keep only decisions and rounds from fully completed reps
+        decisions = [d for d in decisions if d["rep"] in completed_reps]
+        rounds_log = [r for r in rounds_log if r["rep"] in completed_reps]
+        if completed_reps:
+            print(f"Resuming Stage B: found completed reps {sorted(completed_reps)} ({len(decisions)} decisions retained)", flush=True)
+
     for rep, condition in enumerate(plan):
+        if rep in completed_reps:
+            print(f"  rep {rep}: {condition} (already completed, skipping)", flush=True)
+            continue
         print(f"  rep {rep}: {condition}", flush=True)
         with Stack(f"stage_b{'_dry' if a.dry_run else ''}_rep{rep}", **config.STACK) as stack:
             settings = stack.settings
@@ -210,9 +233,9 @@ def main() -> None:
 
         if not a.dry_run:
             os.makedirs(OUT, exist_ok=True)
-            with open(os.path.join(OUT, "stage_b_decisions.jsonl"), "w") as fh:
+            with open(dec_file, "w") as fh:
                 fh.writelines(json.dumps(x) + "\n" for x in decisions)
-            with open(os.path.join(OUT, "stage_b_rounds.jsonl"), "w") as fh:
+            with open(rnd_file, "w") as fh:
                 fh.writelines(json.dumps(x) + "\n" for x in rounds_log)
             print(f"  [checkpoint] rep {rep} ({condition}) saved ({len(decisions)} decisions total)", flush=True)
 
