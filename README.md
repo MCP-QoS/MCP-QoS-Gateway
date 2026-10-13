@@ -2,210 +2,250 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-white.png">
-  <img src="assets/logo-black.png" alt="MCP-QoS" width="130"/>
+  <img src="assets/logo-black.png" alt="MCP-QoS" width="120"/>
 </picture>
 
 # MCP-QoS
 
-**An Adaptive QoS Runtime, Capacity-Identification Framework, and Semantic Backpressure System for Model Context Protocol (MCP) Tool Serving**
+**Keep interactive agents fast when many agents share one backend.**
 
-[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
-[![Documentation](https://img.shields.io/badge/docs-technical-blue)](docs/README.md)
-[![Handbook](https://img.shields.io/badge/handbook-4%20volumes-8A1538)](handbook/README.md)
-[![Tests](https://img.shields.io/badge/tests-296%20passed-brightgreen)](tests/)
+A QoS gateway for [Model Context Protocol](https://modelcontextprotocol.io) tool servers. It reads each
+`tools/call`, schedules by tier, and finds every backend's real capacity online by probing, with no
+pool size to configure.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
+[![CI](https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-296%20passing-success)](tests/)
+[![Status](https://img.shields.io/badge/status-research%20artifact-orange)](#status-and-honest-scope)
+[![PyPI](https://img.shields.io/badge/pypi-not%20yet%20published-lightgrey)](ROADMAP.md)
+
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Results](#results) ·
+[Agents in the loop](#agents-in-the-loop-preliminary) · [Docs](#documentation) · [Cite](#citation)
 
 </div>
 
 ---
 
-## 1. The Problem: The Multi-Agent Latency Cliff
+## The problem
 
-In multi-agent architectures, dozens of concurrent agents frequently share the **same MCP tool servers**, and those servers front the **same bounded backends** (such as PostgreSQL connection pools, rate-limited APIs, or vector databases).
+Many agents drive the **same** MCP servers, and those servers sit in front of the **same bounded
+backend**: a PostgreSQL pool, a rate-limited API, a filesystem. Below the backend's capacity, latency
+is flat. Above it, requests queue **inside the backend**, where no gateway can see or reorder them,
+and a human waiting in an IDE sits behind a background crawl.
 
-When aggregate concurrency exceeds backend capacity, requests queue **inside the backend**, where traditional L4/L7 gateways cannot observe or prioritize them. Opaque First-Come-First-Served (FCFS) forwarding treats a latency-critical interactive request (e.g., an engineer waiting in Cursor or Claude Code) identically to a high-volume background ingestion batch.
+We measured the cliff directly: interactive p99 goes from **12 ms with 1 agent to 1.45 s with 64
+agents** on a pool of 8.
 
-Under saturating load, tail latency degrades into a severe **latency cliff**:
-- **Measured baseline ($c=8$ PostgreSQL pool):** Interactive $p^{99}$ latency degrades from **$12\,\text{ms}$ at $N=1$** to **$1,451\,\text{ms}$ at $N=64$**, with $94\%$ of interactive delay attributable to internal backend queueing.
+|  | Interactive p99 | SLO compliance |
+|---|--:|--:|
+| No QoS (FIFO) | 1,170 ms | 41% |
+| **MCP-QoS** | **86 ms** | **100%** |
 
-```
-[Agent Pool] ---> [Opaque Gateway (FIFO)] ---> [MCP Servers] ---> [Bounded Backend (c=8)]
-                       (Cannot see tools)                           (Queueing explodes here!)
-```
+<sub>E7 cliff regime, pool = 8, interactive SLO p99 ≤ 150 ms. Mean of 5 randomized-order reps
+([`paper/tables/reps_e7.md`](paper/tables/reps_e7.md)).</sub>
 
----
+## Quick start
 
-## 2. Core Contributions
+MCP-QoS is not on PyPI yet, so install from source:
 
-MCP-QoS resolves this bottleneck through three coordinated mechanisms:
-
-1. **Payload-Semantic Proxy (`dataplane/`):** Decodes JSON-RPC `tools/call` payloads, classifies requests by tier (`interactive`, `batch`, `background`), manages per-backend admission gates, and enforces Start-time Fair Queuing (SFQ). Contention is relocated out of the opaque backend into the proxy's prioritized queue.
-2. **QoS Placement Controller (QPC, `control/`):** An autonomous control loop that discovers the effective concurrency knee of external backends via **active online probing** (requiring no pre-configured pool size) and dynamically optimizes admission limits and queue weights to maximize session SLO attainment.
-3. **Calibrated Semantic Backpressure (`experiments/pilot/`):** Translates real-time proxy queue depth and service times into natural-language congestion notices and expected wait hints returned to agents, enabling adaptive client-side tool substitution and deferral.
-
----
-
-## 3. System Architecture
-
-<div align="center">
-<img src="assets/architecture.svg" alt="MCP-QoS architecture" width="880"/>
-</div>
-
-The system splits into a high-throughput data path and an autonomous control plane:
-- **Data Path:** Decodes typed MCP requests $\to$ Classifies by tier and effect $\to$ Enqueues in per-backend WFQ queues $\to$ Admits up to safe operating cap $c_b$ $\to$ Forwards to unmodified MCP servers.
-- **Control Path:** Polls `/control/state` telemetry $\to$ Asymmetric EWMA estimation of service times and arrival rates $\to$ Receding-horizon placement optimizer $\to$ Actuates proxy admission gates and scheduling weights via `/control/config`.
-
-### One request, end to end
-
-<div align="center">
-<img src="assets/request-lifecycle.svg" alt="Request lifecycle through the MCP-QoS gateway" width="880"/>
-</div>
-
-> Every `tools/call` passes the protocol layer (MCP 2026-07-28 stateless requests, or the legacy
-> `initialize` path), optional policy and trust checks, the classifier, the tier-weighted queue and
-> the per-backend admission gate before it is forwarded. Both protocol eras share one hot path, and
-> the opt-in Tasks extension reuses it unchanged.
-
-### How the controller finds a backend's capacity
-
-<div align="center">
-<img src="assets/qpc-capacity-probe.svg" alt="QPC capacity probe and state machine" width="880"/>
-</div>
-
-> The backend's real concurrency is never given to the controller. While the backend is saturated,
-> the probe steps the admission cap down and watches throughput: it stays flat while the cap is at
-> or above the real capacity and drops below it, so the smallest lossless cap is the capacity. A
-> lasting throughput shift triggers a re-probe.
-
-### Agents in the loop (Phase 3 pilot)
-
-<div align="center">
-<img src="assets/pilot-feedback-loop.svg" alt="Phase 3 pilot: LLM agents receiving gateway congestion signals" width="880"/>
-</div>
-
-> A pre-registered pilot (branch `phase3-pilot`, `docs/17-phase3-pilot-design.md`) tests whether
-> real LLM planners change their tool choices when the gateway reports congestion (Stage A: yes,
-> −64.5 pp) and whether a shared signal synchronizes them in a closed loop (Stage B: pending).
-
-### What is real in the testbed
-
-<div align="center">
-<img src="assets/testbed-real-vs-synthetic.svg" alt="Testbed components, real versus synthetic" width="880"/>
-</div>
-
-> Latency and contention are measured on real processes (a real Postgres, real MCP servers in
-> E11/E12, the real gateway), but workloads are synthetic and everything runs on one machine.
-> The QPC results come from a load generator, not from live agents.
-
----
-
-## 4. Quick Start & Minimal Working Example
-
-### Installation
 ```bash
-# Clone the repository
 git clone https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures.git
 cd MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
+make venv && pip install -e .     # installs the `mcpqos` CLI
 
-# Install dependencies (Python 3.11+ required)
-pip install -e .
-
-# Verify environment readiness
-mcpqos doctor
+mcpqos doctor                     # check Python, deps, free ports
+mcpqos serve                      # reference server + proxy + controller -> http://127.0.0.1:8010/mcp
 ```
 
-### Running the Integrated Runtime
-Launch the reference MCP server, proxy gateway, and QPC control loop with one command:
-```bash
-mcpqos serve
-```
-This exposes the QoS-protected MCP gateway at `http://127.0.0.1:8000/mcp` and the proxy telemetry endpoint at `http://127.0.0.1:8000/control/state`.
-
-### Docker Compose
-```bash
-# Start runtime and local PostgreSQL cluster
-docker compose up -d
-
-# Include Prometheus and Grafana observability
-docker compose --profile observability up -d
-```
-
----
-
-## 5. Verified Experimental Results Summary
-
-Every reported metric is generated directly from committed experimental datasets via reproducible scripts (`python3 -m analysis.report`):
-
-### A. Queueing Network Model Validation (E6)
-- **Analytical Fit:** Validated against physical PostgreSQL sweeps with think time $Z=0$ and pool $c=4$.
-- **Error:** Overall Mean Absolute Percentage Error (MAPE) of **$2.65\%$** across nine observations ($N \in [1, 32]$), with a maximum error of $10.27\%$ precisely at the saturation knee $N^* = c = 4$. (Initial prototype records reported $7.4\%$ in the saturating regime; both comfortably clear Gate G3 $\le 20\%$).
-
-### B. QPC vs. Static & Adaptive Concurrency Control (E7)
-Evaluated across five independent repetitions with randomized policy order across two operating regimes:
-- **Cliff Regime (Pool $c=8$ matches natural guess):**
-  - *Steady-State ($t \ge 18\,\text{s}$):* QPC achieves $86 \pm 12\,\text{ms}$ ($100\%$ compliance), matching tuned Static $c=4$ ($88 \pm 11\,\text{ms}$, $100\%$) and Adaptive Limiter ($91 \pm 18\,\text{ms}$, $100\%$).
-- **Mismatch Regime (Pool degraded to $c=1$):**
-  - *Steady-State ($t \ge 18\,\text{s}$):* Naive Static $c=8$ **fails** ($194 \pm 20\,\text{ms}$, $92.3\%$ compliance). Adaptive Limiter achieves $136 \pm 15\,\text{ms}$ ($99.5\%$). QPC settles at the bottleneck knee, achieving the lowest interactive tail: **$73 \pm 3\,\text{ms}$** ($100\%$ compliance).
-- **Startup Convergence Transient:**
-  - *Full Run ($0 \le t \le 44\,\text{s}$):* Online discovery requires 10–15 seconds of active capacity probing, incurring an initial queueing penalty before settling (unmasked $p^{99}$ of $365.7\,\text{ms}$ in cliff and $383.2\,\text{ms}$ in mismatch). In contrast, pre-tuned static caps carry zero startup convergence cost if properly guessed ($c=4$: $88.2\,\text{ms}$ in cliff, $139.5\,\text{ms}$ in mismatch), but fail under capacity shifts. QPC trades a bounded startup convergence window for autonomous tail protection without operator tuning.
-
-### C. Agent Behavioral Response Matrix (Study A)
-- **Signal Sensitivity:** Explicit natural-language congestion hints cut selection of the congested tool by $-37.5$ to $-64.5$ percentage points ($p < 0.001$, all bootstrap 95% CIs excluding zero).
-- **Physical Latency Insensitivity:** Under tested conditions without explicit deadlines, a $13\times$ increase in physical latency produced near-zero behavioral adaptation ($\Delta_{\mathrm{latency}} \in [-1.5, 0.0]$ pp).
-- **Denominator Clarification:** In Cell A3 (`qwen3:8b`, Qualitative P1 framing), deferral occurred in **$83.6\%$** of turns where the authoritative primary tool was signaled busy ($92/110$), and **$46.0\%$** across all turns in the cell ($92/200$).
-
-### D. Current Scientific Status: Study B & Study C
-- **Study B (Closed-Loop Pilot):** 9-run exploratory pilot actively running to evaluate synchronization index $H$ and task utility $U$ across independent runs.
-- **Study C (Factorial Interaction):** Protocol pre-registered in [docs/20-study-c-protocol.md](docs/20-study-c-protocol.md). The hypothesis $\Delta_{\mathrm{interaction}} > 0$ will be evaluated with run-level replication sizing derived from Study B empirical variance.
-
----
-
-## 6. Reproducibility & Test Suite
-
-All figures, tables, and verification suites can be executed locally:
+Point any MCP client at that endpoint. The proxy speaks the full MCP handshake:
 
 ```bash
-# Run the full test suite (296 tests, 100% passing)
-python3 -m pytest tests/ -q
-
-# Regenerate evaluation markdown tables from saved results
-python3 -m analysis.report
-
-# Regenerate paper figures
-python3 -m analysis.figures
-
-# Run pilot unit tests
-python3 -m pytest tests/test_pilot.py -q
+claude mcp add --transport http guarded http://127.0.0.1:8010/mcp
 ```
 
----
+<details>
+<summary><b>Docker, and reproducing the headline result</b></summary>
 
-## 7. Documentation & Resources
+```bash
+docker compose up                 # runtime + Postgres -> http://localhost:8010/mcp
 
-- **[Technical Documentation Hub](docs/README.md):** Complete guide covering Data Plane, Control Plane, Theory, Simulator, and Configuration.
-- **[Research Roadmap & Horizons](docs/10-roadmap.md):** Active project milestones and future engineering goals.
-- **[Study C Pre-Registration Protocol](docs/20-study-c-protocol.md):** Frozen experimental design for the controller $\times$ feedback factorial.
-- **[Research Handbook](handbook/README.md):** In-depth ~70-page systems reference (4 volumes).
-- **[Contributing Guidelines](CONTRIBUTING.md):** Guidelines for code contributions, testing, and pull requests.
-- **[Security Policy](SECURITY.md):** Vulnerability disclosure and trust layer specifications.
+mcpqos benchmark smoke            # Gate G0: end-to-end round trip
+make pg-local && make e7          # controller vs static caps (needs local Postgres)
+mcpqos benchmark e15            # blind capacity identification on a rate-limited API
+mcpqos lab                        # Research Lab UI -> http://127.0.0.1:8100
+```
 
----
+</details>
 
-## 8. Citation
+## How it works
 
-If you use MCP-QoS in academic research, please cite:
+```mermaid
+flowchart LR
+  A["Agents<br/>interactive / batch / background"] -->|"tools/call + X-Agent-Tier"| C1
+  subgraph GW["MCP-QoS gateway (data plane)"]
+    C1["Classifier<br/>tier, backend, read/write"] --> Q["Weighted-fair queue<br/>SFQ per backend"] --> G["Admission gates<br/>one cap per backend"]
+  end
+  G --> B[("Postgres pool<br/>rate-limited API<br/>filesystem")]
+  K["QPC controller<br/>estimate, probe, place"] -.->|"reads /control/state"| GW
+  K -.->|"sets caps + weights"| GW
+```
+
+1. **Classify.** The gateway decodes the JSON-RPC `tools/call` and labels it by tier, target backend and
+   effect (read / write). An opaque L4/L7 proxy cannot do this.
+2. **Queue where you can reorder.** Per-backend admission gates move contention out of the backend's
+   opaque FIFO and into the gateway's weighted-fair queue, so interactive calls overtake background ones.
+3. **Find the cap online.** The **QoS Placement Controller (QPC)** steps a backend's admission cap down
+   while it is saturated and watches throughput. The cap just above where throughput falls is the knee.
+   A sustained throughput shift triggers a re-probe.
+
+Architecture, request lifecycle and probe state machine diagrams are in [`assets/`](assets/) and
+[docs/02](docs/02-architecture.md).
+
+**Also in the box**
+
+- **Calibrated digital twin** (SimPy): 5.5% MAPE against the physical testbed, for scale sweeps to 2,000 agents.
+- **Queueing model**: exact load-dependent MVA, 7.4% MAPE on response time.
+- **Dual-era MCP**: serves both the 2026-07-28 stateless protocol and legacy `initialize` clients.
+- **Research Lab**: React + FastAPI cockpit with a live digital twin, trace explorer and workflow editor.
+- **Trust layer** (opt-in, `TRUST_ENABLED=1`): tool-poisoning scan, per-call risk score, rug-pull pinning,
+  A-F scorecard. See [docs/15](docs/15-trust-and-security.md) for what it does and does not catch.
+
+## Results
+
+All numbers are mean ± 95% Student-t CI over 5 repetitions unless marked otherwise. Tables regenerate from
+`results/` with `make paper`.
+
+**Controller vs static caps (E7).** Interactive p99 and SLO compliance (SLO: p99 ≤ 150 ms at 99%).
+
+| Policy | Cliff (pool = 8) | Mismatch (pool = 1) |
+|---|--:|--:|
+| Baseline (FIFO) | 1,170 ms, 41% | 1,790 ms, 28% |
+| Static cap = 8 (the "natural" choice) | 99 ms, 99.9% | **194 ms, 92.3% (fails)** |
+| Static cap = 4 | 88 ms, 100% | 129 ms, 99.8% |
+| **QPC (no capacity given)** | **86 ms, 100%** | **73 ms, 100%** |
+
+The natural static choice, cap = pool size, breaks when the backend's real concurrency differs from it.
+QPC holds the SLO in both regimes without being told the capacity. A conservative static cap of 4 also
+passes, so the claim is *adaptation without foreknowledge*, not that QPC beats every static configuration.
+
+**Capacity shift mid-run (E9).** Post-shift compliance: static **6.5% ± 3.5**, QPC **99.6% ± 0.4**.
+
+**Blind capacity identification.** The controller is never told the true limit.
+
+| Backend | True limit | Probe settles at | Interactive SLO |
+|---|--:|--:|--|
+| Real `@modelcontextprotocol/server-postgres` (RQ7) | 10 | 8 | 100% |
+| Rate-limited HTTP API (E15) | 6 | 8 | 100% |
+
+The probe is accurate to within one coarse step, not exact: it undershoots in one case and overshoots in the
+other. The 4x descent step is a known limitation (see [docs/12](docs/12-learning-under-shift.md)).
+
+<details>
+<summary><b>Validation gates</b></summary>
+
+| Gate | Criterion | Status |
+|---|---|:--:|
+| G0 | Stateless round trip, trace written | pass |
+| G1 | Reproduce the degradation cliff | partial: cliff shown, multi-implementation sweep pending |
+| G2 | Proxy overhead p99 < 5 ms | pass (0.35 ms) |
+| G3 | Queueing-model MAPE ≤ 20% | pass (7.4%) |
+| G4 | Controller ≥ best static in ≥ 1 regime | pass |
+| G5 | Simulator MAPE ≤ 20% | pass (5.5%) |
+| G6 | Holds SLO under a capacity shift where static fails | pass |
+| G7 | Multi-rep statistics and write-up | in progress |
+
+</details>
+
+## Agents in the loop (preliminary)
+
+Classic congestion control assumes endpoints react to delay. LLM agents may not. A pre-registered pilot asks
+what agents respond to, using two substitutable tools (a congested authoritative one and a staler replica):
+
+| Model | Framing | Effect of a textual "busy" notice | Effect of 13x real latency |
+|---|---|--:|--:|
+| `qwen3:8b` | qualitative | −64.5 pp [−84.5, −44.5] | +0.0 pp |
+| `qwen3:8b` | 1,000 ms timeout stated | −60.0 pp [−80.0, −40.0] | −0.5 pp |
+| `llama3.1:8b` | qualitative | −37.5 pp [−49.5, −25.0] | −0.0 pp [−3.0, +3.0] |
+| `llama3.1:8b` | latency penalty stated | −47.0 pp [−59.0, −35.0] | −1.5 pp [−5.0, +2.0] |
+
+<sub>Percentage-point change in use of the signaled tool. Subset of the 2×3 matrix in
+[`results/pilot/study_a_matrix_analysis.md`](results/pilot/study_a_matrix_analysis.md); 20 agents × 4 cells ×
+10 decisions per configuration.</sub>
+
+**What this supports:** in these two 8B models, explicit text moved tool choice and the tested latency change
+barely did. **What it does not:** it is 20 agents per configuration making sequential decisions, not a closed
+loop, and it says nothing about larger or frontier models. Closed-loop herding and utility (Stage B) and the
+controller-by-feedback comparison (Study C) are implemented or specified but have **no results in this
+snapshot**. Protocol: [docs/17](docs/17-phase3-pilot-design.md).
+
+## Status and honest scope
+
+This is a research artifact behind an in-progress systems paper, **not a hardened production gateway**.
+
+| Solid | Preliminary | Not done |
+|---|---|---|
+| Data plane, scheduler, QPC, MVA model, twin | Agent response to congestion text (2 models) | Stage B closed-loop results |
+| E1–E15 on real Postgres and real MCP servers | Delay-stability model for text feedback | Head-to-head vs HiveMind / Envoy-style limiters |
+| 296 tests, scripted gates, regenerated tables | Hint mechanism (designed, not evaluated) | Real agent traces; multi-node deployment |
+
+Known limitations: results come from a synthetic closed-loop load generator on one machine; the interactive
+tier label is trusted; the probe uses a coarse step. Novelty is scoped to a precise delta against HiveMind,
+CONCUR and adaptive-concurrency limiters, laid out in [docs/14](docs/14-related-work.md) and
+[docs/16](docs/16-novelty-audit.md). WFQ, admission control and MVA are established building blocks and are not
+claimed as new.
+
+## Repository layout
+
+```
+dataplane/      proxy: classifier, SFQ scheduler, admission gates, latency decomposer
+control/        QPC loop: estimator, capacity probe, MVA model, placement optimizer
+trust/          opt-in poisoning scan, risk score, pinning, scorecard
+simulator/      calibrated SimPy digital twin
+backends/       rate-limited API stub, Postgres schema, stdio<->HTTP bridge for real MCP servers
+experiments/    E1-E15 harnesses, multi-rep runners, pilot/ (agent behavior studies)
+analysis/       figures, statistics, paper tables
+lab/            Research Lab (FastAPI + React)
+docs/ handbook/ design docs and a ~70-page handbook
+paper/          LaTeX manuscript, tables, figures
+```
+
+## Documentation
+
+| | |
+|---|---|
+| [Overview](docs/01-overview.md) · [Architecture](docs/02-architecture.md) · [Getting started](docs/03-getting-started.md) | Problem, design, setup, every `make` target |
+| [Data plane](docs/04-data-plane.md) · [Control plane](docs/05-control-plane.md) · [Theory](docs/08-theory-and-models.md) | Classifier, scheduling, QPC, queueing model |
+| [Experiments & gates](docs/07-experiments-and-gates.md) · [Configuration](docs/09-configuration.md) | Every driver command, result and tunable |
+| [Related work](docs/14-related-work.md) · [Novelty audit](docs/16-novelty-audit.md) · [Pilot design](docs/17-phase3-pilot-design.md) | Prior art, claims, pre-registration |
+| [Research Handbook](handbook/README.md) | Four volumes, built with `make handbook` |
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: the ground rules include
+never fabricating data, excluding warm-up, and checking changes against the gates. Run the suite with
+`make test`. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md); security reports go to
+[SECURITY.md](SECURITY.md).
+
+## Citation
 
 ```bibtex
-@article{mcpqos2026,
-  author    = {MCP-QoS Project Contributors},
-  title     = {Where Should Agent QoS Live? An Adaptive Concurrency and Semantic Backpressure Runtime for Model Context Protocol Tool Serving},
-  journal   = {IEEE Transactions on Network and Service Management (under review)},
-  year      = {2026}
+@software{mcpqos2026,
+  title  = {MCP-QoS: A QoS Runtime and Adaptive Capacity-Identification Framework
+            for Model Context Protocol Tool Serving},
+  author = {Sudharsanselvaraj},
+  year   = {2026},
+  url    = {https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures}
 }
 ```
 
----
+Machine-readable metadata is in [`CITATION.cff`](CITATION.cff).
 
-## 9. License
+## License
 
-MCP-QoS is licensed under the [MIT License](LICENSE).
+MIT. See [LICENSE](LICENSE).
+
+## Acknowledgements
+
+Built on the Model Context Protocol and its reference servers, FastAPI, SimPy, and the queueing and
+datacenter-QoS literature it stands on (Parekh-Gallager, Reiser-Lavenberg, Aequitas).
