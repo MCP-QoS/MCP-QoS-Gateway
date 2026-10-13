@@ -1,0 +1,105 @@
+{
+  "go2": {
+    "pass": false,
+    "evaluated": false,
+    "H_B1": NaN,
+    "H_B2": 6.742296812228113,
+    "diff": NaN,
+    "ci95": [
+      NaN,
+      NaN
+    ],
+    "H_per_rep": {
+      "B1": [
+        NaN
+      ],
+      "B2": [
+        7.540749807093633,
+        2.91192894083482,
+        8.677922012483547
+      ]
+    },
+    "null_permuted_H": {
+      "B1": NaN,
+      "B2": 0.6555395561763825
+    },
+    "null_band": [
+      0.8,
+      1.2
+    ]
+  },
+  "go3": {
+    "pass": false,
+    "U": {
+      "B1": 0.03666666666666667,
+      "B2": 0.21166666666666667,
+      "ratio": 5.7727272727272725,
+      "ratio_ci95": [
+        3.608265845070423,
+        11.069444444444445
+      ]
+    },
+    "p99_ms": {
+      "B1": 4033.290310000001,
+      "B2": 3679.7812099999987,
+      "improvement_ci95": [
+        -358.9813480000004,
+        1132.2756322499997
+      ]
+    },
+    "slo_compliance": {
+      "B1": 0.0,
+      "B2": 0.0,
+      "improvement_ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "infra_improved": false,
+    "u_ratio_floor": 0.95
+  },
+  "descriptives": {
+    "B1": {
+      "decisions": 1200,
+      "primary_rate": 1.0,
+      "replica_rate": 0.0,
+      "wait_rate": 0.0,
+      "invalid_rate": 0.0,
+      "accuracy": 1.0,
+      "load_share_spectrum": [
+        {
+          "period_rounds": 60.0,
+          "amplitude": 0.0
+        }
+      ]
+    },
+    "B2": {
+      "decisions": 3600,
+      "primary_rate": 0.16166666666666665,
+      "replica_rate": 0.2594444444444444,
+      "wait_rate": 0.5788888888888889,
+      "invalid_rate": 0.0,
+      "accuracy": 0.9036939313984169,
+      "load_share_spectrum": [
+        {
+          "period_rounds": 2.0,
+          "amplitude": 0.20355179521029365
+        },
+        {
+          "period_rounds": 2.07,
+          "amplitude": 0.10896928721229462
+        },
+        {
+          "period_rounds": 2.07,
+          "amplitude": 0.2244050776807176
+        }
+      ]
+    }
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "block_rounds": 5,
+    "seed": 20261007,
+    "null_permutations": 200
+  }
+}

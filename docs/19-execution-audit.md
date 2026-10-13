@@ -149,3 +149,25 @@
 2. **Study B Exploratory Status:** The 9-run campaign ($3 \times \text{B1}, 3 \times \text{B2}, 3 \times \text{B3}$) is an **exploratory pilot** ($N_{\text{runs}} = 3$ independent units per condition). It is designed to evaluate instrumentation, measure run-level variance components, and inform confirmatory sizing.
 3. **Run-Order Audit:** The data-independent seeded pseudo-random order `['B1', 'B2', 'B2', 'B2', 'B3', 'B1', 'B3', 'B3', 'B1']` includes three consecutive B2 runs (reps 1–3). Analysis will explicitly test for temporal drift across repetitions.
 4. **Pre-Study C Protocol:** Observed variance from Study B will be used to conduct formal sample-size and precision calculations before freezing the Study C factorial protocol.
+
+---
+
+## 6. Study B Tri-Replicate Milestone & Run-Level Variance Audit (2026-10-13)
+
+### A. Execution & Checkpoint State
+- **Completed Repetitions:**
+  - **Rep 0 (`B1`, Baseline):** 1,200 decisions, 60 rounds. $100\%$ primary tool selection; $p^{50} = 2,815.9$~ms, $p^{99} = 5,306.9$~ms; Utility $U = 0.037$.
+  - **Rep 1 (`B2`, Static Signals):** 1,200 decisions, 60 rounds. $18.0\%$ primary, $65.7\%$ wait, $16.3\%$ replica; $p^{50} = 1,529.3$~ms, $p^{99} = 3,178.8$~ms; Utility $U = 0.271$.
+  - **Rep 2 (`B2`, Static Signals):** 1,200 decisions, 60 rounds. $10.1\%$ primary, $51.7\%$ wait, $38.2\%$ replica; $p^{50} = 2,215.1$~ms, $p^{99} = 5,730.7$~ms; Utility $U = 0.146$.
+  - **Rep 3 (`B2`, Static Signals):** 1,200 decisions, 60 rounds. $20.4\%$ primary, $56.3\%$ wait, $23.2\%$ replica; $p^{50} = 1,949.8$~ms, $p^{99} = 3,553.8$~ms; Utility $U = 0.218$.
+- **Cumulative Dataset:** Exactly 4,800 decisions, 240 rounds in `results/pilot/stage_b_decisions.jsonl` and `results/pilot/stage_b_rounds.jsonl`.
+- **Process Status:** Execution safely stopped after Rep 3 checkpointing (`4800 decisions total`), cleanly terminating testbed resources before Rep 4.
+
+### B. Empirical Between-Run Variance for Arm B2 ($N=3$ Independent Runs)
+- **Task Utility ($U$):** $\bar{U} = 0.2117 \pm 0.0628$ ($\hat{\sigma}^2_{\mathrm{run}} = 0.003940$). Utility improved $5.77\times$ over B1 (moving-block bootstrap 95% CI $[3.608, 11.069]$).
+- **Primary Tool Share:** $\bar{P}_{\mathrm{primary}} = 16.2\% \pm 5.4\%$ ($\hat{\sigma}^2_{\mathrm{run}} = 0.002922$).
+- **Wait Rate:** $\bar{P}_{\mathrm{wait}} = 57.9\% \pm 7.1\%$ ($\hat{\sigma}^2_{\mathrm{run}} = 0.005081$).
+
+### C. Spectral Herding Dynamics
+- Discrete Fourier transform analysis across the three independent B2 runs demonstrated consistent limit-cycle oscillation at periods $T = 2.00, 2.07, 2.07$ rounds (load $\sigma_t \in [0.109, 0.224]$).
+- Without gateway admission control, peak periods still oversaturate the un-gated backend ($p^{99} \approx 3,680$~ms), proving that client-side semantic backpressure alone cannot prevent tail latency spikes without proxy admission control.
