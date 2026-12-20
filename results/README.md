@@ -18,6 +18,7 @@ Measured data, one folder per experiment. `experiments/README.md` lists the ques
 | `e17` | Identifier crossed with tier weights, five repetitions |
 | `e18` | Qwen3 8B agents: `recordings/` (sessions) and `replay/` (without QoS) |
 | `e19` | The same agents replayed under six policies |
+| `e21` | Guarded probe: `qwen/` (recorded Qwen3 8B agents), `scripted/`, heat log and plan checksums |
 | `e21/development` | Tuning runs of the guarded probe. **Not evidence; never report them as results** |
 | `pilot` | Agent-behaviour pilot (Studies A and B) |
 | `simulation`, `adversarial`, `trust`, `literature` | Digital twin, trust layer, literature sweep |

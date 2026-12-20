@@ -40,6 +40,7 @@ results/**
 !results/e19/*.jsonl
 !results/e21/**/*.jsonl
 !results/e21/**/plan.txt
+!results/e21/thermal.log
 results/**/*.trace.jsonl
 results/scratch/
 
