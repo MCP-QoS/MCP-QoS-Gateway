@@ -28,7 +28,9 @@ POLICIES = {"none": (None, "equal", 8), "cap8_equal": ("fixed", "equal", 8),
             "cap8_tiered": ("fixed", "tiered", 8), "cap4_tiered": ("fixed", "tiered", 4),
             "grad_tiered": ("grad", "tiered", 32), "qpc_tiered": ("qpc", "tiered", 32)}
 E21 = {**POLICIES, **{f"cap{c}_tiered": ("fixed", "tiered", c) for c in (1, 2, 4, 8, 16, 32)},
-       "guard_tiered": ("guard", "tiered", 32)}      # docs/25
+       "guard_tiered": ("guard", "tiered", 32),      # docs/25
+       "netflix_tiered": ("window", "tiered", 32),   # docs/24
+       "netflix_call_tiered": ("call", "tiered", 32)}
 MAIN, SIDE = list(POLICIES), ["none", "cap8_tiered", "grad_tiered", "qpc_tiered"]
 TIER = {"light": "interactive", "heavy": "batch"}
 
@@ -80,6 +82,9 @@ def run(a: argparse.Namespace, pools: dict, rep: int, n: int, policy: str, stop:
         if kind in ("grad", "qpc", "guard"):
             ctl = subprocess.Popen([sys.executable, "-m", "experiments.e17_identifier_weights", "--controller", kind,
                                     "--weights", wname, "--proxy", BASE, "--log", f"{stem}.controller.jsonl"])
+        elif kind in ("window", "call"):
+            ctl = subprocess.Popen([sys.executable, "-m", "experiments.netflix_limiter", "--mode", kind, "--proxy", BASE,
+                                    "--trace", f"{stem}.trace.jsonl", "--log", f"{stem}.controller.jsonl"])
         start = time.time()
         rows = asyncio.run(load_run(pools, n, f"{a.seed}:{rep}:{n}", stop))
         if ctl is not None and ctl.poll() is not None:
@@ -107,8 +112,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=19)
     p.add_argument("--smoke", action="store_true", help="one short run per policy")
     p.add_argument("--resume", action="store_true", help="finish an interrupted plan; completed runs are kept")
-    p.add_argument("--experiment", choices=["e19", "e21"], default="e19")
-    p.add_argument("--cells", help="e21: agents:repetitions:policy,policy;...")
+    p.add_argument("--experiment", choices=["e19", "e20", "e21"], default="e19")
+    p.add_argument("--cells", help="e20, e21: agents:repetitions:policy,policy;...")
     a = p.parse_args()
     Path(a.out).mkdir(parents=True, exist_ok=a.resume)
     pools = {k: [c for c in (compile_session(s, a.fs_root) for s in load(Path(d))) if c[0]]

@@ -18,6 +18,7 @@ Measured data, one folder per experiment. `experiments/README.md` lists the ques
 | `e17` | Identifier crossed with tier weights, five repetitions |
 | `e18` | Qwen3 8B agents: `recordings/` (sessions) and `replay/` (without QoS) |
 | `e19` | The same agents replayed under six policies |
+| `e20` | Netflix's limiter and the guarded probe, five-minute runs: `qwen/`, heat log and plan checksums. `development/` holds trial runs, **not evidence** |
 | `e21` | Guarded probe: `qwen/` (recorded Qwen3 8B agents), `scripted/`, heat log and plan checksums |
 | `e21/development` | Tuning runs of the guarded probe. **Not evidence; never report them as results** |
 | `pilot` | Agent-behaviour pilot (Studies A and B) |

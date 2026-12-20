@@ -638,12 +638,14 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
 
     queue_ms = 0.0
     gate = None
+    in_flight: int | None = None
     if _qos_enabled:
         if TOKEN_BUCKET_ENABLED:
             # Policing: if over rate, the WFQ wait below still applies; we just record it.
             await _bucket.allow(cls.tier, cls.tier)
         gate, wait_s = await _sched.acquire(cls.backend_id, cls.tier)
         queue_ms = wait_s * 1000.0
+        in_flight = gate.in_flight
 
     t_dispatched = time.perf_counter_ns()
     try:
@@ -702,5 +704,6 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
         trace_id=ctx.trace_id if ctx else None,
         parent_span_id=ctx.parent_span_id if ctx else None,
         reported_client=ctx.reported_client_name if ctx else None,
+        in_flight=in_flight,
     ))
     return payload, status

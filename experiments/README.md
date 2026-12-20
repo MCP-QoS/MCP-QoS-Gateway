@@ -20,9 +20,10 @@ Timed runs need a quiet machine. Existing results are only overwritten if you ru
 | E17 | Identifier or tier weights? | `bash scripts/run_e17.sh` | `results/e17` | `docs/22` |
 | E18 | When do Qwen3 8B agents overload a server? | `bash scripts/record_agent_trace.sh` | `results/e18` | `results/e18/README.md` |
 | E19 | Which policy protects those agents? | same script, `ACTION=qos` | `results/e19` | `docs/23` |
-| E20 | Long runs and a production limiter | not implemented | none | `docs/24`, draft |
+| E20 | Does Netflix's published limiter protect this traffic? | same script, `--experiment e20`; needs a JDK (`experiments/netflix_limiter.py`) | `results/e20` | `docs/24` |
 | E21 | Does a guarded probe fix the failures of E19? | same script, `--experiment e21` | `results/e21` | `docs/25` |
 
 `pilot/` holds the agent-behaviour pilot (Studies A and B, `docs/17`). Analysis: `python -m experiments.e17_analyze`,
 `python -m experiments.agent_trace.qos_analyze results/e19`,
-`python -m experiments.agent_trace.e21_analyze results/e21/qwen results/e21/scripted`, and `make paper` for the tables and figures of E1 to E15.
+`python -m experiments.agent_trace.e21_analyze results/e21/qwen results/e21/scripted`,
+`python -m experiments.agent_trace.e20_analyze results/e20/qwen`, and `make paper` for the tables and figures of E1 to E15.

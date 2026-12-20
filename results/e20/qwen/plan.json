@@ -1,0 +1,136 @@
+{
+ "out": "results/e20/qwen",
+ "light": "results/e18/recordings/light",
+ "heavy": "results/e18/recordings/heavy",
+ "fs_root": "/private/var/folders/yf/mq201hy93673ld9c1snvm9rr0000gn/T/tmp.2fTrsPaNtc/files",
+ "bridge": "http://127.0.0.1:8021/mcp",
+ "warmup": 80.0,
+ "duration": 220.0,
+ "seed": 20,
+ "smoke": false,
+ "resume": false,
+ "experiment": "e20",
+ "cells": "160:5:none,netflix_tiered,guard_tiered;80:3:none,netflix_tiered,guard_tiered",
+ "plan": [
+  [
+   0,
+   80,
+   "netflix_tiered"
+  ],
+  [
+   1,
+   80,
+   "netflix_tiered"
+  ],
+  [
+   1,
+   80,
+   "none"
+  ],
+  [
+   2,
+   80,
+   "netflix_tiered"
+  ],
+  [
+   3,
+   160,
+   "guard_tiered"
+  ],
+  [
+   1,
+   80,
+   "guard_tiered"
+  ],
+  [
+   4,
+   160,
+   "none"
+  ],
+  [
+   4,
+   160,
+   "guard_tiered"
+  ],
+  [
+   3,
+   160,
+   "none"
+  ],
+  [
+   2,
+   160,
+   "netflix_tiered"
+  ],
+  [
+   0,
+   80,
+   "guard_tiered"
+  ],
+  [
+   0,
+   160,
+   "guard_tiered"
+  ],
+  [
+   0,
+   80,
+   "none"
+  ],
+  [
+   0,
+   160,
+   "netflix_tiered"
+  ],
+  [
+   2,
+   160,
+   "none"
+  ],
+  [
+   4,
+   160,
+   "netflix_tiered"
+  ],
+  [
+   0,
+   160,
+   "none"
+  ],
+  [
+   1,
+   160,
+   "guard_tiered"
+  ],
+  [
+   3,
+   160,
+   "netflix_tiered"
+  ],
+  [
+   1,
+   160,
+   "none"
+  ],
+  [
+   2,
+   160,
+   "guard_tiered"
+  ],
+  [
+   1,
+   160,
+   "netflix_tiered"
+  ],
+  [
+   2,
+   80,
+   "none"
+  ],
+  [
+   2,
+   80,
+   "guard_tiered"
+  ]
+ ]
+}
