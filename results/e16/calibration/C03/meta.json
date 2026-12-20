@@ -1,0 +1,44 @@
+{
+ "entry": {
+  "run_id": "cal_C03",
+  "stage": "cal",
+  "variant": "B2",
+  "C0": 3,
+  "C1": null,
+  "rep": 0,
+  "seed": 2506934988,
+  "duration_s": 45.0,
+  "shift_at_s": null,
+  "steady_from_s": 60.0,
+  "lane_fraction": 0.0
+ },
+ "git": {
+  "commit": "618d6e6df462311180b2024c66f54ab5ac35cc33",
+  "dirty": false
+ },
+ "python": "3.11.7",
+ "argv": [
+  "/Users/sudharsan/Downloads/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures-main/experiments/e16/run.py",
+  "calibrate"
+ ],
+ "t_start": 1793171772.1508212,
+ "slo_ms": 300.0,
+ "budget_cap": 32,
+ "workload": {
+  "interactive": 6,
+  "batch": 44,
+  "background": 6,
+  "think_int_ms": 120.0
+ },
+ "weights": {
+  "interactive": 8,
+  "batch": 5,
+  "background": 1
+ },
+ "t_load_start": 1793171773.739417,
+ "t_load_end": 1793171820.153544,
+ "shift": null,
+ "n_rows": 1722,
+ "status": "ok",
+ "t_end": 1793171820.898289
+}

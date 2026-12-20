@@ -30,12 +30,13 @@ This document provides actionable instructions, verified commands, code conventi
 ├── experiments/        # E1–E15 evaluation harnesses, multi-rep runners (repeat.py)
 │   └── pilot/          # Stage A (prompt/model matrix) & Stage B (closed-loop herding)
 ├── analysis/           # Paper figures and tables generation (report.py, stats.py)
-├── results/            # Measured experimental artifacts, metadata, manifests
-├── paper/              # LaTeX manuscripts (main_sb.tex: working combined paper; main.tex: reference)
-│   └── tables/         # Generated evaluation Markdown and LaTeX tables
+├── results/            # Measured data, one folder per experiment (index: results/README.md)
+│   ├── tables/         # Generated evaluation tables
+│   └── figures/        # Generated figures (not versioned)
+├── paper/              # LaTeX manuscripts: local only, ignored by git
 ├── docs/               # Technical documentation (01–15) and research protocols (16–20)
 ├── handbook/           # Comprehensive Research Handbook (~70 pages, 4 volumes)
-├── tests/              # Pytest test suite (296 unit and integration tests)
+├── tests/              # Pytest test suite (493 unit and integration tests)
 └── scripts/            # Stack orchestrators, gate drivers, benchmark runners
 ```
 
@@ -50,7 +51,7 @@ Always execute commands with `PYTHONPATH="$PWD"` or from the project root.
 # Verify environment and dependencies
 mcpqos doctor
 
-# Run full project test suite (296 tests, ~90s)
+# Run full project test suite (493 tests)
 python3 -m pytest tests/ -q
 
 # Run fast pilot unit tests (60 tests)
@@ -72,7 +73,7 @@ make pg-local-down
 
 ### Reproducible Paper & Statistics
 ```bash
-# Regenerate evaluation statistics table (paper/tables/evaluation.md)
+# Regenerate evaluation statistics table (results/tables/evaluation.md)
 python3 -m analysis.report
 
 # Regenerate all figures from saved results/

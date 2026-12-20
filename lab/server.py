@@ -108,7 +108,7 @@ async def _poll_telemetry() -> None:
             except Exception:  # noqa: BLE001
                 frame["server"] = None
             # Latest controller decision (if the controller is running).
-            frame["controller"] = _tail_jsonl("results/qpc_lab.jsonl")
+            frame["controller"] = _tail_jsonl("results/scratch/qpc_lab.jsonl")
 
             global _last_frame
             _last_frame = frame
@@ -190,7 +190,7 @@ async def stack_start(request: Request) -> dict:
     _spawn("proxy", [PY, "-m", "uvicorn", "dataplane.proxy:app",
                      "--host", "127.0.0.1", "--port", str(PROXY_PORT)],
            env={"QOS_ENABLED": "1" if qos else "0",
-                "MCP_TRACE_PATH": "results/trace_lab.jsonl",
+                "MCP_TRACE_PATH": "results/scratch/trace_lab.jsonl",
                 "MCP_SERVER_URL": f"{SERVER}/mcp"})
     return {"started": True}
 
@@ -241,7 +241,7 @@ async def controller_start() -> dict:
         pass
     _spawn("controller", [PY, "-m", "control.qpc_controller", "--proxy", PROXY,
                           "--interval", "1.0", "--dwell", "3",
-                          "--log", "results/qpc_lab.jsonl"])
+                          "--log", "results/scratch/qpc_lab.jsonl"])
     return {"started": True}
 
 
@@ -357,7 +357,7 @@ async def traces(n: int = 60) -> dict:
 async def results() -> dict:
     """Saved experiment metadata, newest first (the research-notebook view)."""
     out = []
-    for path in sorted(glob.glob(os.path.join(ROOT, "results", "*.meta.json")),
+    for path in sorted(glob.glob(os.path.join(ROOT, "results", "e*", "*.meta.json")),
                        key=os.path.getmtime, reverse=True):
         try:
             meta = json.load(open(path))
@@ -373,19 +373,19 @@ async def figures() -> dict:
     """Generated publication figures + the evaluation stats table (the paper artifacts).
 
     Figures/tables are produced by `make paper` (analysis/figures.py + analysis/report.py)
-    and served statically under /paper; this lists them for the Results page.
+    and served statically under /paper/figures; this lists them for the Results page.
     """
-    fdir = os.path.join(ROOT, "paper", "figures")
+    fdir = os.path.join(ROOT, "results", "figures")
     figs = []
     for path in sorted(glob.glob(os.path.join(fdir, "*.png"))):
         name = os.path.basename(path)[:-4]
         figs.append({
             "name": name,
-            "png": f"/paper/figures/{name}.png",
-            "pdf": f"/paper/figures/{name}.pdf" if os.path.exists(os.path.join(fdir, name + ".pdf")) else None,
+            "png": f"/results/figures/{name}.png",
+            "pdf": f"/results/figures/{name}.pdf" if os.path.exists(os.path.join(fdir, name + ".pdf")) else None,
             "mtime": os.path.getmtime(path),
         })
-    stats_path = os.path.join(ROOT, "paper", "tables", "evaluation.md")
+    stats_path = os.path.join(ROOT, "results", "tables", "evaluation.md")
     stats_md = open(stats_path).read() if os.path.exists(stats_path) else ""
     return {"figures": figs, "stats_md": stats_md}
 
@@ -581,9 +581,9 @@ async def mcp_disconnect(request: Request) -> dict:
 
 
 # --- serve generated paper artifacts (figures PNG/PDF + tables) --------------
-PAPER_DIR = os.path.join(ROOT, "paper")
+PAPER_DIR = os.path.join(ROOT, "results", "figures")
 if os.path.isdir(PAPER_DIR):
-    app.mount("/paper", StaticFiles(directory=PAPER_DIR), name="paper")
+    app.mount("/paper/figures", StaticFiles(directory=PAPER_DIR), name="paper")
 
 
 # --- serve the built React frontend (lab/web) --------------------------------

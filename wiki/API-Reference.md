@@ -175,7 +175,7 @@ Injects capacity adjustments into the resizable API stub backend to test dynamic
 * **Response**: `200 OK`
 
 #### `GET /api/figures`
-Lists compiled Matplotlib PNG files under `paper/figures/` and returns the evaluation markdown text.
+Lists compiled Matplotlib PNG files under `results/figures/` and returns the evaluation markdown text.
 * **Response**: `200 OK`
 
 #### `WS /ws/telemetry`

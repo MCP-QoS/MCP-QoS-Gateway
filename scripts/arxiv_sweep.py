@@ -2,11 +2,11 @@
 Reproducible arXiv novelty sweep for the MCP-QoS paper.
 
 Replays a fixed set of keyword queries against the arXiv API over a date
-window and writes every hit to results/arxiv_sweep.csv (deduplicated by
+window and writes every hit to results/literature/arxiv_sweep.csv (deduplicated by
 arXiv id). Run this before submission so the related-work sweep has a
 documented, re-runnable trail ("re-run sweep right before submission").
 
-    Rows are **merged** into an existing results/arxiv_sweep.csv (deduplicated by arXiv id per
+    Rows are **merged** into an existing results/literature/arxiv_sweep.csv (deduplicated by arXiv id per
     query), so re-running the sweep never discards previously recorded hits — it only adds new
     ones. 
 

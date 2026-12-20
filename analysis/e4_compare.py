@@ -8,7 +8,7 @@ saved data*, not hand-typed — close the reproducibility hole where the headlin
 in a terminal.
 
     python -m analysis.e4_compare                                   # defaults below
-    python -m analysis.e4_compare --baseline results/e4_baseline.csv --qos results/e4_qos.csv
+    python -m analysis.e4_compare --baseline results/e04/e4_baseline.csv --qos results/e04/e4_qos.csv
 """
 from __future__ import annotations
 
@@ -97,10 +97,10 @@ def _comp_str(s: dict) -> str:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="E4 baseline-vs-QoS table generator")
-    p.add_argument("--baseline", default="results/e4_baseline.csv")
-    p.add_argument("--qos", default="results/e4_qos.csv")
-    p.add_argument("--baseline-trace", default="results/trace_baseline.jsonl")
-    p.add_argument("--qos-trace", default="results/trace_qos.jsonl")
+    p.add_argument("--baseline", default="results/e04/e4_baseline.csv")
+    p.add_argument("--qos", default="results/e04/e4_qos.csv")
+    p.add_argument("--baseline-trace", default="results/e04/trace_baseline.jsonl")
+    p.add_argument("--qos-trace", default="results/e04/trace_qos.jsonl")
     args = p.parse_args()
 
     for path in (args.baseline, args.qos):

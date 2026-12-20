@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -26,6 +27,9 @@ from fastapi.responses import JSONResponse
 
 PROTOCOL_VERSION = "2024-11-05"
 RPC_TIMEOUT = float(os.environ.get("MCP_BRIDGE_TIMEOUT", "120"))
+# Opt-in: add server_exec_ms (time inside the stdio server, incl. any pool wait) to results, the
+# field our reference server reports and the gradient limiter reads. Off-the-shelf servers omit it.
+REPORT_TIMING = os.environ.get("MCP_BRIDGE_TIMING", "0") == "1"
 
 
 class MCPServer:
@@ -45,7 +49,8 @@ class MCPServer:
     async def start(self) -> None:
         self.proc = await asyncio.create_subprocess_exec(
             *self.cmd, stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            limit=64 * 1024 * 1024)   # default 64 KiB: one larger result line killed the reader
         asyncio.create_task(self._read_stdout())
         asyncio.create_task(self._drain_stderr())
         # MCP handshake: initialize → notifications/initialized → tools/list.
@@ -191,13 +196,17 @@ async def mcp(request: Request):
         return JSONResponse({"jsonrpc": "2.0", "id": cid,
                              "error": {"code": -32601, "message": f"no server for tool {tool!r}"}})
     try:
+        t0 = time.perf_counter()
         msg = await server.call_tool(tool, params.get("arguments") or {})
+        server_ms = (time.perf_counter() - t0) * 1000.0
         # Rewrite the server's internal id back to the client's id and pass result/error through.
         out = {"jsonrpc": "2.0", "id": cid}
         if "error" in msg:
             out["error"] = msg["error"]
         else:
             out["result"] = msg.get("result", {})
+            if REPORT_TIMING:
+                out["result"]["server_exec_ms"] = round(server_ms, 3)
         return JSONResponse(out)
     except asyncio.TimeoutError:
         return JSONResponse({"jsonrpc": "2.0", "id": cid,

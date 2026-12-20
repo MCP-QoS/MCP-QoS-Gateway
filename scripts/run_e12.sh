@@ -4,9 +4,9 @@
 # Stands up: local Postgres (:5433) -> the stdio<->HTTP MCP bridge (:8020, spawning the
 # official filesystem + postgres MCP servers) -> the MCP-QoS proxy (:8010). Then:
 #   1. runs the QPC BLIND (budget=32; the real postgres MCP server's node-pg pool, default
-#      max=10, is never configured or disclosed) -> results/qpc_log_e11.jsonl
+#      max=10, is never configured or disclosed) -> results/e11/qpc_log_e11.jsonl
 #   2. runs a fine-grained admission-cap sweep to measure the ground-truth knee X(cap)
-#      -> results/e12_knee.csv
+#      -> results/e12/e12_knee.csv
 #   3. generates F11 and prints the verdict (swept knee vs the probe's blind capacity_est).
 #
 #   bash scripts/run_e12.sh
@@ -59,7 +59,7 @@ for _ in $(seq 1 40); do curl -sf "http://127.0.0.1:$PROXY_PORT/healthz" >/dev/n
 echo "proxy up on :$PROXY_PORT -> bridge"
 export MCP_BRIDGE_FS_DIR="$FS_DIR"
 
-# 4. blind QPC pass (writes results/qpc_log_e11.jsonl)
+# 4. blind QPC pass (writes results/e11/qpc_log_e11.jsonl)
 echo ""; echo "=================== 1/3  QPC blind (budget=32) ==================="
 $PY -m experiments.e11_real_mcp --policy qpc --target "$TARGET" \
     --interactive "$I" --batch "$B" --background "$BG" \

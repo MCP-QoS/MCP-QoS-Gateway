@@ -48,8 +48,8 @@ The **Workflow Studio** offers an interactive editor for designing QoS structure
 ### 5. Results Page & Paper Artifacts
 The **Results** page (`/figures`) provides a portal for reviewing compiled data:
 * **Saved Runs Table**: Lists historical experiment metadata files (`results/*.meta.json`) showing dates, policies, and attained objectives.
-* **Figures Portal**: Renders Matplotlib plots (`f1_degradation.png`, `f6_qpc_vs_static.png`, etc.) directly from the `paper/figures/` directory.
-* **Statistics Table**: Displays the compiled LaTeX statistics table (`paper/tables/evaluation.md`) with bootstrap confidence intervals and Mann–Whitney U significance counts.
+* **Figures Portal**: Renders Matplotlib plots (`f1_degradation.png`, `f6_qpc_vs_static.png`, etc.) directly from the `results/figures/` directory.
+* **Statistics Table**: Displays the compiled LaTeX statistics table (`results/tables/evaluation.md`) with bootstrap confidence intervals and Mann–Whitney U significance counts.
 
 ---
 

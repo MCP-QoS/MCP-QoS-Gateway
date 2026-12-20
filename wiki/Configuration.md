@@ -59,7 +59,7 @@ These variables configure data plane intercept behaviors:
 | `QOS_ENABLED` | `0` | Initial execution mode: `0` for baseline FIFO, `1` for active WFQ + admission. |
 | `TOKEN_BUCKET_ENABLED` | `0` | Enable token-bucket rate limits per tier in the QoS path. |
 | `MCP_SERVER_URL` | `http://127.0.0.1:8001/mcp` | The target server to forward requests to. |
-| `MCP_TRACE_PATH` | `results/proxy_trace.jsonl` | File path where JSONL latency-decomposition logs are written. |
+| `MCP_TRACE_PATH` | `results/scratch/proxy_trace.jsonl` | File path where JSONL latency-decomposition logs are written. |
 
 #### 3. Scheduler (`dataplane/scheduler.py`)
 Allows hardcoding admission caps before the QPC controller loop starts:

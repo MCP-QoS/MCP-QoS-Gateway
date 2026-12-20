@@ -34,7 +34,7 @@ cluster it maps to a Deployment scale call whose delay is modeled as extra dwell
 
 Run (proxy must be up):
     python -m control.qpc_controller --proxy http://127.0.0.1:8010 --interval 1.0
-Writes one JSON line per interval to --log (default results/qpc_log.jsonl).
+Writes one JSON line per interval to --log (default results/scratch/qpc_log.jsonl).
 """
 from __future__ import annotations
 
@@ -382,7 +382,7 @@ def main() -> None:
                    help="min intervals between changes / per probe step")
     p.add_argument("--budget-cap", type=int, default=32, help="max admission cap per backend")
     p.add_argument("--duration", type=float, default=0.0, help="seconds to run (0 = forever)")
-    p.add_argument("--log", default="results/qpc_log.jsonl")
+    p.add_argument("--log", default="results/scratch/qpc_log.jsonl")
     p.add_argument("--explore-weights", action="store_true",
                    help="also search weight presets (experimental; see optimizer note)")
     p.add_argument("--no-warm-start", action="store_true",

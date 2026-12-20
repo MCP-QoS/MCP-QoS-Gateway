@@ -170,7 +170,7 @@ def run_one(args) -> None:
             # any win must come from adaptation, not a better hand-tuned start. It
             # converges during the warmup window, which is discarded for all policies.
             client.post(f"{base}/control/config", json=POLICIES["static8"])
-            log = f"results/qpc_log_{args.regime}.jsonl"
+            log = f"results/e07/qpc_log_{args.regime}.jsonl"
             controller = subprocess.Popen(
                 [sys.executable, "-m", "control.qpc_controller", "--proxy", base,
                  "--interval", str(args.qpc_interval), "--dwell", "4", "--log", log,
@@ -179,7 +179,7 @@ def run_one(args) -> None:
         elif args.policy == "adaptive":
             # Payload-agnostic gradient limiter: same budget ceiling (32) and warmup window
             # as QPC, but reacts to a latency gradient instead of identifying capacity.
-            log = f"results/adaptive_log_{args.regime}.jsonl"
+            log = f"results/e07/adaptive_log_{args.regime}.jsonl"
             controller = subprocess.Popen(
                 [sys.executable, "-m", "experiments.adaptive_limiter", "--proxy", base,
                  "--interval", str(args.qpc_interval), "--budget", "32", "--log", log],
@@ -216,8 +216,8 @@ def run_one(args) -> None:
         print(f"WARNING: only {ok_total}/{total} calls succeeded — "
               "check that the target really is the mcp-qos proxy and backends are up")
 
-    out = f"results/e7_{args.regime}_{args.policy}"
-    os.makedirs("results", exist_ok=True)
+    out = f"results/e07/e7_{args.regime}_{args.policy}"
+    os.makedirs("results/e07", exist_ok=True)
     with open(out + ".csv", "w") as fh:
         fh.write("agent_id,tier,tool,t_rel_s,latency_ms,ok\n")
         for r in rows:
@@ -235,9 +235,9 @@ def run_one(args) -> None:
 
 
 def report() -> None:
-    metas = [json.load(open(p)) for p in sorted(glob.glob("results/e7_*_*.meta.json"))]
+    metas = [json.load(open(p)) for p in sorted(glob.glob("results/e07/e7_*_*.meta.json"))]
     if not metas:
-        print("no results/e7_*.meta.json found — run the policies first (make e7)")
+        print("no results/e07/e7_*.meta.json found — run the policies first (make e7)")
         return
     regimes = sorted({m["regime"] for m in metas})
     policies = [p for p in POLICIES if any(m["policy"] == p for m in metas)]

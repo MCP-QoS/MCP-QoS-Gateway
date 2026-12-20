@@ -90,7 +90,7 @@ a real Postgres pool of size 8 and sweeps `N`:
 Interactive tail latency degrades by **~120×** across the sweep. At `N=1` the agent has the
 pool to itself and sees raw service time. By `N=64` the offered load is far past `N*` for `c=8`,
 so nearly every call sits in the pool's wait queue behind seven others. The published figure is
-`paper/figures/f1_degradation.*`, regenerated from saved CSVs (never hand-typed). This is
+`results/figures/f1_degradation.*`, regenerated from saved CSVs (never hand-typed). This is
 Gate **G1** — reproduce the degradation — and it passes for the real cliff.
 
 ![Figure F1 — the latency cliff](../assets/f1_degradation.png)
@@ -197,7 +197,7 @@ QoS, and Chapter 4 gives the theory for both halves.
 - Little, J.D.C., *A Proof for the Queuing Formula L = λW* (1961).
 - Reiser & Lavenberg, *Mean-Value Analysis of Closed Multichain Queuing Networks* (1980) — the
   basis of `N*` (Chapter 4).
-- Project figure `paper/figures/f1_degradation.*`; Gate G1 in [`docs/07-experiments-and-gates.md`](../../docs/07-experiments-and-gates.md).
+- Project figure `results/figures/f1_degradation.*`; Gate G1 in [`docs/07-experiments-and-gates.md`](../../docs/07-experiments-and-gates.md).
 
 ## Links to the implementation
 

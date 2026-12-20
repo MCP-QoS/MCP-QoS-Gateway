@@ -60,7 +60,7 @@ Add the new backend node in the React UI layout within `lab/web/src/types/topolo
 To implement an automated performance check:
 1. Create a new runner script `experiments/e16_custom_harness.py`.
 2. Inherit client behaviors from the load generator profile database (`load_generator/profiles.py`).
-3. Set the experiment to output metadata as JSON files (`results/e16_results.meta.json`) and raw telemetry as CSV tables.
+3. Set the experiment to output metadata as JSON files (`results/e16/e16_results.meta.json`) and raw telemetry as CSV tables.
 4. Add a shell driver under `scripts/run_e16.sh` and register the script target inside `Makefile`:
    ```makefile
    e16:
@@ -76,8 +76,8 @@ To draw new data figures for papers:
 2. Parse raw logs using the non-parametric statistic libraries (`analysis/stats.py`).
 3. Output compliant vector formats:
    ```python
-   # Save publication-ready plots under paper/figures/
-   plt.savefig("paper/figures/f16_custom.pdf", bbox_inches="tight")
+   # Save publication-ready plots under results/figures/
+   plt.savefig("results/figures/f16_custom.pdf", bbox_inches="tight")
    ```
 
 ---

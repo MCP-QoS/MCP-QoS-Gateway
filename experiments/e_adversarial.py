@@ -165,7 +165,7 @@ def main() -> None:
     p.add_argument("--policy", default="guard", choices=["monitor", "guard", "strict"])
     p.add_argument("--adversarial-fraction", type=float, default=0.20)
     p.add_argument("--warmup", type=float, default=5.0)
-    p.add_argument("--log", default="results/e_adversarial.json")
+    p.add_argument("--log", default="results/adversarial/e_adversarial.json")
     a = p.parse_args()
 
     result = run_experiment(a.target, a.interactive, a.batch, a.background,

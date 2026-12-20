@@ -109,15 +109,15 @@ def main() -> None:
 
     # Persist for the paper figure (F3, model vs measured).
     import json
-    os.makedirs("results", exist_ok=True)
-    with open("results/e6_model.csv", "w") as fh:
+    os.makedirs("results/e06", exist_ok=True)
+    with open("results/e06/e6_model.csv", "w") as fh:
         fh.write("n,measured_ms,predicted_ms\n")
         for n, me, pr in rows:
             fh.write(f"{n},{me:.3f},{pr:.3f}\n")
-    with open("results/e6_model.meta.json", "w") as fh:
+    with open("results/e06/e6_model.meta.json", "w") as fh:
         json.dump({"tool": args.tool, "c": args.c, "think_ms": args.think_ms,
                    "S_ms": round(S, 3), "knee": round(knee, 2), "mape": round(mape, 2)}, fh, indent=2)
-    print(f"wrote results/e6_model.csv + .meta.json")
+    print(f"wrote results/e06/e6_model.csv + .meta.json")
 
 
 if __name__ == "__main__":

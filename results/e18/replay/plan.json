@@ -1,0 +1,113 @@
+{
+ "out": "results/agent_trace/replay1",
+ "light": "results/agent_trace/trial2",
+ "heavy": "results/agent_trace/heavy1",
+ "fs_root": "/private/var/folders/yf/mq201hy93673ld9c1snvm9rr0000gn/T/tmp.Cxlg8XcOLU/files",
+ "bridge": "http://127.0.0.1:8021/mcp",
+ "agents": [
+  10,
+  40,
+  80,
+  160,
+  320
+ ],
+ "light_agents": [
+  320
+ ],
+ "reps": 3,
+ "warmup": 15,
+ "duration": 45,
+ "seed": 18,
+ "plan": [
+  [
+   0,
+   "mixed",
+   160
+  ],
+  [
+   0,
+   "light",
+   320
+  ],
+  [
+   2,
+   "mixed",
+   80
+  ],
+  [
+   0,
+   "mixed",
+   10
+  ],
+  [
+   1,
+   "light",
+   320
+  ],
+  [
+   2,
+   "light",
+   320
+  ],
+  [
+   1,
+   "mixed",
+   40
+  ],
+  [
+   1,
+   "mixed",
+   80
+  ],
+  [
+   0,
+   "mixed",
+   40
+  ],
+  [
+   1,
+   "mixed",
+   320
+  ],
+  [
+   1,
+   "mixed",
+   160
+  ],
+  [
+   1,
+   "mixed",
+   10
+  ],
+  [
+   2,
+   "mixed",
+   10
+  ],
+  [
+   2,
+   "mixed",
+   160
+  ],
+  [
+   2,
+   "mixed",
+   320
+  ],
+  [
+   2,
+   "mixed",
+   40
+  ],
+  [
+   0,
+   "mixed",
+   80
+  ],
+  [
+   0,
+   "mixed",
+   320
+  ]
+ ]
+}

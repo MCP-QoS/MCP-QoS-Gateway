@@ -79,7 +79,7 @@ make e8
 ```
 
 ### Running Scale Sweeps
-To run the large-scale scale, federation, and isolation sweeps and write results to `results/sim_*.csv`:
+To run the large-scale scale, federation, and isolation sweeps and write results to `results/simulation/sim_*.csv`:
 ```bash
 python -m simulator.sweeps all
 ```

@@ -27,7 +27,7 @@ make smoke   # G0     make e6  # G3 (model)     make e7  # G4 (QPC vs static, he
 make e8      # G5     make e9  # G6 (shift)     make e11 # real off-the-shelf MCP servers
 
 # --- Paper artifacts (from saved results/, no stack needed) ---
-make paper                # → paper/figures/*.{pdf,png} + paper/tables/evaluation.md
+make paper                # → results/figures/*.{pdf,png} + results/tables/evaluation.md
 ```
 
 The stack is a handful of independent processes (Chapter 5): the MCP reference server (`:8001`),
@@ -104,7 +104,7 @@ own logs:
    `mean_server_ms` vs the service floor (is it *actually* saturated?), the gate snapshot
    (`in_flight`, `waiting`, `capacity`), and per-tier p99. If the state is wrong, the estimator is
    the suspect, not the optimizer.
-2. **`results/qpc_log*.jsonl`** — one line per interval: the probe phase/cap per backend, the
+2. **`results/**/qpc_log*.jsonl`** — one line per interval: the probe phase/cap per backend, the
    estimates, the proposal + predicted objective, the incumbent objective, and the applied config.
    This tells you *why* a placement was (or wasn't) changed — e.g. `identifying: true` means the
    probe owns the caps and the optimizer is intentionally frozen.

@@ -1,0 +1,49 @@
+{
+ "experiment": "e19",
+ "policy": "cap8_equal",
+ "agents": 160,
+ "rep": 1,
+ "t_start": 1797750140.873795,
+ "warmup_s": 18,
+ "stop_s": 60,
+ "errors": 172,
+ "lost": 0,
+ "steady": {
+  "light": {
+   "n": 321,
+   "per_s": 7.64,
+   "p50": 442.4,
+   "p99": 1502.6,
+   "max": 1604.5,
+   "slo_pct": 15.3
+  },
+  "heavy": {
+   "n": 379,
+   "per_s": 9.02,
+   "p50": 4063.7,
+   "p99": 7250.7,
+   "max": 7602.6,
+   "slo_pct": 0.0
+  }
+ },
+ "final_config": {
+  "qos_enabled": true,
+  "weights": {
+   "interactive": 1.0,
+   "batch": 1.0,
+   "background": 1.0
+  },
+  "gates": {
+   "postgres": {
+    "capacity": 8,
+    "in_flight": 0,
+    "waiting": 0
+   },
+   "fs": {
+    "capacity": 64,
+    "in_flight": 0,
+    "waiting": 0
+   }
+  }
+ }
+}

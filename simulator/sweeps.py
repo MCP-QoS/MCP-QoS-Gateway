@@ -49,7 +49,7 @@ def _mixed_tiers(scale: int, qos_backends: list[str]) -> list[TierSpec]:
 
 
 def _write_csv(path: str, header: list[str], rows: list[list]) -> None:
-    os.makedirs("results", exist_ok=True)
+    os.makedirs("results/simulation", exist_ok=True)
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(header)
@@ -81,7 +81,7 @@ def scale_sweep(populations=(50, 100, 250, 500, 1000, 2000), qos: bool = True,
               f"{ba.get('p99_ms',0):>10.0f}ms{ba.get('compliance',0)*100:>10.0f}%{util:>9.2f}")
         rows.append([pop, it.get("p99_ms"), it.get("compliance"),
                      ba.get("p99_ms"), ba.get("compliance"), util])
-    _write_csv(f"results/sim_scale_{'qos' if qos else 'base'}.csv",
+    _write_csv(f"results/simulation/sim_scale_{'qos' if qos else 'base'}.csv",
                ["agents", "int_p99", "int_compliance", "batch_p99", "batch_compliance", "pg_util"], rows)
 
 
@@ -118,7 +118,7 @@ def federation_sweep(api_agents=(0, 30, 60, 120, 240, 480), horizon_s: float = 3
         bottleneck = "postgres" if pg >= api else "external_api"
         print(f"{na:>11}{pg:>8.0f}ms{api:>8.0f}ms{bottleneck:>13}")
         rows.append([na, pg, api, bottleneck])
-    _write_csv("results/sim_federation.csv",
+    _write_csv("results/simulation/sim_federation.csv",
                ["api_tenant_agents", "pg_wait_ms", "api_wait_ms", "bottleneck"], rows)
 
 
@@ -145,7 +145,7 @@ def isolation_sweep(neighbour_sizes=(0, 100, 250, 500, 1000), horizon_s: float =
         it = s["per_tier"].get("interactive", {})
         print(f"{nb:>10}{it.get('p99_ms',0):>14.0f}ms{it.get('compliance',0)*100:>15.0f}%")
         rows.append([nb, it.get("p99_ms"), it.get("compliance")])
-    _write_csv("results/sim_isolation.csv", ["neighbour_agents", "victim_int_p99", "victim_int_compliance"], rows)
+    _write_csv("results/simulation/sim_isolation.csv", ["neighbour_agents", "victim_int_p99", "victim_int_compliance"], rows)
 
 
 def main() -> None:

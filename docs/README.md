@@ -42,6 +42,10 @@ Full technical documentation for **MCP-QoS** — an adaptive QoS runtime, capaci
 | **18** | [Manuscript Specification](18-unified-manuscript-spec.md) | Architecture specification for unifying infrastructure and behavioral findings |
 | **19** | [Execution Audit](19-execution-audit.md) | Methodological audit ledger, denominator reconciliations, and live execution checkpoints |
 | **20** | [Study C Protocol](20-study-c-protocol.md) | Pre-registered $3 \times 2$ factorial evaluation specification (frozen prior to data collection) |
+| **21** | [E16 Identification Pilot](21-model-based-tier-aware-identification-pilot.md) | Pre-registered (frozen 2026-10-28, prior to data collection) protocol for model-based, tier-aware capacity identification versus bisection and static/adaptive baselines |
+| **22** | [E17 Protocol and Results](22-e17-identifier-weights.md) | Separates the capacity identifier from the tier weights |
+| **23** | [E19 Protocol and Results](23-e19-recorded-agents-under-qos.md) | Recorded Qwen3 8B agents under six policies |
+| **24** | [E20 Plan (draft)](24-e20-durations-and-production-limiter.md) | Longer runs and a production limiter; no data yet |
 
 ---
 
@@ -49,5 +53,5 @@ Full technical documentation for **MCP-QoS** — an adaptive QoS runtime, capaci
 
 1. **Infrastructure Systems (E1–E15):** Complete and validated across physical PostgreSQL pools and API backends with five-repetition confidence intervals.
 2. **Behavioral Matrix (Study A):** Complete across 6 configurations (4,800 decisions, 0 invalid). Both conditional and unconditional denominators documented.
-3. **Closed-Loop Dynamics (Study B):** Currently running 9-repetition exploratory pilot tracking collective synchronization ($H$) and utility ($U$).
+3. **Closed-Loop Dynamics (Study B):** Exploratory milestone complete and stopped (4 runs: 1 × B1, 3 × B2; 4,800 decisions; arm B3 not executed). GO-2 not evaluated (B1 null check failed), GO-3 failed; see [19 — Execution Audit](19-execution-audit.md) §6.
 4. **Coupled Interaction (Study C):** Protocol frozen in [20 — Study C Protocol](20-study-c-protocol.md). Sample size to be parameterized by Study B empirical variance.

@@ -93,6 +93,6 @@ brew install pango                       # native libs WeasyPrint needs (pango/c
   expands it into a teaching text.
 - **`docs/01…14`** — the original design docs. The handbook supersedes and consolidates them
   into a coherent narrative with theory front-loaded.
-- **`paper/`** — generated figures + the evaluation table the paper cites. The handbook reuses
+- **`results/figures/`, `results/tables/`** — generated figures and the evaluation tables. The handbook reuses
   those figures (Volume III) rather than inventing numbers.
 - **`docs/10-roadmap.md`** — the project roadmap, research gates, and future horizons.

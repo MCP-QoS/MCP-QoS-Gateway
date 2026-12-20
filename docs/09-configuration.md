@@ -31,7 +31,7 @@ code uses when the variable is unset.
 | `QOS_ENABLED` | `0` | initial mode: `0` baseline FIFO, `1` WFQ + admission (controller can flip at runtime) |
 | `TOKEN_BUCKET_ENABLED` | `0` | enable per-tier token-bucket policing in the QoS path |
 | `MCP_SERVER_URL` | `http://127.0.0.1:8001/mcp` | target MCP server |
-| `MCP_TRACE_PATH` | `results/proxy_trace.jsonl` | latency-decomposition trace output |
+| `MCP_TRACE_PATH` | `results/scratch/proxy_trace.jsonl` | latency-decomposition trace output |
 
 ## Scheduler — [`dataplane/scheduler.py`](../dataplane/scheduler.py)
 
@@ -67,7 +67,7 @@ CLI flags (`python -m control.qpc_controller …`):
 | `--dwell` | `3` | min intervals between changes / per probe step (regime change overrides) |
 | `--budget-cap` | `32` | max admission cap per backend |
 | `--duration` | `0` | seconds to run (`0` = forever) |
-| `--log` | `results/qpc_log.jsonl` | per-interval decision log |
+| `--log` | `results/scratch/qpc_log.jsonl` | per-interval decision log |
 | `--explore-weights` | off | also search weight presets (experimental; see the optimizer note) |
 
 ## Smoke test — [`scripts/smoke_test.py`](../scripts/smoke_test.py)

@@ -114,8 +114,8 @@ def run(args) -> None:
            "burst_window_s": [b0, b1], "duration_s": dur,
            "interactive_in_burst": _stats(in_burst),
            "interactive_out_burst": _stats(out_burst)}
-    os.makedirs("results", exist_ok=True)
-    out = f"results/e14_burst_{args.policy}.json"
+    os.makedirs("results/e14", exist_ok=True)
+    out = f"results/e14/e14_burst_{args.policy}.json"
     json.dump(res, open(out, "w"), indent=2)
     ib, ob = res["interactive_in_burst"], res["interactive_out_burst"]
     print(f"\n=== E14 burst [{args.policy}]  bg-burst={args.burst_bg} in [{b0:.0f},{b1:.0f}]s ===")

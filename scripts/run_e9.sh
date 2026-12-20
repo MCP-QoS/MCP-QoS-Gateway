@@ -33,7 +33,7 @@ start_stack() {  # fresh stub (at C_HI) + server + proxy
   API_STUB_URL=http://127.0.0.1:8002/call $PY -m uvicorn mcp_servers.reference_server:app \
       --host 127.0.0.1 --port 8001 >/tmp/mcpqos_srv.log 2>&1 &
   SRV=$!
-  QOS_ENABLED=1 MCP_TRACE_PATH="results/trace_e9_$1.jsonl" \
+  QOS_ENABLED=1 MCP_TRACE_PATH="results/e09/trace_e9_$1.jsonl" \
       $PY -m uvicorn dataplane.proxy:app --host 127.0.0.1 --port "$PROXY_PORT" \
       >/tmp/mcpqos_proxy.log 2>&1 &
   PROXY=$!

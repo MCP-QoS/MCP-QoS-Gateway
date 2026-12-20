@@ -54,4 +54,8 @@ nav:
       - Manuscript specification: 18-unified-manuscript-spec.md
       - Execution audit: 19-execution-audit.md
       - Study C protocol: 20-study-c-protocol.md
+      - E16 identification pilot protocol: 21-model-based-tier-aware-identification-pilot.md
+      - E17 identifier and weights: 22-e17-identifier-weights.md
+      - E19 recorded agents: 23-e19-recorded-agents-under-qos.md
+      - E20 durations and limiter (draft): 24-e20-durations-and-production-limiter.md
   - Glossary: glossary.md

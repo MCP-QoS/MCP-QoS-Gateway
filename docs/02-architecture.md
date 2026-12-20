@@ -102,7 +102,7 @@ per-tier weights, per-backend admission caps. Locally, `K` is carried but fixed 
 ```
 README.md                        top-level project overview + quick start
 docs/                            technical documentation and research protocols
-paper/                           LaTeX manuscript and reproducible tables
+results/                         measured data, one folder per experiment (see results/README.md)
 
 dataplane/                       the request path
   proxy.py                       FastAPI proxy + /control API (Phase 4)

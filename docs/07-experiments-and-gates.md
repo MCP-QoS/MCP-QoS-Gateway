@@ -42,11 +42,11 @@ cliff: with a bounded pool, latency is flat below the pool size and climbs steep
 
 ```bash
 # server + proxy running in other shells
-make e1     # N = 1,5,10,25,50 → results/e1_n*.csv + F1 table
+make e1     # N = 1,5,10,25,50 → results/e01/e1_n*.csv + F1 table
 ```
 
 Analysis: [`analysis/plot_degradation.py`](../analysis/plot_degradation.py) prints the table
-and (if matplotlib is present) writes `paper/figures/f1_degradation.png`.
+and (if matplotlib is present) writes `results/figures/f1_degradation.png`.
 
 **Observed** (Postgres pool = 8, db-heavy): p99 climbs **12 ms (N=1) → 265 ms (N=32) →
 1451 ms (N=64)** — the queue-dominated cliff once concurrency crosses pool capacity.
@@ -62,10 +62,10 @@ p99 while batch/background absorb the delay.
 
 ```bash
 # backends + server up; run twice with the multi-process generator:
-QOS_ENABLED=0 MCP_TRACE_PATH=results/trace_baseline.jsonl make proxy
+QOS_ENABLED=0 MCP_TRACE_PATH=results/e04/trace_baseline.jsonl make proxy
 python -m experiments.e4_qos_compare --interactive 8 --batch 28 --background 28 \
     --calls 12 --multiprocess --label baseline
-QOS_ENABLED=1 MCP_TRACE_PATH=results/trace_qos.jsonl make proxy
+QOS_ENABLED=1 MCP_TRACE_PATH=results/e04/trace_qos.jsonl make proxy
 python -m experiments.e4_qos_compare --interactive 8 --batch 28 --background 28 \
     --calls 12 --multiprocess --label qos
 python -m analysis.e4_compare       # regenerate both tables from saved CSVs
@@ -180,7 +180,7 @@ in [11 — Simulator](11-simulator.md).
 ```bash
 python -m experiments.e8_sim_validation --mode engine   # sim vs analytical MVA, no backend
 make e8                                                  # engine sanity + Gate G5 vs real backend
-python -m simulator.sweeps all                           # large-scale sweeps → results/sim_*.csv
+python -m simulator.sweeps all                           # large-scale sweeps → results/simulation/sim_*.csv
 ```
 
 - **Engine sanity** — sim vs load-dependent MVA in the single-station exponential regime:
@@ -238,11 +238,17 @@ background = `list_directory`/`read_text_file` (fs backend). The classifier
 
 | policy | interactive p99 | SLO compliance |
 |---|--:|--:|
-| baseline (No QoS) | 573 ms | 21% FAIL |
-| QoS (WFQ + admission) | **72 ms** | **100% PASS** |
-| QPC (identifies the cap online) | 123 ms | 100% PASS |
+| baseline (No QoS) | 605.1 ms | 22.7% FAIL |
+| QoS (WFQ + admission) | **83.6 ms** | **100% PASS** |
+| QPC (identifies the cap online) | 85.4 ms | 100% PASS |
 
-MCP-QoS cuts interactive p99 **~8× (573→72 ms)** and restores the SLO (21%→100%) on **real MCP
+Values are from the committed `results/e11/e11_{baseline,qos,qpc}.meta.json`. These are **single runs with
+unequal measurement windows** (baseline 30 s, QoS 20 s, QPC 30 s, each after a 10 s warm-up); treat the
+comparison as indicative and use the five-repetition QPC series (E12) for statistical claims. An earlier
+revision of this table reported 573 ms / 21%, 72 ms and 123 ms; those values do not match the committed
+metadata and were replaced.
+
+MCP-QoS cuts interactive p99 **~7× (605→84 ms)** and restores the SLO (22.7%→100%) on **real MCP
 infrastructure**, and QPC does it **without hand-tuning**. Honest scope: the workload is the
 reproducible closed-loop generator issuing real tool calls — not a live agent *framework* (no API
 keys; live agents aren't reproducible for a p99 table). See [14 — Related Work](14-related-work.md).
@@ -296,7 +302,7 @@ results with no stack up.
 - All experiments write CSV + JSON metadata to `results/` (gitignored).
 - Analysis scripts regenerate the tables from saved data, so headline numbers are not
   hand-typed.
-- The controller writes a per-interval JSONL decision log (`results/qpc_log_<regime>.jsonl`)
+- The controller writes a per-interval JSONL decision log (`results/e07/qpc_log_<regime>.jsonl`)
   that explains every placement move (probe phase, estimates, proposal, action).
 - The plan calls for 3–5 reps, randomized order, fixed seeds, bootstrap 95% CIs, Mann–Whitney
   U, and Cliff's δ for the thesis-grade evaluation. The **statistics primitives and the
@@ -308,22 +314,22 @@ Everything the paper cites is regenerated from saved `results/` — no screensho
 hand-typed numbers. One command rebuilds it all:
 
 ```bash
-make paper       # → paper/figures/*.{pdf,png} + paper/tables/evaluation.md
+make paper       # → results/figures/*.{pdf,png} + results/tables/evaluation.md
 make figures     # figures only
 make stats       # the evaluation statistics table only
 ```
 
 - **`analysis/stats.py`** — non-parametric rigor: bootstrap percentile/mean CIs, Wilson
   proportion CIs, Student-t CI, **Mann–Whitney U**, **Cliff's δ** (+ magnitude), MAPE.
-- **`analysis/figures.py`** → `paper/figures/` — F1 cliff, F2 interactive latency CDF,
+- **`analysis/figures.py`** → `results/figures/` — F1 cliff, F2 interactive latency CDF,
   **F6 QPC-vs-static (headline)**, F7 shift timeline, F8 sim scale, F9 utilization, F10 real MCP
   servers (E11), F11 blind capacity identification (E12). Serif paper style, colourblind-safe
   palette, bootstrap-CI error bars. **Uses the measured (post-warmup) window matching the gates** —
   including warmup inflates QPC's p99 by the probing transient.
-- **`analysis/report.py`** → `paper/tables/evaluation.md` — per-policy/tier p99 (bootstrap CI),
+- **`analysis/report.py`** → `results/tables/evaluation.md` — per-policy/tier p99 (bootstrap CI),
   SLO compliance (Wilson CI), objective J, Mann–Whitney significance + Cliff's δ.
 - **`experiments/repeat.py`** — the multi-rep runner: wraps the gate scripts, **randomizes
-  policy order per rep**, snapshots each rep under `results/reps/…`, and aggregates to **mean ±
+  policy order per rep**, snapshots each rep under `results/e<NN>/reps/`, and aggregates to **mean ±
   Student-t 95% CI** over reps. The *run* phase needs the testbed; the *aggregate* phase runs
   anywhere.
 

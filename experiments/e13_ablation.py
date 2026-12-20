@@ -44,8 +44,8 @@ import httpx
 from experiments.e7_qpc_vs_static import run_timed_load, _score
 
 WEIGHTS = {"interactive": 8.0, "batch": 5.0, "background": 1.0}
-CSV = "results/e13_ablation.csv"
-META = "results/e13_ablation.meta.json"
+CSV = "results/e13/e13_ablation.csv"
+META = "results/e13/e13_ablation.meta.json"
 
 
 EQUAL = {"interactive": 1.0, "batch": 1.0, "background": 1.0}
@@ -139,7 +139,7 @@ def run(args) -> None:
                      "p99_reps": per_rung[code]["p99"],
                      "compliance_reps": per_rung[code]["compliance"]})
 
-    os.makedirs("results", exist_ok=True)
+    os.makedirs("results/e13", exist_ok=True)
     with open(CSV, "w") as fh:
         fh.write("code,label,p99_mean,p99_lo,p99_hi,compliance_mean,J_mean\n")
         for r in rows:

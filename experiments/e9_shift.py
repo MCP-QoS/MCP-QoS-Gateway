@@ -133,7 +133,7 @@ def run_one(args) -> None:
                                                    "caps": {"external_api": args.c_hi}})
             controller = subprocess.Popen(
                 [sys.executable, "-m", "control.qpc_controller", "--proxy", base,
-                 "--interval", "1.0", "--dwell", "3", "--log", "results/qpc_log_shift.jsonl",
+                 "--interval", "1.0", "--dwell", "3", "--log", "results/e09/qpc_log_shift.jsonl",
                  "--no-warm-start"],
                 env={**os.environ, "PYTHONPATH": os.getcwd()})
 
@@ -163,8 +163,8 @@ def run_one(args) -> None:
             print(f"  interactive {label:<14} p99={s['p99']:>7}ms  compliance={s['compliance']*100:5.1f}% "
                   f"{'PASS' if s['pass'] else 'FAIL'}")
 
-    out = f"results/e9_{args.policy}"
-    os.makedirs("results", exist_ok=True)
+    out = f"results/e09/e9_{args.policy}"
+    os.makedirs("results/e09", exist_ok=True)
     with open(out + ".csv", "w") as fh:
         fh.write("agent_id,tier,t_rel_s,latency_ms,ok\n")
         for r in rows:
@@ -180,9 +180,9 @@ def run_one(args) -> None:
 
 def report() -> None:
     metas = {json.load(open(p))["policy"]: json.load(open(p))
-             for p in sorted(glob.glob("results/e9_*.meta.json"))}
+             for p in sorted(glob.glob("results/e09/e9_*.meta.json"))}
     if not metas:
-        print("no results/e9_*.meta.json — run the policies first (make e9)")
+        print("no results/e09/e9_*.meta.json — run the policies first (make e9)")
         return
     print("\n=== E9 / F7 — interactive SLO across a mid-run capacity shift ===")
     print(f"{'policy':<10}{'phase1 p99':>12}{'phase1 SLO':>12}{'phase2 p99':>12}{'phase2 SLO':>12}")

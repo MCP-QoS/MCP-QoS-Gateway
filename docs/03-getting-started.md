@@ -88,10 +88,10 @@ load generator (one OS process per agent) — see the note in
 ```bash
 make pg-local && make api &                                          # backends
 make server DATABASE_URL=postgresql://$USER@127.0.0.1:5433/mcpqos    # server → local PG
-QOS_ENABLED=0 MCP_TRACE_PATH=results/trace_baseline.jsonl make proxy # baseline proxy, then:
+QOS_ENABLED=0 MCP_TRACE_PATH=results/e04/trace_baseline.jsonl make proxy # baseline proxy, then:
 python -m experiments.e4_qos_compare --interactive 8 --batch 28 --background 28 \
     --calls 12 --multiprocess --label baseline
-QOS_ENABLED=1 MCP_TRACE_PATH=results/trace_qos.jsonl make proxy      # qos proxy, then re-run --label qos
+QOS_ENABLED=1 MCP_TRACE_PATH=results/e04/trace_qos.jsonl make proxy      # qos proxy, then re-run --label qos
 python -m analysis.e4_compare                                        # regenerate both tables from saved CSVs
 make pg-local-down
 ```
@@ -119,7 +119,7 @@ the primary dev loop. See [`../docker-compose.yml`](../docker-compose.yml).
 | `make e7` | Gate G4 controller vs static (self-contained) |
 | `make e8` | Gate G5 simulator validation (engine sanity + sim-vs-rig) |
 | `make e9` | Gate G6 adaptation under a mid-run capacity shift |
-| `make sim` | Large-scale simulator sweeps → `results/sim_*.csv` |
+| `make sim` | Large-scale simulator sweeps → `results/simulation/sim_*.csv` |
 | `make pg` | Start + seed Postgres in Docker (`:5433`) |
 | `make pg-down` | Stop the Docker Postgres |
 | `make pg-local` | Start + seed a Docker-free local Postgres cluster (`:5433`) |
@@ -128,8 +128,8 @@ the primary dev loop. See [`../docker-compose.yml`](../docker-compose.yml).
 | `make lab-build` | Build the React lab (`lab/web` → `dist`) |
 | `make lab` | Serve the built lab UI + telemetry at `http://127.0.0.1:8100` |
 | `make lab-web` | Vite dev server (hot reload) on `:5175`, proxies `/api /ws /paper` → backend |
-| `make figures` | Regenerate `paper/figures/*.{pdf,png}` from saved `results/` |
-| `make stats` | Regenerate `paper/tables/evaluation.md` (bootstrap CIs, MWU, Cliff's δ) |
+| `make figures` | Regenerate `results/figures/*.{pdf,png}` from saved `results/` |
+| `make stats` | Regenerate `results/tables/evaluation.md` (bootstrap CIs, MWU, Cliff's δ) |
 | `make paper` | `figures` + `stats` (all paper artifacts) |
 | `make clean` | Remove `.venv`, `results`, caches |
 

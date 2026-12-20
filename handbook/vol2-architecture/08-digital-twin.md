@@ -68,7 +68,7 @@ quietly reported.
 
 ## 8.4 Sweeps: what the twin is *for*
 
-**File:** `simulator/sweeps.py` → `results/sim_*.csv`. Once validated, the twin runs the studies
+**File:** `simulator/sweeps.py` → `results/simulation/sim_*.csv`. Once validated, the twin runs the studies
 the rig can't: **scale** (to ~2000 agents), **federation** (multiple proxies/backends), and
 **isolation** (tier interference). The headline sim result (Chapter 10): as agents scale to
 2000, **baseline interactive compliance collapses to ~40% while QoS holds ~100%** — the cliff of
