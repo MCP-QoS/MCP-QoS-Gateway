@@ -139,6 +139,121 @@ class _BackendGate:
                 fut.set_result(None)
 
 
+# ── Reserved interactive lane (E16, docs/21 §12.4) ────────────────────────────────────
+# OFF by default. With QOS_LANE_FRACTION unset or 0, every gate is the plain _BackendGate above
+# and nothing in this section runs (tests/test_lane.py pins that). When > 0, gates are
+# _LaneBackendGate: the interactive tier is guaranteed ``r`` slots INSIDE the total cap, so the
+# backend sees exactly the same concurrency trajectory as without the lane.
+
+LANE_TIER = "interactive"
+
+
+def lane_fraction() -> float:
+    """Fraction of a backend's admission cap reserved for the interactive tier (0 = lane off)."""
+    try:
+        return max(0.0, min(0.9, float(os.environ.get("QOS_LANE_FRACTION", "0"))))
+    except ValueError:
+        return 0.0
+
+
+class _LaneBackendGate(_BackendGate):
+    """Gate with a strictly reserved interactive lane inside the total cap.
+
+    r = min(max(1, floor(fraction * cap)), cap - 1) slots (0 when cap < 2) are never used by
+    the batch/background tiers; interactive requests may use any free slot up to ``cap``.
+    Reserved slots are NOT lent to other tiers (strict reservation), so protection is not
+    eroded by borrowed slots; the cost is idle reserved slots when interactive demand is low.
+    Waiters stay in WFQ (finish-tag) order; the first *eligible* waiter in that order is
+    admitted, so an ineligible low tier never blocks an eligible interactive request.
+    """
+
+    def __init__(self, capacity: int, fraction: float) -> None:
+        super().__init__(capacity)
+        self.fraction = fraction
+        self.ni_in_flight = 0          # non-interactive slots currently held
+        # heap entries here are (vfinish, seq, fut, vstart, tier)
+
+    def _reserved(self) -> int:
+        c = self.capacity
+        if c < 2:
+            return 0
+        return min(max(1, int(self.fraction * c)), c - 1)
+
+    def _can_admit(self, tier: str) -> bool:
+        if self.in_flight >= self.capacity:
+            return False
+        return tier == LANE_TIER or self.ni_in_flight < self.capacity - self._reserved()
+
+    def _take(self, tier: str, start: float) -> None:
+        self.in_flight += 1
+        if tier != LANE_TIER:
+            self.ni_in_flight += 1
+        self._vtime = max(self._vtime, start)
+
+    def _dispatch(self) -> None:
+        """Admit eligible waiters in WFQ order. Must be called with the lock held."""
+        skipped: list = []
+        while self.in_flight < self.capacity and self._waiters:
+            entry = heapq.heappop(self._waiters)
+            _finish, _seq, fut, start, tier = entry
+            if fut.done():
+                continue                       # cancelled while queued: it never held a slot
+            if not self._can_admit(tier):
+                skipped.append(entry)
+                continue
+            self._take(tier, start)
+            fut.set_result(None)
+        for entry in skipped:
+            heapq.heappush(self._waiters, entry)
+
+    async def acquire(self, tier: str) -> float:
+        loop = asyncio.get_event_loop()
+        async with self._lock:
+            start, finish = self._tag(tier)
+            if self._can_admit(tier):
+                self._take(tier, start)
+                return 0.0
+            fut: asyncio.Future = loop.create_future()
+            heapq.heappush(self._waiters, (finish, next(self._seq), fut, start, tier))
+        t0 = loop.time()
+        try:
+            await fut
+        except asyncio.CancelledError:
+            if fut.done() and not fut.cancelled():
+                await self.release_tier(tier)  # slot was handed to us but never used
+            raise
+        return loop.time() - t0
+
+    async def release_tier(self, tier: str) -> None:
+        async with self._lock:
+            self.in_flight = max(0, self.in_flight - 1)
+            if tier != LANE_TIER:
+                self.ni_in_flight = max(0, self.ni_in_flight - 1)
+            self._dispatch()
+
+    async def release(self) -> None:
+        raise RuntimeError("lane gate needs the tier: release through the slot token")
+
+    async def set_capacity(self, capacity: int) -> None:
+        async with self._lock:
+            self.capacity = max(1, int(capacity))
+            self._dispatch()
+
+
+class _LaneSlot:
+    """Token returned for lane gates so callers keep using ``await gate.release()``."""
+
+    __slots__ = ("_gate", "_tier", "_done")
+
+    def __init__(self, gate: _LaneBackendGate, tier: str) -> None:
+        self._gate, self._tier, self._done = gate, tier, False
+
+    async def release(self) -> None:
+        if not self._done:
+            self._done = True
+            await self._gate.release_tier(self._tier)
+
+
 class WFQAdmission:
     """Holds one gate per backend_id."""
 
@@ -150,13 +265,19 @@ class WFQAdmission:
         async with self._lock:
             g = self._gates.get(backend_id)
             if g is None:
-                g = _BackendGate(_capacity_for(backend_id))
+                frac = lane_fraction()
+                if frac > 0:
+                    g = _LaneBackendGate(_capacity_for(backend_id), frac)
+                else:
+                    g = _BackendGate(_capacity_for(backend_id))
                 self._gates[backend_id] = g
             return g
 
     async def acquire(self, backend_id: str, tier: str) -> tuple[_BackendGate, float]:
         g = await self._gate(backend_id)
         wait_s = await g.acquire(tier)
+        if isinstance(g, _LaneBackendGate):
+            return _LaneSlot(g, tier), wait_s      # type: ignore[return-value]
         return g, wait_s
 
     async def set_capacity(self, backend_id: str, capacity: int) -> None:

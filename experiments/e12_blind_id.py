@@ -18,7 +18,7 @@ Two independent measurements:
 
   * blind probe (control/qpc_controller, run by the E11 qpc policy): descends the cap from
     budget_cap=32 and settles at the smallest lossless cap, writing capacity_est to
-    results/qpc_log_e11.jsonl. `report` compares that BLIND estimate to the swept knee.
+    results/e11/qpc_log_e11.jsonl. `report` compares that BLIND estimate to the swept knee.
 
     # stack up (scripts/run_e12.sh brings up PG + bridge + real servers + proxy):
     python -m experiments.e12_blind_id --sweep --target http://127.0.0.1:8010/mcp
@@ -38,9 +38,9 @@ import httpx
 # future server version changes the default.
 GROUND_TRUTH_C = int(os.environ.get("E12_GROUND_TRUTH", "10"))
 KNEE_DROP = 0.85          # X(cap) is "still lossless" while >= this fraction of the plateau
-CSV = "results/e12_knee.csv"
-META = "results/e12_blind_id.meta.json"
-QPC_LOG = "results/qpc_log_e11.jsonl"
+CSV = "results/e12/e12_knee.csv"
+META = "results/e12/e12_blind_id.meta.json"
+QPC_LOG = "results/e11/qpc_log_e11.jsonl"
 
 
 async def _batch_agent(client: httpx.AsyncClient, target: str, stop: asyncio.Event, heavy: float) -> None:
@@ -146,7 +146,7 @@ def _write_meta(rows: list[tuple[int, float]], heavy: float, agents: int) -> dic
             "blind_identified_cap": blind["settled_cap"],
             "blind_capacity_est_diag": blind["capacity_est"],
             "heavy_sec": heavy, "agents": agents, "xput_by_cap": rows}
-    os.makedirs("results", exist_ok=True)
+    os.makedirs("results/e12", exist_ok=True)
     with open(META, "w") as fh:
         json.dump(meta, fh, indent=2)
     return meta
@@ -156,7 +156,7 @@ def run_sweep(args) -> None:
     caps = [int(c) for c in args.caps.split(",")]
     print(f"E12 sweep — postgres admission cap over {caps} (ground truth c={GROUND_TRUTH_C})")
     rows = asyncio.run(_sweep(args.target, caps, args.agents, args.heavy, args.warm, args.dwell, args.samples))
-    os.makedirs("results", exist_ok=True)
+    os.makedirs("results/e12", exist_ok=True)
     with open(CSV, "w") as fh:
         fh.write("cap,x_rps\n")
         for cap, x in rows:

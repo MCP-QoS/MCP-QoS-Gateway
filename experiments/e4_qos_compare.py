@@ -97,7 +97,7 @@ async def main_async(args) -> None:
 
     # Persist the client-side per-call metric (the headline number) + run metadata so the
     # result is reproducible from disk rather than living only in this terminal.
-    out = args.out or f"results/e4_{args.label}.csv"
+    out = args.out or f"results/e04/e4_{args.label}.csv"
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", newline="") as fh:
         w = csv.writer(fh)
@@ -126,7 +126,7 @@ def main() -> None:
     p.add_argument("--background", type=int, default=28)
     p.add_argument("--calls", type=int, default=12)
     p.add_argument("--label", default="run")
-    p.add_argument("--out", default="", help="CSV path (default results/e4_<label>.csv)")
+    p.add_argument("--out", default="", help="CSV path (default results/e04/e4_<label>.csv)")
     p.add_argument("--multiprocess", action="store_true",
                    help="run one OS process per agent (avoids single-event-loop client bottleneck)")
     asyncio.run(main_async(p.parse_args()))

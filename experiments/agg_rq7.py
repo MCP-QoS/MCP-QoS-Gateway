@@ -1,14 +1,14 @@
 """
 Aggregate RQ7 (real-server + blind capacity identification) across repeated runs.
 
-Reads results/reps/e12/rep*/ snapshots written by scripts/reps_e12.sh and reports, over runs,
+Reads results/e12/reps/rep*/ snapshots written by scripts/reps_e12.sh and reports, over runs,
 mean +/- Student-t 95% CI of:
   * the QPC's BLIND identified capacity (the probe's settled admission cap) vs the true pool,
   * the swept ground-truth knee, and
   * the QPC real-server interactive p99 and SLO compliance.
 This is the multi-run evidence for the RQ7 claims the single run only demonstrated once.
 
-    python -m experiments.agg_rq7 --root results/reps/e12 --out paper/tables/reps_rq7.md
+    python -m experiments.agg_rq7 --root results/e12/reps --out results/tables/reps_rq7.md
 """
 from __future__ import annotations
 
@@ -52,8 +52,8 @@ def _fmt(samples, pct=False, digits=1):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default="results/reps/e12")
-    ap.add_argument("--out", default="paper/tables/reps_rq7.md")
+    ap.add_argument("--root", default="results/e12/reps")
+    ap.add_argument("--out", default="results/tables/reps_rq7.md")
     a = ap.parse_args()
     reps = _load(a.root)
     if not reps:

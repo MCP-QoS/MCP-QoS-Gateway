@@ -1,0 +1,99 @@
+{
+  "experiment": "e17",
+  "regime": "mismatch",
+  "pool": 1,
+  "policy": "oracle_tiered",
+  "identifier": "oracle",
+  "weights": "tiered",
+  "warmup_s": 18.0,
+  "duration_s": 25.0,
+  "steady": {
+    "interactive": {
+      "n": 381,
+      "ok_frac": 1.0,
+      "p50": 11.8,
+      "p95": 66.3,
+      "p99": 74.8,
+      "slo_ms": 150.0,
+      "compliance": 1.0,
+      "pass": true
+    },
+    "batch": {
+      "n": 1881,
+      "ok_frac": 1.0,
+      "p50": 348.9,
+      "p95": 555.2,
+      "p99": 629.1,
+      "slo_ms": 500.0,
+      "compliance": 0.9123,
+      "pass": false
+    },
+    "background": {
+      "n": 751,
+      "ok_frac": 1.0,
+      "p50": 137.4,
+      "p95": 2056.8,
+      "p99": 2316.2,
+      "slo_ms": 2000.0,
+      "compliance": 0.9281
+    }
+  },
+  "J_steady": 1.733,
+  "full": {
+    "interactive": {
+      "n": 660,
+      "ok_frac": 1.0,
+      "p50": 11.6,
+      "p95": 67.5,
+      "p99": 88.3,
+      "slo_ms": 150.0,
+      "compliance": 0.997,
+      "pass": true
+    },
+    "batch": {
+      "n": 3134,
+      "ok_frac": 1.0,
+      "p50": 375.1,
+      "p95": 591.4,
+      "p99": 734.3,
+      "slo_ms": 500.0,
+      "compliance": 0.8756,
+      "pass": false
+    },
+    "background": {
+      "n": 1269,
+      "ok_frac": 1.0,
+      "p50": 980.3,
+      "p95": 2206.2,
+      "p99": 2373.3,
+      "slo_ms": 2000.0,
+      "compliance": 0.8786
+    }
+  },
+  "J_full": 1.698,
+  "final_config": {
+    "qos_enabled": true,
+    "weights": {
+      "interactive": 8.0,
+      "batch": 5.0,
+      "background": 1.0
+    },
+    "gates": {
+      "postgres": {
+        "capacity": 1,
+        "in_flight": 0,
+        "waiting": 0
+      },
+      "external_api": {
+        "capacity": 8,
+        "in_flight": 0,
+        "waiting": 0
+      },
+      "fs": {
+        "capacity": 64,
+        "in_flight": 0,
+        "waiting": 0
+      }
+    }
+  }
+}

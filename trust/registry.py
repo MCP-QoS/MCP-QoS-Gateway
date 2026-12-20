@@ -11,7 +11,7 @@ flags any later change. The fingerprint is a SHA-256 over the *semantically mean
 parts of the definition — name, description, and input schema — mirroring the SHA-1 dedup
 key the QoS classifier already uses, so the approach is consistent across the codebase.
 
-Pins persist as a small JSON file (TRUST_PIN_PATH, default results/trust_pins.json) so the
+Pins persist as a small JSON file (TRUST_PIN_PATH, default results/trust/trust_pins.json) so the
 detection survives restarts. Each check returns findings compatible with poison.Finding.
 """
 from __future__ import annotations
@@ -43,7 +43,7 @@ class ToolRegistry:
     """
 
     def __init__(self, path: str | None = None) -> None:
-        self.path = path or os.environ.get("TRUST_PIN_PATH", "results/trust_pins.json")
+        self.path = path or os.environ.get("TRUST_PIN_PATH", "results/trust/trust_pins.json")
         self._lock = threading.Lock()
         self._pins: dict[str, dict[str, str]] = {}  # server -> {tool_name: fingerprint}
         self._load()

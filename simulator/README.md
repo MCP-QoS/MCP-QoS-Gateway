@@ -25,7 +25,7 @@ the single-node rig can't reach.
 make e8                                   # engine sanity + Gate G5 against the real backend
 # or:
 python -m experiments.e8_sim_validation --mode engine     # sim vs MVA, no backend
-python -m simulator.sweeps all            # scale / federation / isolation sweeps → results/sim_*.csv
+python -m simulator.sweeps all            # scale / federation / isolation sweeps → results/simulation/sim_*.csv
 ```
 
 ## Status

@@ -171,7 +171,7 @@ multi-proxy version (a scale concern).
 
 Defines the `Sample` dataclass (the per-request record above) and `TraceWriter`, a
 thread/async-safe append-only JSONL writer. Trace path is `MCP_TRACE_PATH`
-(default `results/proxy_trace.jsonl`). This feeds figure F2 (latency decomposition, CN5) and
+(default `results/scratch/proxy_trace.jsonl`). This feeds figure F2 (latency decomposition, CN5) and
 the online estimator. Phase-1+ swaps JSONL for Parquet in the analysis pipeline.
 
 ## What flows where

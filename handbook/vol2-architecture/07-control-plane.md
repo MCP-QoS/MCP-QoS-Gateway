@@ -323,7 +323,7 @@ The loop wraps the optimizer in three control-hygiene mechanisms
 - **Safe fallback** — if telemetry is missing for `fallback_after` (5) consecutive intervals,
   re-apply the last-known-good config ([`qpc_controller.py:160`](../../control/qpc_controller.py)).
 
-Every interval writes one JSON line to `results/qpc_log.jsonl` (the lab's Controller Inspector
+Every interval writes one JSON line to `results/scratch/qpc_log.jsonl` (the lab's Controller Inspector
 reads its tail): the trigger, the proposal + predicted objective, the incumbent objective, the
 probe phase/cap per backend, and the applied config. This is the audit trail — real decision
 data, no invented numbers — that Chapter 10's shift timeline is built from.

@@ -8,4 +8,4 @@ asyncpg~=0.31.0    # Postgres shared backend (lazy-imported; only needed when DA
 simpy~=4.1.2       # discrete-event simulator; pure-Python, no compiled deps
 numpy~=2.4.6       # analysis: stats + figures
 scipy~=1.17.1      # analysis: Mann-Whitney U, bootstrap CIs (non-parametric tests)
-matplotlib~=3.11.0 # analysis: publication figures (paper/figures/)
+matplotlib~=3.11.0 # analysis: publication figures (results/figures/)

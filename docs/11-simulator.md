@@ -119,7 +119,7 @@ it. Same family as G3's constant-`S` note — the twin holds where the backend b
 ## The payoff — large-scale sweeps — [`simulator/sweeps.py`](../simulator/sweeps.py)
 
 With the twin validated, it explores what the rig can't. `python -m simulator.sweeps all`
-writes `results/sim_*.csv` and prints:
+writes `results/simulation/sim_*.csv` and prints:
 
 ### Scale — interactive SLO vs population (50 → 2000 agents)
 

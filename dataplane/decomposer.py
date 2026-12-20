@@ -42,7 +42,7 @@ class TraceWriter:
     """Thread/async-safe append-only JSONL writer."""
 
     def __init__(self, path: str | None = None) -> None:
-        self.path = path or os.environ.get("MCP_TRACE_PATH", "results/proxy_trace.jsonl")
+        self.path = path or os.environ.get("MCP_TRACE_PATH", "results/scratch/proxy_trace.jsonl")
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
         self._lock = threading.Lock()
         self._fh = open(self.path, "a", buffering=1)

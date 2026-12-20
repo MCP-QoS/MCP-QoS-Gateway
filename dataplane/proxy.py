@@ -23,7 +23,7 @@ Env (initial values; the controller can change the first two at runtime):
     QOS_ENABLED            0|1 (default 0)
     TOKEN_BUCKET_ENABLED   0|1 (default 0)
     MCP_SERVER_URL         target MCP server (default http://127.0.0.1:8001/mcp)
-    MCP_TRACE_PATH         trace output (default results/proxy_trace.jsonl)
+    MCP_TRACE_PATH         trace output (default results/scratch/proxy_trace.jsonl)
     MCPQOS_ALLOWED_ORIGINS comma-separated extra browser Origins allowed on /mcp
 
 Protocol: DUAL-ERA (dataplane/mcp_protocol.py). Requests declaring the 2026-07-28 revision
@@ -342,6 +342,7 @@ async def control_state(window_s: float = 5.0) -> dict:
     per_tier: dict[str, dict] = {}
     per_backend: dict[str, dict] = {}
     mix: dict[str, dict[str, int]] = {}  # tier -> backend -> count
+    sojourn: dict[str, dict[str, float]] = {}  # tier -> backend -> summed total latency
     for _, tier, backend, total, queue, execm, server, ok in rows:
         per_tier.setdefault(tier, {"total": [], "queue": [], "ok": 0, "n": 0})
         per_backend.setdefault(backend, {"server": [], "exec": [], "queue": [], "n": 0})
@@ -350,6 +351,8 @@ async def control_state(window_s: float = 5.0) -> dict:
         b["server"].append(server); b["exec"].append(execm); b["queue"].append(queue); b["n"] += 1
         mix.setdefault(tier, {}).setdefault(backend, 0)
         mix[tier][backend] += 1
+        by = sojourn.setdefault(tier, {})
+        by[backend] = by.get(backend, 0.0) + total
 
     tiers_out = {}
     for tier, t in per_tier.items():
@@ -378,6 +381,7 @@ async def control_state(window_s: float = 5.0) -> dict:
                    "gates": _sched.snapshot()},
         "window_s": window_s, "per_tier": tiers_out, "per_backend": backends_out,
         "mix": mix,
+        "tier_backend_ms": {t: {b: round(v / mix[t][b], 3) for b, v in m.items()} for t, m in sojourn.items()},
     }
 
 

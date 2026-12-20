@@ -28,10 +28,11 @@ This roadmap outlines both the current research experimental program and the eng
 - [x] **Physical Latency Insensitivity:** Confirmed near-zero behavioral adaptation under physical latency stress ($\Delta_{\mathrm{latency}} \in [-1.5, 0.0]$ pp) across tested framings.
 - [x] **Denominator Reconciliation:** Documented that P1 deferrals represent $83.6\%$ ($92/110$) when the primary tool is flagged busy, and $46.0\%$ ($92/200$) across all cell decisions.
 
-### Phase 3: Closed-Loop Dynamics (Study B — In Progress)
+### Phase 3: Closed-Loop Dynamics (Study B — Exploratory Milestone Complete)
 - [x] **Protocol & Instrumentation (Amendments 1–5):** Established B1 (baseline), B2 (broadcast), and B3 (calibrated randomized marking) policies with moving-block and run-level estimators.
-- [ ] **Exploratory 9-Run Pilot Execution:** Measuring collective synchronization index $H$ (GO-2) and task utility $U$ (GO-3) across $N=3$ independent runs per condition.
-- [ ] **Run-Level Variance Estimation:** Quantifying empirical between-run variance $\hat{\sigma}^2_{\mathrm{run}}$ to parameterize Study C power sizing.
+- [x] **Exploratory Pilot Milestone (4 runs, 4,800 decisions):** Executed 1 × B1 and 3 × B2, then stopped after Rep 3 ([19 — Execution Audit](19-execution-audit.md) §6). GO-2 (synchronization index $H$) was **not evaluated** because the B1 null check failed ($N=1$ B1 run); GO-3 (utility / tail) **failed** (utility ratio $5.77$, but p99 $\approx 3.7$–$4.0$ s and $0.0\%$ SLO compliance in both arms).
+- [ ] **Remaining planned 9-run design:** Arm B3 and additional B1 replicates were not executed. Any change to the original design must be recorded as a numbered amendment to the frozen protocol.
+- [x] **Run-Level Variance Estimation (B2, $N=3$):** Empirical between-run variance $\hat{\sigma}^2_{\mathrm{run}}(U) = 0.00394$ extracted to parameterize Study C power sizing.
 
 ### Phase 4: Coupled Interaction Factorial (Study C — Pre-Registered)
 - [x] **Pre-Registration Frozen ([docs/20-study-c-protocol.md](20-study-c-protocol.md)):** $3 \times 2$ factorial crossing controllers (Static $c=4$, Adaptive Limiter, QPC) with feedback (No Signal, Calibrated Marking).

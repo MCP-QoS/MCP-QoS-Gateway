@@ -16,7 +16,7 @@ PROXY_PORT="${PROXY_PORT:-8010}"
 TARGET="http://127.0.0.1:$PROXY_PORT/mcp"
 C="${E15_GROUND_TRUTH:-6}"; export E15_GROUND_TRUTH="$C"
 REPS="${REPS:-5}"
-DEST="results/reps/e15"; mkdir -p "$DEST"
+DEST="results/e15/reps"; mkdir -p "$DEST"
 
 API=""; SRV=""; PROXY=""
 cleanup() { kill "$PROXY" "$SRV" "$API" 2>/dev/null || true; }
@@ -30,7 +30,7 @@ start_stack() {  # fresh stub at the HIDDEN concurrency C + server + proxy
   API_STUB_URL=http://127.0.0.1:8002/call $PY -m uvicorn mcp_servers.reference_server:app \
       --host 127.0.0.1 --port 8001 >/tmp/mcpqos_srv.log 2>&1 &
   SRV=$!
-  QOS_ENABLED=1 MCP_TRACE_PATH="results/trace_e15.jsonl" \
+  QOS_ENABLED=1 MCP_TRACE_PATH="results/e15/trace_e15.jsonl" \
       $PY -m uvicorn dataplane.proxy:app --host 127.0.0.1 --port "$PROXY_PORT" \
       >/tmp/mcpqos_proxy.log 2>&1 &
   PROXY=$!
@@ -46,14 +46,14 @@ start_stack() {  # fresh stub at the HIDDEN concurrency C + server + proxy
 for k in $(seq 0 $((REPS - 1))); do
   echo ""; echo "########## E15 rep $((k + 1))/$REPS  (hidden C=$C) ##########"
   start_stack
-  rm -f results/qpc_log_e15.jsonl
+  rm -f results/e15/qpc_log_e15.jsonl
   $PY -m experiments.e15_api_blind --blind --target "$TARGET" || { echo "blind FAILED"; continue; }
   $PY -m experiments.e15_api_blind --sweep --target "$TARGET" || echo "sweep FAILED (continuing)"
   $PY -m experiments.e15_api_blind --report
   d="$DEST/rep$k"; mkdir -p "$d"
-  cp -f results/e15_api_blind.meta.json results/e15_knee.csv results/qpc_log_e15.jsonl "$d/" 2>/dev/null || true
+  cp -f results/e15/e15_api_blind.meta.json results/e15/e15_knee.csv results/e15/qpc_log_e15.jsonl "$d/" 2>/dev/null || true
   sleep 2
 done
 
-$PY -m experiments.agg_e15 --root "$DEST" --out paper/tables/reps_e15.md 2>/dev/null || \
+$PY -m experiments.agg_e15 --root "$DEST" --out results/tables/reps_e15.md 2>/dev/null || \
   echo "(aggregator not present yet — run: python -m experiments.agg_e15)"

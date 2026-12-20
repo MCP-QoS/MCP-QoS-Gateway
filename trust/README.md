@@ -19,7 +19,7 @@ Modules:
   always with a reasons list.
 - `registry.py` — tool-definition **pinning** ("rug pull" detection): SHA-256 the
   trust-relevant fields of each tool on first sight, flag any later silent change. Pins
-  persist to `TRUST_PIN_PATH` (default `results/trust_pins.json`).
+  persist to `TRUST_PIN_PATH` (default `results/trust/trust_pins.json`).
 - `scorecard.py` — aggregate findings into an **A–F grade** for a whole server (SSL-Labs
   style), adding server-level checks: transport hygiene (plaintext remote http://) and
   annotation honesty (a `delete_*` tool declaring `readOnlyHint: true`).

@@ -71,7 +71,7 @@ make test
 
 #### Issue C: Controller decision loop oscillates
 * **Symptom**: The controller changes admission caps or scheduler weights back and forth every interval, causing transient queue spikes.
-* **Diagnostic**: Review the log file (default: `results/qpc_log.jsonl`) to check if the objective improvement gain margin between intervals is tiny.
+* **Diagnostic**: Review the log file (default: `results/scratch/qpc_log.jsonl`) to check if the objective improvement gain margin between intervals is tiny.
 * **Resolution**:
   * Increase the hysteresis threshold $\epsilon$ to ignore minor objective variances:
     ```bash

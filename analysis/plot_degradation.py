@@ -15,6 +15,8 @@ import glob
 import os
 import re
 
+from analysis.result_paths import result_path
+
 
 def _percentile(values, q):
     if not values:
@@ -31,7 +33,7 @@ def main() -> None:
     args = p.parse_args()
 
     rows = []
-    for path in sorted(glob.glob(os.path.join(args.results, args.glob))):
+    for path in sorted(glob.glob(result_path(args.results, args.glob))):
         m = re.search(r"n(\d+)", os.path.basename(path))
         n = int(m.group(1)) if m else -1
         lat = []
@@ -52,9 +54,9 @@ def main() -> None:
             plt.plot(ns, [r[i] for r in rows], marker="o", label=label)
         plt.xlabel("concurrent agents (N)"); plt.ylabel("latency (ms)")
         plt.legend(); plt.title("MCP degradation under concurrency (E1/F1)")
-        os.makedirs("paper/figures", exist_ok=True)
-        plt.savefig("paper/figures/f1_degradation.png", dpi=150, bbox_inches="tight")
-        print("wrote paper/figures/f1_degradation.png")
+        os.makedirs("results/figures", exist_ok=True)
+        plt.savefig("results/figures/f1_degradation.png", dpi=150, bbox_inches="tight")
+        print("wrote results/figures/f1_degradation.png")
     except ImportError:
         print("(matplotlib not installed — table only)")
 

@@ -24,4 +24,4 @@ make paper                    # regenerate figures + stats from results/
 
 Methodology (warm-up exclusion, non-parametric statistics, multi-rep CIs) is documented in
 [`docs/07-experiments-and-gates.md`](../docs/07-experiments-and-gates.md). Aggregated across-run
-tables are written to `paper/tables/reps_*.md`.
+tables are written to `results/tables/reps_*.md`.

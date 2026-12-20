@@ -105,9 +105,9 @@ The project's governing rule: **everything the paper cites is regenerated from s
 screenshots, no hand-typed numbers.** Concretely:
 
 - Every experiment writes CSV + `.meta.json` to `results/` (gitignored).
-- `make paper` rebuilds **all** figures (`paper/figures/*.{pdf,png}`) and the statistics table
-  (`paper/tables/evaluation.md`) from those CSVs. `make figures` / `make stats` are the sub-steps.
-- The controller writes a per-interval decision log (`results/qpc_log_<regime>.jsonl`) that
+- `make paper` rebuilds **all** figures (`results/figures/*.{pdf,png}`) and the statistics table
+  (`results/tables/evaluation.md`) from those CSVs. `make figures` / `make stats` are the sub-steps.
+- The controller writes a per-interval decision log (`results/e07/qpc_log_<regime>.jsonl`) that
   explains every placement move — the audit trail behind the shift timeline.
 
 ⚠️ **Do not regress the warmup filter.** `analysis/figures.py` and `analysis/report.py` both

@@ -1,9 +1,9 @@
 """Aggregate E15 (blind capacity ID on the rate-limited API) across repeated runs.
 
-Reads results/reps/e15/rep*/e15_api_blind.meta.json and reports mean +/- Student-t 95% CI of
+Reads results/e15/reps/rep*/e15_api_blind.meta.json and reports mean +/- Student-t 95% CI of
 the blind identified cap, the swept ground-truth knee, and the interactive p99 / compliance.
 
-    python -m experiments.agg_e15 --root results/reps/e15 --out paper/tables/reps_e15.md
+    python -m experiments.agg_e15 --root results/e15/reps --out results/tables/reps_e15.md
 """
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ def _fmt(xs, pct=False, d=1):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default="results/reps/e15")
-    ap.add_argument("--out", default="paper/tables/reps_e15.md")
+    ap.add_argument("--root", default="results/e15/reps")
+    ap.add_argument("--out", default="results/tables/reps_e15.md")
     a = ap.parse_args()
     reps = []
     for d in sorted(glob.glob(os.path.join(a.root, "rep*"))):

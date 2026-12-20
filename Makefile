@@ -5,18 +5,18 @@ PY := python3
 VENV := .venv
 BIN := $(VENV)/bin
 
-.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 e11 e12 e13 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper novelty handbook latex test
+.PHONY: venv server proxy load smoke e1 e6 e7 e8 e9 e11 e12 e13 sim lab lab-web lab-build pg pg-down pg-local pg-local-down api clean figures stats paper novelty handbook test
 
 # ---- Paper artifacts (regenerate figures + stats tables from saved results/) --------
-# figures -> paper/figures/*.{pdf,png} ; stats -> paper/tables/evaluation.md
+# figures -> results/figures/*.{pdf,png} ; stats -> results/tables/evaluation.md
 figures:
-	$(BIN)/python -m analysis.figures --results results --out paper/figures
+	$(BIN)/python -m analysis.figures --results results --out results/figures
 
 stats:
-	$(BIN)/python -m analysis.report --results results --out paper/tables/evaluation.md
+	$(BIN)/python -m analysis.report --results results --out results/tables/evaluation.md
 
 paper: figures stats
-	@echo "Paper artifacts rebuilt: paper/figures/ + paper/tables/evaluation.md"
+	@echo "Paper artifacts rebuilt: results/figures/ + results/tables/evaluation.md"
 
 # ---- Multi-rep across-run tables (P8 / Gate G7) ----
 stats-all:
@@ -24,18 +24,13 @@ stats-all:
 	.venv/bin/python -m experiments.repeat --exp e9  --aggregate-only
 	.venv/bin/python -m experiments.repeat --exp e12 --aggregate-only
 	.venv/bin/python -m experiments.repeat --exp e15 --aggregate-only
-	@echo "All across-rep tables written to paper/tables/reps_*.md"
+	@echo "All across-rep tables written to results/tables/reps_*.md"
 
 # ---- Novelty sweep (reproducible arXiv related-work re-run before submission) ----
-# Replays the frozen query set from scripts/arxiv_sweep.py -> results/arxiv_sweep.csv.
+# Replays the frozen query set from scripts/arxiv_sweep.py -> results/literature/arxiv_sweep.csv.
 novelty:
 	.venv/bin/python scripts/arxiv_sweep.py
-	@echo "Novelty sweep written to results/arxiv_sweep.csv — see docs/16-novelty-audit.md"
-
-# ---- LaTeX paper (compile main.tex with tectonic, two passes for cross-references) ----
-latex: paper
-	cd paper/tex && tectonic main.tex && tectonic main.tex
-	@echo "Paper compiled: paper/tex/main.pdf"
+	@echo "Novelty sweep written to results/literature/arxiv_sweep.csv — see docs/16-novelty-audit.md"
 
 # ---- Unit tests ----
 test:
@@ -167,7 +162,7 @@ TIER ?= interactive
 CALLS ?= 5
 load:
 	$(BIN)/python -m load_generator.runner --n $(N) --calls $(CALLS) --tier $(TIER) \
-		--target http://127.0.0.1:8000/mcp --out results/load_n$(N)_$(TIER).csv
+		--target http://127.0.0.1:8000/mcp --out results/scratch/load_n$(N)_$(TIER).csv
 
 # Gate G0: bring up server+proxy, push one round-trip, verify trace, tear down.
 smoke:
@@ -177,9 +172,10 @@ smoke:
 e1:
 	@for n in 1 5 10 25 50; do \
 		$(BIN)/python -m load_generator.runner --n $$n --calls 10 --tier interactive \
-			--target http://127.0.0.1:8000/mcp --out results/e1_n$$n.csv ; \
+			--target http://127.0.0.1:8000/mcp --out results/e01/e1_n$$n.csv ; \
 	done
 	$(BIN)/python -m analysis.plot_degradation --results results --glob "e1_n*.csv"
 
 clean:
-	rm -rf $(VENV) results paper/figures/*.png __pycache__ */__pycache__
+	# results/ holds measured data and is never removed here
+	rm -rf $(VENV) results/scratch __pycache__ */__pycache__

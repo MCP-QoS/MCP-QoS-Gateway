@@ -175,7 +175,7 @@ call whose delay is modeled as extra dwell.
 
 ```bash
 python -m control.qpc_controller --proxy http://127.0.0.1:8010 --interval 1.0 \
-    --window 2.0 --epsilon 0.05 --dwell 3 --budget-cap 32 --log results/qpc_log.jsonl
+    --window 2.0 --epsilon 0.05 --dwell 3 --budget-cap 32 --log results/scratch/qpc_log.jsonl
 ```
 
 It writes one JSON line per interval to `--log` (the proposal, chosen config, estimates, probe

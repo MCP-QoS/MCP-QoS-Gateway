@@ -8,7 +8,7 @@ characterization driver; mixed-tier runs and the cross-layer harness come in Pha
 
 Examples:
     python -m load_generator.runner --n 1 --calls 5 --target http://127.0.0.1:8000/mcp
-    python -m load_generator.runner --n 20 --tier interactive --target http://127.0.0.1:8000/mcp --out results/e1_n20.csv
+    python -m load_generator.runner --n 20 --tier interactive --target http://127.0.0.1:8000/mcp --out results/e01/e1_n20.csv
 """
 from __future__ import annotations
 

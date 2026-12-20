@@ -27,7 +27,7 @@ against primary sources on **2026-08-08** (live sweeps + the reproducibility scr
 | Date(s) | 2026-08-08 (all live sweeps) |
 | Windows searched | arXiv: 2024-01-01 → 2026-08-08; products/patents/GitHub: as-of-date |
 | Databases | arXiv API (scripted), Semantic Scholar Graph API, Google/DDG web, Google Patents/Patsnap (via web), GitHub (web), vendor docs |
-| Reproducibility | `scripts/arxiv_sweep.py` replays the arXiv query set → `results/arxiv_sweep.csv` (224 unique hits on record after this pass; the run itself returned 197 fresh + prior hits, **merge-on-rerun**, never clobbers) |
+| Reproducibility | `scripts/arxiv_sweep.py` replays the arXiv query set → `results/literature/arxiv_sweep.csv` (224 unique hits on record after this pass; the run itself returned 197 fresh + prior hits, **merge-on-rerun**, never clobbers) |
 | Baseline doc | `docs/14-related-work.md`; paper §7.4 (`main.tex` ~line 1860) |
 
 ## 2. Search scope & queries (Level 1)
@@ -405,3 +405,37 @@ placement fails where identification succeeds.
    `docs/14`).
 5. Record domain-expert consultations (§11). (Red-team run **done 2026-08-08**, §12 — hostile
    verdict: no invalidating hit; three overreaches trimmed, five citations required.)
+
+## 15. Addendum (2026-10-28): database MPL-tuning literature
+
+Added for the E16 pre-registration ([21](21-model-based-tier-aware-identification-pilot.md) §11, §14).
+**Depth of reading, stated honestly:** the ICDE 2006 paper was read through its abstract, introduction,
+organisation and the controller section (§4.3). The two VLDB papers are scanned PDFs read from an OCR text
+layer: for each I read the abstract, introduction, related-work section, the description of the control
+mechanism, and the conclusion/summary. I did **not** read their experimental sections or appendices line by
+line, and OCR errors (garbled names and symbols) mean a few citation keys below are uncertain. A full read
+of all three papers remains advisable before submission.
+
+| Paper | What it does | Relevance to MCP-QoS |
+|---|---|---|
+| Schroeder, Harchol-Balter, Iyengar, Nahum, Wierman, *How to determine a good multi-programming level for external scheduling*, ICDE 2006 | Studies external scheduling: a limit on the number of transactions inside the DBMS (the MPL) with the rest held in an external queue the application can order. Asks **how low an MPL can be chosen without hurting throughput**. Develops a feedback controller augmented by queueing-theoretic models that supplies good starting values; reports convergence in under 10 iterations; targets the minimum MPL that limits throughput loss to 5%. Shows external prioritisation of transactions can be nearly as effective as internal prioritisation when the MPL is set appropriately. | **Closest ancestor of the whole external-queue-plus-cap idea and of E16's H1.** "Find the lowest cap with near-optimal throughput, using feedback plus a queueing model, in front of an opaque backend, with prioritisation in the external queue" is already in this paper. It also contains a citable operational definition of the knee (minimum MPL within 5% throughput loss). |
+| Moenkeberg & Weikum, *Performance evaluation of an adaptive and robust load control method for the avoidance of data-contention thrashing*, VLDB 1992 | Self-tuning load control: monitors a data-contention metric (the conflict ratio, with a workload-independent critical value of 1.3) and suspends admission of new transactions or cancels blocked ones when it is exceeded. Its comparison table also describes a **throughput-feedback method** from earlier work (cited in the OCR text as [HW91], apparently Heiss & Wagner; verify): it measures throughput over fixed intervals and raises the degree of multiprogramming when throughput rose and lowers it when it fell, with the step sized from the gradient of the observed throughput curve. The paper notes this method's sensitivity to the choice of measurement interval. | Precedent for adaptive concurrency limiting without manual tuning, and — through the throughput-feedback method it cites — for **throughput-gradient tracking of the knee**, which is the nearest ancestor of a reactive throughput-based baseline. Different signal for the paper's own method (lock conflicts); no tiers. |
+| Brown, Mehta, Carey, Livny, *Towards automated performance tuning for complex workloads*, VLDB 1994 | "M&M": a feedback-based algorithm that sets the MPL and memory allocation for each workload class independently to meet per-class response-time goals. Per-class control intervals are defined by a number of completions (a balance between statistical significance and responsiveness), decisions use exponentially weighted averages, MPL is adjusted by heuristics, non-integral MPL limits and MPL reductions are supported, and an admission delay is used. Evaluated by simulation: response times within a few percent of goals for mixed workloads, with one goal set violated by more than 5%. Its related-work section says very few goal-oriented resource managers existed and names IBM MVS's resource manager as a commercial example. | Precedent for **per-class, goal-driven adaptive MPL with feedback and smoothing**. This weakens any claim that class- or SLO-aware adaptive concurrency control is new in itself. |
+
+**Consequences for the paper's claims**
+1. Do not describe finding "the lowest cap that preserves throughput" as new. State that the MCP-QoS
+   formulation follows the ICDE 2006 line and differs by (a) the MCP tool-call boundary and
+   payload-derived tiers, (b) the specific probe and re-probe-after-shift procedure, (c) agent-traffic
+   evaluation including capacity shifts and interactive-tail protection.
+2. Cite all three papers in the manuscript's related work (the ICDE 2006 entry exists; add the two VLDB
+   papers) and correct the ICDE 2006 author list in `refs.bib` (five authors, including Wierman).
+3. The ICDE controller is a natural **additional baseline** for E16: a feedback controller that targets
+   the minimum cap within 5% of peak throughput. It is not in the frozen E16 protocol; adding it would
+   require a numbered, dated amendment to `docs/21` before any E16 data is collected.
+4. The 1992 paper's throughput-feedback method (hill-climb on the throughput gradient) is a second missing
+   reactive baseline, and a closer one to the "throughput knee" framing than the latency-gradient limiters
+   (Gradient2, AIMD) now in E16. Whether to add it is the author's decision (see `docs/21b`).
+5. The honest positioning is therefore: online, feedback-driven, class-aware concurrency limiting in front of
+   an opaque shared resource has a 30-year database lineage. What E16 can still contribute is evidence, in the
+   MCP tool-serving setting, about how a *model-fit-plus-uncertainty* identifier compares with bisection and
+   with reactive controllers, and what tier-protected probing costs.

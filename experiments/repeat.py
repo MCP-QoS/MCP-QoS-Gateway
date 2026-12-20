@@ -3,7 +3,7 @@ Multi-rep experiment runner — the statistical-rigor layer for the paper (P8 / 
 
 Systems-paper reviewers want variance, not a single lucky run. This wraps the proven
 full-stack gate scripts to run each experiment N times, snapshots every rep's outputs
-under results/reps/<exp>/rep<k>/, and then aggregates the headline metrics across reps
+under results/e<NN>/reps/rep<k>/, and then aggregates the headline metrics across reps
 into mean ± Student-t 95% CI tables for the paper.
 
 Supported experiments:
@@ -35,6 +35,8 @@ import shutil
 import subprocess
 
 
+from analysis import result_paths
+from analysis.result_paths import result_path
 from analysis.stats import mean_t_ci
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -73,11 +75,11 @@ def _snapshot(spec: dict, dest: str) -> int:
     """Copy this rep's result files (csv + meta.json + traces) into dest/. Returns count."""
     os.makedirs(dest, exist_ok=True)
     n = 0
-    patterns = [f"results/{spec['result_glob']}.csv", f"results/{spec['result_glob']}.meta.json"]
+    patterns = [f"{spec['result_glob']}.csv", f"{spec['result_glob']}.meta.json"]
     for extra in spec.get("also_snapshot", []):
-        patterns.append(f"results/{extra}")
+        patterns.append(extra)
     for pat in patterns:
-        for src in glob.glob(os.path.join(ROOT, pat)):
+        for src in glob.glob(result_path(os.path.join(ROOT, "results"), pat)):
             shutil.copy2(src, os.path.join(dest, os.path.basename(src)))
             n += 1
     return n
@@ -154,7 +156,7 @@ def _key(meta: dict, fname: str) -> str:
 
 
 def aggregate(exp: str, out_root: str, out_md: str) -> None:
-    reps_dir = os.path.join(ROOT, out_root, exp)
+    reps_dir = result_paths.reps_dir(os.path.join(ROOT, out_root), int(exp[1:]))
     rep_dirs = sorted(glob.glob(os.path.join(reps_dir, "rep*")))
     if not rep_dirs:
         print(f"no reps found under {reps_dir} — run without --aggregate-only first"); return
@@ -202,13 +204,13 @@ def main() -> None:
     ap.add_argument("--exp", choices=list(EXP), required=True)
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--out-root", default="results/reps")
+    ap.add_argument("--out-root", default="results", help="reps go to <out-root>/e<NN>/reps")
     ap.add_argument("--aggregate-only", action="store_true", help="skip runs; aggregate existing reps")
     args = ap.parse_args()
 
     if not args.aggregate_only:
         run(args.exp, args.reps, args.seed, args.out_root)
-    aggregate(args.exp, args.out_root, os.path.join("paper/tables", f"reps_{args.exp}.md"))
+    aggregate(args.exp, args.out_root, os.path.join("results/tables", f"reps_{args.exp}.md"))
 
 
 if __name__ == "__main__":

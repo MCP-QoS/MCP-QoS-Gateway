@@ -83,7 +83,7 @@ pipeline editor on React Flow where you:
   seed → a reproducible `ExperimentRecord`; Start/Pause/Stop/Replay. This is `lab/loadgen.py`
   driven from the UI (single-loop, lab-rate — Chapter 9's caveat applies: it's for the canvas, not
   measurement).
-- **Controller Inspector** — the explainability panel: it reads `results/qpc_lab.jsonl` and shows
+- **Controller Inspector** — the explainability panel: it reads `results/scratch/qpc_lab.jsonl` and shows
   *real* decision data — the trigger, the objective + expected gain, predicted-vs-observed p99
   against the SLO book, the probe state, and the applied deltas. **No invented numbers** — every
   field traces to a controller log line (Chapter 7's audit trail).

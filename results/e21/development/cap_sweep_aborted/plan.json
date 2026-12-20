@@ -1,0 +1,76 @@
+{
+ "out": "results/agent_trace/qos2_sweep",
+ "light": "results/agent_trace/trial2",
+ "heavy": "results/agent_trace/heavy1",
+ "fs_root": "/private/var/folders/yf/mq201hy93673ld9c1snvm9rr0000gn/T/tmp.imB1b4JUPe/files",
+ "bridge": "http://127.0.0.1:8021/mcp",
+ "warmup": 18,
+ "duration": 72.0,
+ "seed": 2106,
+ "smoke": false,
+ "resume": false,
+ "experiment": "e21",
+ "cells": "80:1:cap1_tiered,cap2_tiered,cap4_tiered,cap8_tiered,cap16_tiered,cap32_tiered;160:1:cap1_tiered,cap2_tiered,cap4_tiered,cap8_tiered,cap16_tiered,cap32_tiered",
+ "plan": [
+  [
+   0,
+   160,
+   "cap32_tiered"
+  ],
+  [
+   0,
+   160,
+   "cap2_tiered"
+  ],
+  [
+   0,
+   80,
+   "cap32_tiered"
+  ],
+  [
+   0,
+   80,
+   "cap2_tiered"
+  ],
+  [
+   0,
+   80,
+   "cap16_tiered"
+  ],
+  [
+   0,
+   80,
+   "cap1_tiered"
+  ],
+  [
+   0,
+   80,
+   "cap4_tiered"
+  ],
+  [
+   0,
+   80,
+   "cap8_tiered"
+  ],
+  [
+   0,
+   160,
+   "cap4_tiered"
+  ],
+  [
+   0,
+   160,
+   "cap8_tiered"
+  ],
+  [
+   0,
+   160,
+   "cap16_tiered"
+  ],
+  [
+   0,
+   160,
+   "cap1_tiered"
+  ]
+ ]
+}

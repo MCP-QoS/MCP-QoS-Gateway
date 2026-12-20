@@ -93,7 +93,7 @@ and prints p50/p95/p99. Good for single-tier degradation sweeps.
 
 ```bash
 python -m load_generator.runner --n 20 --tier interactive --calls 10 \
-    --target http://127.0.0.1:8000/mcp --out results/e1_n20.csv
+    --target http://127.0.0.1:8000/mcp --out results/e01/e1_n20.csv
 ```
 
 ### Multi-process runner — [`mp_runner.py`](../load_generator/mp_runner.py)

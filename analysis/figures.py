@@ -1,12 +1,12 @@
 """
-Publication figure generator for MCP-QoS — turns results/*.csv into paper/figures/*.{pdf,png}.
+Publication figure generator for MCP-QoS — turns results/*.csv into results/figures/*.{pdf,png}.
 
 Every figure is regenerated from saved measurement data (no hand-drawn numbers, no
 screenshots), so the paper's evidence is reproducible: `make figures` rebuilds them all.
 Percentile error bars are bootstrap 95% CIs (analysis/stats.py); policy comparisons carry
 Mann-Whitney significance where shown.
 
-    python -m analysis.figures                       # all figures → paper/figures/
+    python -m analysis.figures                       # all figures → results/figures/
     python -m analysis.figures --only f6_qpc_vs_static
 """
 from __future__ import annotations
@@ -23,6 +23,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from analysis.result_paths import reps_dir, result_path
 from analysis.stats import percentile_ci, mean_t_ci, mann_whitney, cliffs_delta, stars
 
 # ── House style (single-column paper figures) ───────────────────────────────────
@@ -133,8 +134,8 @@ def fig_decomposition(res: str, out: str):
     delay collects as backend-internal wait — inside the pool, where the proxy cannot act —
     while proxy handling is negligible; admission control keeps that internal queue short and
     moves the little remaining contention into the reorderable proxy scheduler."""
-    pairs = [("baseline", os.path.join(res, "trace_e7_cliff_baseline.jsonl")),
-             ("qpc", os.path.join(res, "trace_e7_cliff_qpc.jsonl"))]
+    pairs = [("baseline", result_path(res, "trace_e7_cliff_baseline.jsonl")),
+             ("qpc", result_path(res, "trace_e7_cliff_qpc.jsonl"))]
     cols = [(lbl, _decomp(p)) for lbl, p in pairs]
     cols = [(lbl, d) for lbl, d in cols if d]
     if len(cols) < 2:
@@ -167,7 +168,7 @@ def fig_sensitivity(res: str, out: str, true_pool: int = 10):
     from the real measured X(cap) curve of E12 (no controller constant is a knife-edge): for
     each theta the identified cap is the smallest cap sustaining >= theta of the plateau
     throughput. Shows the whole range stays at or below the true pool -- always SLO-safe."""
-    csv_p = os.path.join(res, "e12_knee.csv")
+    csv_p = result_path(res, "e12_knee.csv")
     if not os.path.exists(csv_p):
         print("  skip f_sensitivity (need e12_knee.csv)"); return
     rows = sorted((int(r["cap"]), float(r["x_rps"])) for r in csv.DictReader(open(csv_p)))
@@ -193,8 +194,8 @@ def fig_sensitivity(res: str, out: str, true_pool: int = 10):
 def fig_ablation(res: str, out: str):
     """F12 (RQ8) — mechanism ablation. Interactive tail latency as each mechanism is enabled
     in turn (No QoS -> opaque limiter -> WFQ only -> WFQ + admission), with SLO compliance
-    annotated and the interactive target marked. From results/e13_ablation.csv (a real run)."""
-    csv_p = os.path.join(res, "e13_ablation.csv")
+    annotated and the interactive target marked. From results/e13/e13_ablation.csv (a real run)."""
+    csv_p = result_path(res, "e13_ablation.csv")
     if not os.path.exists(csv_p):
         print("  skip f12_ablation (no e13_ablation.csv — run the ablation)"); return
     labels, mean, lo, hi, comp = [], [], [], [], []
@@ -235,9 +236,9 @@ def fig_ablation(res: str, out: str):
 def fig_model(res: str, out: str):
     """F3 (RQ2) — queueing model vs measurement. Plots measured mean response against the
     load-dependent MVA prediction over an agent sweep on the real bounded backend, with the
-    saturation knee N* marked. From results/e6_model.csv (a real `make e6` run)."""
-    csv_p = os.path.join(res, "e6_model.csv")
-    meta_p = os.path.join(res, "e6_model.meta.json")
+    saturation knee N* marked. From results/e06/e6_model.csv (a real `make e6` run)."""
+    csv_p = result_path(res, "e6_model.csv")
+    meta_p = result_path(res, "e6_model.meta.json")
     if not os.path.exists(csv_p):
         print("  skip f3_model (no e6_model.csv — run `make e6`)"); return
     ns, meas, pred = [], [], []
@@ -269,8 +270,8 @@ def fig_capacity_id(res: str, out: str, backend: str = "external_api"):
     """Online capacity identification and re-identification under a runtime shift. Plots the
     admission cap the QPC probe enforces over time (from the shift decision log): it descends
     from the budget cap and settles at the backend's effective concurrency, then re-identifies
-    after the capacity is cut mid-run. Drawn from results/qpc_log_shift.jsonl (real run)."""
-    path = os.path.join(res, "qpc_log_shift.jsonl")
+    after the capacity is cut mid-run. Drawn from results/e09/qpc_log_shift.jsonl (real run)."""
+    path = result_path(res, "qpc_log_shift.jsonl")
     if not os.path.exists(path):
         print("  skip f_capacity_id (need qpc_log_shift.jsonl)"); return
     ts, caps, phases, shifts = [], [], [], []
@@ -316,8 +317,8 @@ def fig_stability(res: str, out: str, backend: str = "postgres"):
     """D4: under a steady (unchanging) workload the controller settles once and holds --- no
     sustained oscillation. Plots the enforced admission cap over the whole run from a no-shift
     log: it descends from the budget cap, settles at the identified concurrency, and then holds
-    flat. From results/qpc_log_cliff.jsonl (the cliff-regime QPC run, real data)."""
-    path = os.path.join(res, "qpc_log_cliff.jsonl")
+    flat. From results/e07/qpc_log_cliff.jsonl (the cliff-regime QPC run, real data)."""
+    path = result_path(res, "qpc_log_cliff.jsonl")
     if not os.path.exists(path):
         print("  skip f_stability (need qpc_log_cliff.jsonl)"); return
     # The log accumulates across repetitions; split into single runs on time gaps and pick one
@@ -367,10 +368,10 @@ def fig_stability(res: str, out: str, backend: str = "postgres"):
 def fig_rq3(res: str, out: str):
     """RQ3: per-tier interactive-protective effect of payload-semantic QoS. Grouped bars of
     per-tier p99 (baseline vs QoS, log axis) with SLO markers and SLO-compliance annotated on
-    each bar. From results/e4_{baseline,qos}.meta.json (the E4 run; matches Table 4)."""
+    each bar. From results/e04/e4_{baseline,qos}.meta.json (the E4 run; matches Table 4)."""
     try:
-        b = json.load(open(os.path.join(res, "e4_baseline.meta.json")))["per_tier"]
-        q = json.load(open(os.path.join(res, "e4_qos.meta.json")))["per_tier"]
+        b = json.load(open(result_path(res, "e4_baseline.meta.json")))["per_tier"]
+        q = json.load(open(result_path(res, "e4_qos.meta.json")))["per_tier"]
     except (FileNotFoundError, KeyError):
         print("  skip f_rq3 (need e4_baseline/e4_qos meta)"); return
     tiers = ["interactive", "batch", "background"]
@@ -402,10 +403,10 @@ def fig_rq3(res: str, out: str):
 
 def fig_burst(res: str, out: str):
     """Bursty-load result: interactive p99 outside vs inside a background-flood window, without
-    QoS and with the controller. From results/e14_burst_{baseline,qpc}.json (real run)."""
+    QoS and with the controller. From results/e14/e14_burst_{baseline,qpc}.json (real run)."""
     try:
-        base = json.load(open(os.path.join(res, "e14_burst_baseline.json")))
-        qpc = json.load(open(os.path.join(res, "e14_burst_qpc.json")))
+        base = json.load(open(result_path(res, "e14_burst_baseline.json")))
+        qpc = json.load(open(result_path(res, "e14_burst_qpc.json")))
     except FileNotFoundError:
         print("  skip f_burst (need e14_burst_{baseline,qpc}.json)"); return
     _style()
@@ -435,14 +436,14 @@ def fig_latency_box(res: str, out: str, regime: str = "mismatch", warmup: float 
     """Distribution view (BurstGPT-style boxplots): interactive per-call latency across policies
     in one regime, post-warm-up. Boxes show median/IQR/whiskers --- the full spread a single p99
     hides: the baseline's heavy, wide distribution collapses to a tight low band under the
-    controller. From the E7 per-call traces (results/e7_{regime}_{policy}.csv)."""
+    controller. From the E7 per-call traces (results/e07/e7_{regime}_{policy}.csv)."""
     order = [("baseline", "Baseline"), ("static8", "Static $c{=}8$"), ("static4", "Static $c{=}4$"),
              ("adaptive", "Adaptive"), ("qpc", "MCP-QoS")]
     cmap = {"baseline": C["baseline"], "static8": C["static8"], "static4": C["static4"],
             "adaptive": C["batch"], "qpc": C["qpc"]}
     data, labels, colors = [], [], []
     for key, lab in order:
-        p = os.path.join(res, f"e7_{regime}_{key}.csv")
+        p = result_path(res, f"e7_{regime}_{key}.csv")
         if not os.path.exists(p):
             continue
         lat = [float(r["latency_ms"]) for r in csv.DictReader(open(p))
@@ -471,8 +472,8 @@ def fig_latency_box(res: str, out: str, regime: str = "mismatch", warmup: float 
 def fig_scale_heatmap(res: str, out: str):
     """SLO-compliance heatmap (BurstGPT-style) over agent population x {policy, tier} from the
     calibrated twin: baseline interactive compliance collapses as the population scales while
-    enforcement holds it near 1.0 --- a 2D view of the scale study (results/sim_scale_*.csv)."""
-    bp = os.path.join(res, "sim_scale_base.csv"); qp = os.path.join(res, "sim_scale_qos.csv")
+    enforcement holds it near 1.0 --- a 2D view of the scale study (results/simulation/sim_scale_*.csv)."""
+    bp = result_path(res, "sim_scale_base.csv"); qp = result_path(res, "sim_scale_qos.csv")
     if not (os.path.exists(bp) and os.path.exists(qp)):
         print("  skip f_scale_heatmap (need sim_scale_{base,qos}.csv)"); return
     b = list(csv.DictReader(open(bp))); q = list(csv.DictReader(open(qp)))
@@ -502,7 +503,7 @@ def fig_scale_heatmap(res: str, out: str):
 def fig_degradation(res: str, out: str):
     """F1 — the latency cliff: p50/p95/p99 vs concurrent agents on a bounded backend."""
     rows = []
-    for path in sorted(glob.glob(os.path.join(res, "e1pg_n*.csv"))):
+    for path in sorted(glob.glob(result_path(res, "e1pg_n*.csv"))):
         m = re.search(r"n(\d+)", os.path.basename(path))
         if not m:
             continue
@@ -551,7 +552,7 @@ def fig_degradation(res: str, out: str):
 
 def fig_latency_cdf(res: str, out: str):
     """F2 — interactive-tier latency CDF, baseline vs QoS: QoS pulls the tail under SLO."""
-    b, q = os.path.join(res, "e4_baseline.csv"), os.path.join(res, "e4_qos.csv")
+    b, q = result_path(res, "e4_baseline.csv"), result_path(res, "e4_qos.csv")
     if not _exists(b, q):
         print("  skip f2_latency_cdf (need e4_baseline/qos.csv)"); return
     rb, rq = _requests(b), _requests(q)
@@ -574,10 +575,10 @@ def fig_latency_cdf(res: str, out: str):
 
 
 def _e7_rep_p99s(res: str, regimes: list[str], policies: list[str]) -> dict:
-    """Per-rep interactive p99 from results/reps/e7/rep*/ metas — the same post-warmup
-    scalar experiments.repeat aggregates into paper/tables/reps_e7.md. {} when no reps."""
+    """Per-rep interactive p99 from results/e07/reps/rep*/ metas — the same post-warmup
+    scalar experiments.repeat aggregates into results/tables/reps_e7.md. {} when no reps."""
     out: dict = {}
-    for rd in sorted(glob.glob(os.path.join(res, "reps", "e7", "rep*"))):
+    for rd in sorted(glob.glob(os.path.join(reps_dir(res, 7), "rep*"))):
         for rg in regimes:
             for pol in policies:
                 mp = os.path.join(rd, f"e7_{rg}_{pol}.meta.json")
@@ -592,8 +593,8 @@ def _e7_rep_p99s(res: str, regimes: list[str], policies: list[str]) -> dict:
 def fig_qpc_vs_static(res: str, out: str):
     """F6 (headline) — interactive p99 per policy across two backend regimes, vs the SLO.
 
-    Preferred source: the multi-rep runs (results/reps/e7) — bar = mean of the per-rep p99,
-    error bar = Student-t 95% CI over reps, matching paper/tables/reps_e7.md. Falls back to
+    Preferred source: the multi-rep runs (results/e07/reps) — bar = mean of the per-rep p99,
+    error bar = Student-t 95% CI over reps, matching results/tables/reps_e7.md. Falls back to
     the single top-level run (bootstrap CI on its p99) when no reps exist. Either way it uses
     the measured (post-warmup) window, exactly like the G4 gate — otherwise the adaptive
     controller's initial capacity-probing transient inflates its p99.
@@ -607,7 +608,7 @@ def fig_qpc_vs_static(res: str, out: str):
     have = {rg: {} for rg in regimes}
     for rg in regimes:
         for pol in policies:
-            path = os.path.join(res, f"e7_{rg}_{pol}.csv")
+            path = result_path(res, f"e7_{rg}_{pol}.csv")
             if not os.path.exists(path):
                 continue
             r = _requests(path).get("interactive")
@@ -668,7 +669,7 @@ def _fig_qpc_vs_static_reps(reps: dict, regimes: list[str], policies: list[str],
 
 def fig_shift_timeline(res: str, out: str):
     """F7 — interactive p99 over time under a mid-run capacity shift: QPC re-adapts, static doesn't."""
-    sp, qp = os.path.join(res, "e9_static.csv"), os.path.join(res, "e9_qpc.csv")
+    sp, qp = result_path(res, "e9_static.csv"), result_path(res, "e9_qpc.csv")
     if not _exists(sp, qp):
         print("  skip f7_shift_timeline (need e9_static/qpc.csv)"); return
     fig, ax = plt.subplots(figsize=(4.6, 2.7))
@@ -699,7 +700,7 @@ def fig_shift_timeline(res: str, out: str):
 
 def fig_sim_scale(res: str, out: str):
     """F8/F9 — simulator scale sweep: p99 and SLO compliance vs load, baseline vs QoS."""
-    b, q = os.path.join(res, "sim_scale_base.csv"), os.path.join(res, "sim_scale_qos.csv")
+    b, q = result_path(res, "sim_scale_base.csv"), result_path(res, "sim_scale_qos.csv")
     if not _exists(b, q):
         print("  skip f8_sim_scale (need sim_scale_*.csv)"); return
     sb, sq = _sim(b), _sim(q)
@@ -719,7 +720,7 @@ def fig_sim_scale(res: str, out: str):
 
 def fig_utilization(res: str, out: str):
     """Backend utilisation vs load — shows the saturation point that drives the cliff."""
-    b, q = os.path.join(res, "sim_scale_base.csv"), os.path.join(res, "sim_scale_qos.csv")
+    b, q = result_path(res, "sim_scale_base.csv"), result_path(res, "sim_scale_qos.csv")
     if not _exists(b, q):
         print("  skip f9_utilization (need sim_scale_*.csv)"); return
     sb, sq = _sim(b), _sim(q)
@@ -743,7 +744,7 @@ def fig_real_mcp(res: str, out: str):
     col = {"baseline": C["baseline"], "qos": C["qpc"], "qpc": C["batch"]}
     have = {}
     for pol in policies:
-        path = os.path.join(res, f"e11_{pol}.csv")
+        path = result_path(res, f"e11_{pol}.csv")
         if not os.path.exists(path):
             continue
         r = _requests(path).get("interactive")
@@ -778,8 +779,8 @@ def fig_blind_id(res: str, out: str):
     An independent fine-grained admission-cap sweep gives the throughput knee X(cap) = the
     real backend concurrency; the QPC probe's blind capacity_est (budget=32, pool never
     configured) is marked on the same axis. Skips if the E12 run hasn't been done."""
-    meta_p = os.path.join(res, "e12_blind_id.meta.json")
-    csv_p = os.path.join(res, "e12_knee.csv")
+    meta_p = result_path(res, "e12_blind_id.meta.json")
+    csv_p = result_path(res, "e12_knee.csv")
     if not (os.path.exists(meta_p) and os.path.exists(csv_p)):
         print("  skip f11_blind_id (no E12 data — run `make e12`)")
         return
@@ -842,7 +843,7 @@ ALL = {
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate MCP-QoS publication figures")
     ap.add_argument("--results", default="results")
-    ap.add_argument("--out", default="paper/figures")
+    ap.add_argument("--out", default="results/figures")
     ap.add_argument("--only", default=None, help="generate a single figure by name")
     args = ap.parse_args()
 

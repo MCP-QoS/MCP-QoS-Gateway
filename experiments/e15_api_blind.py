@@ -11,7 +11,7 @@ Two independent measurements (mirroring E12), on the `external_api` backend:
 
   * blind probe (control/qpc_controller): starts wide-open (budget cap 32), descends the
     external_api admission cap while saturated, and settles at the smallest lossless cap ->
-    results/qpc_log_e15.jsonl. That settled cap is the BLIND identification.
+    results/e15/qpc_log_e15.jsonl. That settled cap is the BLIND identification.
   * sweep (--sweep): drive a saturating slow_api load and, for a fine grid of external_api
     admission caps, measure backend throughput X(cap) from /control/state; the KNEE of X(cap)
     is the true effective concurrency, independent of what the controller found.
@@ -44,9 +44,9 @@ BUDGET_CAP = 32
 INT_SLO_MS = 300.0        # slow_api ~ 80-100 ms; 300 ms = "not swamped by contention"
 INT_TARGET = 0.99
 WEIGHTS = {"interactive": 8, "batch": 5, "background": 1}
-CSV = "results/e15_knee.csv"
-META = "results/e15_api_blind.meta.json"
-QPC_LOG = "results/qpc_log_e15.jsonl"
+CSV = "results/e15/e15_knee.csv"
+META = "results/e15/e15_api_blind.meta.json"
+QPC_LOG = "results/e15/qpc_log_e15.jsonl"
 
 
 # ---- blind probe pass: closed-loop slow_api load while the QPC probes external_api ----
@@ -126,7 +126,7 @@ def run_blind(args) -> None:
             "interactive_p99": round(_percentile(lat, 99), 1) if lat else None,
             "interactive_compliance": round(comp, 4),
             "interactive_slo_ms": INT_SLO_MS, "agents": len(plan)}
-    os.makedirs("results", exist_ok=True)
+    os.makedirs("results/e15", exist_ok=True)
     json.dump(meta, open(META, "w"), indent=2)
     print(f"\n=== E15 blind (API backend) ===")
     print(f"  true concurrency (hidden):     C = {GROUND_TRUTH_C}")
@@ -181,7 +181,7 @@ def run_sweep(args) -> None:
     caps = [int(c) for c in args.caps.split(",")]
     print(f"E15 sweep — external_api admission cap over {caps} (true C={GROUND_TRUTH_C})")
     rows = asyncio.run(_sweep(args.target, caps, args.agents, args.warm, args.dwell, args.samples))
-    os.makedirs("results", exist_ok=True)
+    os.makedirs("results/e15", exist_ok=True)
     with open(CSV, "w") as fh:
         fh.write("cap,x_rps\n")
         for cap, x in rows:
@@ -196,7 +196,7 @@ def run_sweep(args) -> None:
 
 def report() -> None:
     if not os.path.exists(META):
-        print("no results/e15_api_blind.meta.json — run --blind first"); return
+        print("no results/e15/e15_api_blind.meta.json — run --blind first"); return
     m = json.load(open(META))
     ident = m.get("blind_identified_cap"); knee = m.get("swept_knee")
     print("\n=== E15 — blind capacity identification on a RATE-LIMITED API ===")

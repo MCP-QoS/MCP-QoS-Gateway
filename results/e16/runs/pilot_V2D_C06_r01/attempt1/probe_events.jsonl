@@ -1,0 +1,1 @@
+{"t": 1793174761.064148, "event": "settle", "variant": "v2d", "cap": 6, "fallback": false, "info": {"levels": [4, 5, 6, 8, 10, 14, 18, 24, 32], "direction": "down", "ok": true, "k": 6.25, "r2": 0.9721262908212835, "n_levels": 9, "q25": 6.25, "lo": 6.25, "hi": 6.5, "cap": 6}}

@@ -45,7 +45,7 @@ the *per-run summary statistics*.
 
 That is exactly what `experiments/repeat.py` does ([Chapter 9](09-methodology.md)): it wraps the
 gate scripts, **randomizes policy order per rep** (killing residual order effects), snapshots each
-rep under `results/reps/…`, and aggregates to **mean ± Student-t 95% CI** over reps. The *run*
+rep under `results/e<NN>/reps/`, and aggregates to **mean ± Student-t 95% CI** over reps. The *run*
 phase needs the testbed (Postgres + free ports); the *aggregate* phase runs anywhere. **This is
 the one substantive piece of G7 that remains**: run 5–10 reps and report across-run CIs. The
 statistics primitives, the runner, and the report generator all exist — only the compute-time on

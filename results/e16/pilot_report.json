@@ -1,0 +1,23 @@
+{
+ "excluded": [],
+ "fallback_rate_V2D": 0.0,
+ "n_rule": {
+  "n": 8,
+  "power": 0.8138950042358224,
+  "underpowered": false
+ },
+ "sigma_per_variant": {
+  "V1": {
+   "df": 4,
+   "sd_pooled": 0.0,
+   "sd_upper_bound": 0.0
+  },
+  "V2D": {
+   "df": 4,
+   "sd_pooled": 0.408248290463863,
+   "sd_upper_bound": 0.6358775035272733
+  }
+ },
+ "sigma_used": 0.6358775035272733,
+ "valid_runs": 12
+}

@@ -35,6 +35,19 @@ import httpx
 EQUAL = {"interactive": 1, "batch": 1, "background": 1}   # payload-agnostic: no prioritization
 
 
+def _caps(backend: str, cap: int) -> dict[str, int]:
+    """Caps to actuate. The limiter drives ``backend`` only; the other backend is parked at 8.
+
+    When ``backend`` IS ``external_api`` the second entry would silently overwrite the first and
+    pin the cap at 8 forever, so it is omitted then (docs/21 Amendment 2, A1). For every other
+    backend the payload is identical to the original ``{backend: cap, "external_api": 8}``.
+    """
+    caps = {backend: cap}
+    if backend != "external_api":
+        caps["external_api"] = 8
+    return caps
+
+
 def run(proxy: str, interval: float, backend: str, budget: int, smoothing: float,
         log: str | None) -> None:
     limit = float(budget)          # start optimistic (like QPC's budget start), react downward
@@ -45,7 +58,7 @@ def run(proxy: str, interval: float, backend: str, budget: int, smoothing: float
         try:
             c.post(f"{proxy}/control/config",
                    json={"qos_enabled": True, "weights": EQUAL,
-                         "caps": {backend: int(limit), "external_api": 8}})
+                         "caps": _caps(backend, int(limit))})
         except httpx.HTTPError:
             pass
         while True:
@@ -74,7 +87,7 @@ def run(proxy: str, interval: float, backend: str, budget: int, smoothing: float
             try:
                 c.post(f"{proxy}/control/config",
                        json={"qos_enabled": True, "weights": EQUAL,
-                             "caps": {backend: cap, "external_api": 8}})
+                             "caps": _caps(backend, cap)})
             except httpx.HTTPError:
                 continue
             if fh:

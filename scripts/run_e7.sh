@@ -70,7 +70,7 @@ for spec in $REGIMES; do
     # write bloat and warmed/cooled state, which inflated variance between runs).
     start_server "$pool"
     kill "${PROXY:-}" 2>/dev/null || true; sleep 0.5
-    QOS_ENABLED=0 MCP_TRACE_PATH="results/trace_e7_${regime}_${policy}.jsonl" \
+    QOS_ENABLED=0 MCP_TRACE_PATH="results/e07/trace_e7_${regime}_${policy}.jsonl" \
         $PY -m uvicorn dataplane.proxy:app --host 127.0.0.1 --port "$PROXY_PORT" \
         >/tmp/mcpqos_proxy.log 2>&1 &
     PROXY=$!

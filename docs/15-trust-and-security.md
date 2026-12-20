@@ -49,7 +49,7 @@ The tier the QoS scheduler needs still comes from the `X-Agent-Tier` header (def
 |---|---|---|
 | Static poisoning scan | `trust/poison.py` | Scans a tool's `name`/`description`/`inputSchema` for injection ("ignore previous instructions"), host-imitating tags (`<system>`), hidden zero-width/bidi unicode, and exfil hints (SSH keys, `.env`, credentials, external URLs). |
 | Per-call risk | `trust/risk.py` | Scores a concrete call 0–100 (LOW→CRITICAL): destructive ops, secrets in arguments, path traversal, SQL mutation through a read-declared tool, exfil URLs. |
-| Rug-pull pinning | `trust/registry.py` | SHA-256 fingerprints each tool on first sight; flags any later silent change (`rugpull.tool_changed`). Persists to `TRUST_PIN_PATH` (default `results/trust_pins.json`). |
+| Rug-pull pinning | `trust/registry.py` | SHA-256 fingerprints each tool on first sight; flags any later silent change (`rugpull.tool_changed`). Persists to `TRUST_PIN_PATH` (default `results/trust/trust_pins.json`). |
 | Scorecard | `trust/scorecard.py` | Aggregates findings into an **A–F** grade with a transparent deduction model, plus transport hygiene and annotation-honesty checks. |
 | Policy | `trust/policy.py` | Maps a risk label to allow / review / block under a posture (`TRUST_MODE`). |
 | Scanner | `trust/scanner.py` | Connects (http / stdio / file), lists tools, runs the pipeline. Engine behind `mcpqos scan`. |
@@ -93,7 +93,7 @@ unless `TRUST_ENABLED`.
 |---|---|---|
 | `TRUST_ENABLED` | `0` | Master switch for the runtime trust hooks in the proxy. |
 | `TRUST_MODE` | `monitor` | Enforcement posture: `monitor` / `guard` / `strict`. |
-| `TRUST_PIN_PATH` | `results/trust_pins.json` | Where the rug-pull registry persists fingerprints. |
+| `TRUST_PIN_PATH` | `results/trust/trust_pins.json` | Where the rug-pull registry persists fingerprints. |
 | `TRUST_ALLOWED_ROOTS` | — | Colon-separated filesystem roots; absolute paths outside them raise risk. |
 | `MCP_PROTOCOL_VERSION` | `2024-11-05` | Protocol version advertised in the handshake. |
 

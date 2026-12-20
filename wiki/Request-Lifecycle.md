@@ -62,7 +62,7 @@ sequenceDiagram
    * `queue_ms`: Time spent waiting in the proxy queue.
    * `exec_ms`: Time spent executing in the backend.
    * `overhead_ms`: Internal proxy processing overhead.
-   The decomposer writes a trace row to `results/proxy_trace.jsonl` and adds metrics to a rolling in-memory window.
+   The decomposer writes a trace row to `results/scratch/proxy_trace.jsonl` and adds metrics to a rolling in-memory window.
 8. **Client Response**: The gateway returns the result payload to the calling agent.
 
 ---

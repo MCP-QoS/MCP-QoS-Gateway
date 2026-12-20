@@ -16,7 +16,7 @@ pool size to configure.
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
 [![CI](https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-296%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-493%20passing-success)](tests/)
 [![Status](https://img.shields.io/badge/status-research%20artifact-orange)](#status-and-honest-scope)
 [![PyPI](https://img.shields.io/badge/pypi-not%20yet%20published-lightgrey)](ROADMAP.md)
 
@@ -43,7 +43,7 @@ agents** on a pool of 8.
 | **MCP-QoS** | **86 ms** | **100%** |
 
 <sub>E7 cliff regime, pool = 8, interactive SLO p99 ≤ 150 ms. Mean of 5 randomized-order reps
-([`paper/tables/reps_e7.md`](paper/tables/reps_e7.md)).</sub>
+([`results/tables/reps_e7.md`](results/tables/reps_e7.md)).</sub>
 
 ## Quick start
 
@@ -187,7 +187,7 @@ This is a research artifact behind an in-progress systems paper, **not a hardene
 |---|---|---|
 | Data plane, scheduler, QPC, MVA model, twin | Agent response to congestion text (2 models) | Stage B closed-loop results |
 | E1–E15 on real Postgres and real MCP servers | Delay-stability model for text feedback | Head-to-head vs HiveMind / Envoy-style limiters |
-| 296 tests, scripted gates, regenerated tables | Hint mechanism (designed, not evaluated) | Real agent traces; multi-node deployment |
+| 493 tests, scripted gates, regenerated tables | Hint mechanism (designed, not evaluated) | Real agent traces; multi-node deployment |
 
 Known limitations: results come from a synthetic closed-loop load generator on one machine; the interactive
 tier label is trusted; the probe uses a coarse step. Novelty is scoped to a precise delta against HiveMind,
@@ -203,11 +203,11 @@ control/        QPC loop: estimator, capacity probe, MVA model, placement optimi
 trust/          opt-in poisoning scan, risk score, pinning, scorecard
 simulator/      calibrated SimPy digital twin
 backends/       rate-limited API stub, Postgres schema, stdio<->HTTP bridge for real MCP servers
-experiments/    E1-E15 harnesses, multi-rep runners, pilot/ (agent behavior studies)
-analysis/       figures, statistics, paper tables
+experiments/    one harness per experiment (index: experiments/README.md), pilot/ (agent behavior studies)
+results/        measured data, one folder per experiment (index: results/README.md)
+analysis/       figures, statistics and tables, built from results/
 lab/            Research Lab (FastAPI + React)
 docs/ handbook/ design docs and a ~70-page handbook
-paper/          LaTeX manuscript, tables, figures
 ```
 
 ## Documentation
@@ -217,6 +217,7 @@ paper/          LaTeX manuscript, tables, figures
 | [Overview](docs/01-overview.md) · [Architecture](docs/02-architecture.md) · [Getting started](docs/03-getting-started.md) | Problem, design, setup, every `make` target |
 | [Data plane](docs/04-data-plane.md) · [Control plane](docs/05-control-plane.md) · [Theory](docs/08-theory-and-models.md) | Classifier, scheduling, QPC, queueing model |
 | [Experiments & gates](docs/07-experiments-and-gates.md) · [Configuration](docs/09-configuration.md) | Every driver command, result and tunable |
+| [Experiment index](experiments/README.md) · [Results index](results/README.md) | Question, command and data of every experiment |
 | [Related work](docs/14-related-work.md) · [Novelty audit](docs/16-novelty-audit.md) · [Pilot design](docs/17-phase3-pilot-design.md) | Prior art, claims, pre-registration |
 | [Research Handbook](handbook/README.md) | Four volumes, built with `make handbook` |
 

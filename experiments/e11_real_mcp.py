@@ -175,7 +175,7 @@ def run_one(args) -> None:
             client.post(f"{base}/control/config", json=POLICIES["qos"])
             controller = subprocess.Popen(
                 [sys.executable, "-m", "control.qpc_controller", "--proxy", base,
-                 "--interval", "1.0", "--dwell", "4", "--log", "results/qpc_log_e11.jsonl",
+                 "--interval", "1.0", "--dwell", "4", "--log", "results/e11/qpc_log_e11.jsonl",
                  "--no-warm-start"],
                 env={**os.environ, "PYTHONPATH": os.getcwd()})
         else:
@@ -196,8 +196,8 @@ def run_one(args) -> None:
 
     per_tier, J = _score(measured, args.warmup)
 
-    os.makedirs("results", exist_ok=True)
-    out = f"results/e11_{args.policy}"
+    os.makedirs("results/e11", exist_ok=True)
+    out = f"results/e11/e11_{args.policy}"
     import csv
     with open(out + ".csv", "w", newline="") as fh:
         w = csv.writer(fh)
@@ -220,9 +220,9 @@ def run_one(args) -> None:
 
 def report() -> None:
     metas = {json.load(open(p))["policy"]: json.load(open(p))
-             for p in sorted(glob.glob("results/e11_*.meta.json"))}
+             for p in sorted(glob.glob("results/e11/e11_*.meta.json"))}
     if not metas:
-        print("no results/e11_*.meta.json — run the policies first (make e11)"); return
+        print("no results/e11/e11_*.meta.json — run the policies first (make e11)"); return
     print("\n=== E11 — real MCP servers (filesystem + postgres), interactive tier ===")
     print(f"{'policy':10s} {'int p99 (ms)':>14s} {'int SLO':>10s} {'obj J':>8s}")
     for pol in ("baseline", "qos", "qpc"):

@@ -59,8 +59,8 @@ Grouped in the nav as **Operate / Analyze / Records**.
 
 The Results page surfaces the reproducible paper outputs, served by the backend:
 
-- `GET /api/figures` lists the figures in `paper/figures/*.png` and returns the
-  `paper/tables/evaluation.md` markdown; the `paper/` directory is mounted at `/paper`.
+- `GET /api/figures` lists the figures in `results/figures/*.png` and returns the
+  `results/tables/evaluation.md` markdown; `results/figures/` is mounted at `/paper/figures`.
 - It renders the figure grid (with PDF links), the statistics table, and a live table of
   saved `results/*.meta.json` (regime, policy, interactive p99, compliance, objective J).
 

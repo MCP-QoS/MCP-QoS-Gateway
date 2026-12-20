@@ -1,0 +1,56 @@
+{
+ "3": {
+  "method": "run_wide_floor",
+  "saturated": true,
+  "ratio": 8.57,
+  "internal_wait_ms": 773.5,
+  "service_ms": 90.2,
+  "throughput_per_slot_rps": 12.76,
+  "status": "ok"
+ },
+ "5": {
+  "method": "run_wide_floor",
+  "saturated": true,
+  "ratio": 3.84,
+  "internal_wait_ms": 406.7,
+  "service_ms": 105.8,
+  "throughput_per_slot_rps": 12.53,
+  "status": "ok"
+ },
+ "6": {
+  "method": "run_wide_floor",
+  "saturated": true,
+  "ratio": 5.67,
+  "internal_wait_ms": 366.8,
+  "service_ms": 64.7,
+  "throughput_per_slot_rps": 12.5,
+  "status": "ok"
+ },
+ "7": {
+  "method": "run_wide_floor",
+  "saturated": true,
+  "ratio": 4.29,
+  "internal_wait_ms": 300.4,
+  "service_ms": 69.9,
+  "throughput_per_slot_rps": 12.44,
+  "status": "ok"
+ },
+ "10": {
+  "method": "run_wide_floor",
+  "saturated": true,
+  "ratio": 3.95,
+  "internal_wait_ms": 203.7,
+  "service_ms": 51.6,
+  "throughput_per_slot_rps": 12.56,
+  "status": "ok"
+ },
+ "13": {
+  "method": "run_wide_floor",
+  "saturated": true,
+  "ratio": 2.37,
+  "internal_wait_ms": 137.9,
+  "service_ms": 58.1,
+  "throughput_per_slot_rps": 12.5,
+  "status": "ok"
+ }
+}

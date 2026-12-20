@@ -110,7 +110,7 @@ Visualizing high-resolution latency timelines, cumulative distribution functions
 ## Examples
 
 ### Regenerating Publication Figures
-To parse saved experimental results and rebuild all figures under `paper/figures/`:
+To parse saved experimental results and rebuild all figures under `results/figures/`:
 ```bash
 make figures
 ```

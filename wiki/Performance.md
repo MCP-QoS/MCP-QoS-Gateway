@@ -66,7 +66,7 @@ Run the decomposer benchmark to log individual stage timings (serialize, queue, 
 ```bash
 mcpqos benchmark smoke
 ```
-This writes a log line to `results/proxy_trace.jsonl` matching the following schema:
+This writes a log line to `results/scratch/proxy_trace.jsonl` matching the following schema:
 ```json
 {
   "timestamp": 1784673895.123,
