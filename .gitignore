@@ -38,6 +38,8 @@ results/**
 !results/e17/rep*/*.controller.jsonl
 !results/e18/**/*.jsonl
 !results/e19/*.jsonl
+!results/e20/**/*.jsonl
+!results/e20/thermal.log
 !results/e21/**/*.jsonl
 !results/e21/**/plan.txt
 !results/e21/thermal.log

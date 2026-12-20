@@ -1,0 +1,49 @@
+{
+ "experiment": "e20",
+ "policy": "netflix_tiered",
+ "agents": 160,
+ "rep": 2,
+ "t_start": 1797780685.8202791,
+ "warmup_s": 80.0,
+ "stop_s": 300.0,
+ "errors": 923,
+ "lost": 0,
+ "steady": {
+  "light": {
+   "n": 1678,
+   "per_s": 7.63,
+   "p50": 243.8,
+   "p99": 879.9,
+   "max": 1219.6,
+   "slo_pct": 39.2
+  },
+  "heavy": {
+   "n": 3129,
+   "per_s": 14.22,
+   "p50": 814.4,
+   "p99": 2358.7,
+   "max": 2680.4,
+   "slo_pct": 5.3
+  }
+ },
+ "final_config": {
+  "qos_enabled": true,
+  "weights": {
+   "interactive": 8.0,
+   "batch": 5.0,
+   "background": 1.0
+  },
+  "gates": {
+   "postgres": {
+    "capacity": 27,
+    "in_flight": 0,
+    "waiting": 0
+   },
+   "fs": {
+    "capacity": 64,
+    "in_flight": 0,
+    "waiting": 0
+   }
+  }
+ }
+}

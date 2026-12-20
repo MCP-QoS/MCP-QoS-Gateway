@@ -1,0 +1,1 @@
+{"ts": 1797778232.41, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32}}}

@@ -45,7 +45,7 @@ Full technical documentation for **MCP-QoS** — an adaptive QoS runtime, capaci
 | **21** | [E16 Identification Pilot](21-model-based-tier-aware-identification-pilot.md) | Pre-registered (frozen 2026-10-28, prior to data collection) protocol for model-based, tier-aware capacity identification versus bisection and static/adaptive baselines |
 | **22** | [E17 Protocol and Results](22-e17-identifier-weights.md) | Separates the capacity identifier from the tier weights |
 | **23** | [E19 Protocol and Results](23-e19-recorded-agents-under-qos.md) | Recorded Qwen3 8B agents under six policies |
-| **24** | [E20 Plan (draft)](24-e20-durations-and-production-limiter.md) | Longer runs and a production limiter; no data yet |
+| **24** | [E20 Protocol and Results](24-e20-durations-and-production-limiter.md) | Netflix's published limiter against the guarded probe, five-minute runs |
 | **25** | [E21 Protocol and Results](25-e21-guarded-probe.md) | Guarded probe on recorded Qwen3 8B agents |
 
 ---

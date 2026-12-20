@@ -36,6 +36,7 @@ class Sample:
     trace_id: str | None = None          # W3C traceparent trace-id (observability, not a task)
     parent_span_id: str | None = None    # the caller's span id
     reported_client: str | None = None   # self-reported clientInfo.name — not authenticated
+    in_flight: int | None = None         # calls at the backend when this one was admitted, itself included
 
 
 class TraceWriter:

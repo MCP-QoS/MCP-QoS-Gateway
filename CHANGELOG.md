@@ -5,7 +5,7 @@
 
 - Results are stored one folder per experiment (`results/eNN/`). No measured file was changed; `results/README.md`
   maps old paths to new ones and `results/SHA256SUMS` covers every versioned file.
-- Added E17 (identifier and weights), E18 and E19 (recorded Qwen3 8B agents) and E21
+- Added E17 (identifier and weights), E18 and E19 (recorded Qwen3 8B agents), E20 (Netflix's published limiter) and E21
   (`control/guarded_probe.py`, tested on the recorded agents).
 - The manuscript is no longer part of the repository. Tables and figures are written to `results/tables` and `results/figures`.
 - `make clean` no longer deletes `results/`.
