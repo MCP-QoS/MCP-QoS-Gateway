@@ -1,0 +1,31 @@
+{
+ "out": "results/e21/development/qwen_round4",
+ "light": "results/e18/recordings/light",
+ "heavy": "results/e18/recordings/heavy",
+ "fs_root": "/private/var/folders/yf/mq201hy93673ld9c1snvm9rr0000gn/T/tmp.uVLXJbe2We/files",
+ "bridge": "http://127.0.0.1:8021/mcp",
+ "warmup": 100.0,
+ "duration": 200.0,
+ "seed": 2107,
+ "smoke": false,
+ "resume": false,
+ "experiment": "e21",
+ "cells": "80:1:guard_tiered;160:2:guard_tiered",
+ "plan": [
+  [
+   0,
+   160,
+   "guard_tiered"
+  ],
+  [
+   1,
+   160,
+   "guard_tiered"
+  ],
+  [
+   0,
+   80,
+   "guard_tiered"
+  ]
+ ]
+}
