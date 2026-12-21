@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 430" font-family="Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#1a1a1a"/></marker>
+    <marker id="prb" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#ce9445"/></marker>
+    <marker id="ctl" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#00755e"/></marker>
+    <marker id="gry" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#6e6e6e"/></marker>
+  </defs>
+  <rect width="980" height="430" fill="#ffffff"/>
+
+  <!-- ===== left: throughput vs cap ===== -->
+  <rect x="10" y="10" width="480" height="410" rx="6" fill="#fbf7f0" stroke="#ce9445" stroke-width="0.8"/>
+  <text x="24" y="30" font-size="12" font-weight="bold" fill="#8a5a1a">How the probe finds a backend's real capacity</text>
+  <text x="24" y="46" font-size="9.5" fill="#6e6e6e" font-style="italic">while saturated, step the admission cap down and watch throughput X(c)</text>
+
+  <!-- axes -->
+  <line x1="70" y1="330" x2="460" y2="330" stroke="#1a1a1a" stroke-width="1" marker-end="url(#arr)"/>
+  <line x1="70" y1="330" x2="70" y2="70" stroke="#1a1a1a" stroke-width="1" marker-end="url(#arr)"/>
+  <text x="265" y="364" text-anchor="middle" font-size="10.5">admission cap c (log scale)</text>
+  <text x="32" y="200" text-anchor="middle" font-size="10.5" transform="rotate(-90 32 200)">throughput X</text>
+  <g font-size="10" fill="#1a1a1a" text-anchor="middle">
+    <text x="90" y="346">1</text><text x="155" y="346">2</text><text x="220" y="346">4</text>
+    <text x="285" y="346">8</text><text x="350" y="346">16</text><text x="415" y="346">32</text>
+  </g>
+  <g stroke="#1a1a1a" stroke-width="1">
+    <line x1="90" y1="330" x2="90" y2="334"/><line x1="155" y1="330" x2="155" y2="334"/>
+    <line x1="220" y1="330" x2="220" y2="334"/><line x1="285" y1="330" x2="285" y2="334"/>
+    <line x1="350" y1="330" x2="350" y2="334"/><line x1="415" y1="330" x2="415" y2="334"/>
+  </g>
+
+  <!-- true capacity marker -->
+  <line x1="285" y1="330" x2="285" y2="96" stroke="#5e8c61" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="275" y="88" text-anchor="middle" font-size="9.5" fill="#3f6b42">true capacity c* = 8 (unknown to the controller)</text>
+
+  <!-- X(c) curve: linear below c*, flat above -->
+  <polyline points="90,304 155,277 220,224 285,120 350,120 415,120" fill="none" stroke="#0072b2" stroke-width="2"/>
+  <text x="330" y="102" font-size="9.5" fill="#0072b2">flat: extra slots only queue</text>
+  <text x="98" y="262" font-size="9.5" fill="#0072b2" transform="rotate(-38 98 262)">drops: capacity wasted</text>
+
+  <!-- knee tolerance -->
+  <line x1="130" y1="188" x2="300" y2="188" stroke="#ce9445" stroke-width="0.9" stroke-dasharray="4,2"/>
+  <text x="128" y="182" font-size="9" fill="#8a5a1a">0.65 × X(previous level)</text>
+
+  <!-- probe steps -->
+  <g font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">
+    <circle cx="415" cy="120" r="10" fill="#ce9445"/><text x="415" y="124">1</text>
+    <circle cx="285" cy="142" r="10" fill="#ce9445"/><text x="285" y="146">2</text>
+    <circle cx="155" cy="277" r="10" fill="#ce9445"/><text x="155" y="281">3</text>
+    <circle cx="285" cy="120" r="10" fill="#00755e"/><text x="285" y="124">4</text>
+  </g>
+  <g fill="none" stroke="#ce9445" stroke-width="1.1" marker-end="url(#prb)">
+    <path d="M405,128 C370,150 330,150 297,144"/>
+    <path d="M276,150 C230,190 180,230 160,265"/>
+  </g>
+  <path d="M166,270 C210,210 250,150 278,128" fill="none" stroke="#00755e" stroke-width="1.1" stroke-dasharray="4,2" marker-end="url(#ctl)"/>
+
+  <g font-size="9.5" fill="#1a1a1a">
+    <text x="40" y="390">1  start at the budget cap (32)</text>
+    <text x="40" y="405">2  ÷ 4 → 8: X unchanged, still lossless</text>
+    <text x="262" y="390">3  ÷ 4 → 2: X drops below 0.65×</text>
+    <text x="262" y="405" fill="#00614d" font-weight="bold">4  settle one level up: c = 8</text>
+  </g>
+
+  <!-- ===== right: state machine ===== -->
+  <rect x="505" y="10" width="465" height="410" rx="6" fill="#f3eff6" stroke="#7a6db0" stroke-width="0.8"/>
+  <text x="519" y="30" font-size="12" font-weight="bold" fill="#5a4e8c">Probe state machine (per backend, control/qpc_controller.py)</text>
+
+  <g font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">
+    <rect x="525" y="110" width="110" height="48" rx="24" fill="#fff" stroke="#7a6db0"/><text x="580" y="131">IDLE</text>
+    <rect x="683" y="110" width="110" height="48" rx="24" fill="#fbe8ce" stroke="#ce9445"/><text x="738" y="131">DOWN</text>
+    <rect x="841" y="110" width="115" height="48" rx="24" fill="#e8f2ee" stroke="#00755e"/><text x="898" y="131">SETTLED</text>
+  </g>
+  <g font-size="9" fill="#6e6e6e" text-anchor="middle" font-style="italic">
+    <text x="580" y="147">cap = budget</text>
+    <text x="738" y="147">probe owns the cap</text>
+    <text x="898" y="147">cap = identified c</text>
+  </g>
+
+  <g fill="none" stroke="#1a1a1a" stroke-width="1" marker-end="url(#arr)">
+    <path d="M635,128 L681,128"/>
+    <path d="M793,128 L839,128"/>
+  </g>
+  <text x="658" y="121" text-anchor="middle" font-size="9.5">saturated</text>
+  <text x="816" y="121" text-anchor="middle" font-size="9.5">X drops</text>
+
+  <!-- self loop on DOWN -->
+  <path d="M718,110 C705,70 771,70 758,108" fill="none" stroke="#ce9445" stroke-width="1" marker-end="url(#prb)"/>
+  <text x="738" y="66" text-anchor="middle" font-size="9.5" fill="#8a5a1a">still lossless: cap ÷ 4</text>
+
+  <!-- shift: SETTLED -> DOWN -->
+  <path d="M880,158 C866,198 760,198 746,162" fill="none" stroke="#ce9445" stroke-width="1" marker-end="url(#prb)"/>
+  <text x="815" y="212" text-anchor="middle" font-size="9.5" fill="#8a5a1a">capacity shift: X moves &gt; 40% from its anchor</text>
+  <text x="815" y="225" text-anchor="middle" font-size="9.5" fill="#8a5a1a">for 5 intervals → re-probe from 2 × old cap</text>
+
+  <!-- regime change / unsaturated -> IDLE -->
+  <path d="M920,158 C935,320 590,320 572,160" fill="none" stroke="#6e6e6e" stroke-width="1" stroke-dasharray="3,2" marker-end="url(#gry)"/>
+  <text x="752" y="304" text-anchor="middle" font-size="9.5" fill="#6e6e6e">arrival-rate jump (regime change) or no saturation</text>
+  <text x="752" y="317" text-anchor="middle" font-size="9.5" fill="#6e6e6e">→ clear the X(c) table, back to the budget cap</text>
+
+  <g font-size="10" fill="#1a1a1a">
+    <text x="525" y="350">• While probing, the optimizer's placement is frozen.</text>
+    <text x="525" y="366">• Hysteresis ε + minimum dwell D stop oscillation.</text>
+    <text x="525" y="382">• Experiments run with --no-warm-start: no state carries over between runs.</text>
+    <text x="525" y="398" fill="#00614d">• Blind test on a real server (true c ≈ 10): settles at 8, safely below.</text>
+  </g>
+</svg>
