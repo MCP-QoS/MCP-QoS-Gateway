@@ -41,8 +41,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from control.estimator import Estimator
-from control.qnetwork_model import predict_multiclass
+from mcpqos.control.estimator import Estimator
+from mcpqos.control.qnetwork_model import predict_multiclass
 
 # SLO book (plan section 7.1): target p99 latency, required compliance, tier value v_pi.
 # Background has no hard SLO; a soft 2s target with low value keeps it from starving
@@ -176,7 +176,7 @@ def _predict(est: Estimator, qos: bool, weights: dict[str, float],
 
         if not qos:
             # No admission gate: single-class MVA — all jobs enter the backend FIFO.
-            from control.qnetwork_model import predict
+            from mcpqos.control.qnetwork_model import predict
             avg_think = sum(p * z for p, z in zip(tier_pops, tier_thinks)) / N_backend \
                 if N_backend > 0 else 500.0
             mc = predict(N_backend, c_real, S, avg_think)
