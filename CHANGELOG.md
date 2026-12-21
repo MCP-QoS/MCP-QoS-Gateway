@@ -1,7 +1,9 @@
 # Changelog
 
 
-## [Unreleased]
+## [0.0.1] — 2026-12-21
+
+First research preview. Earlier version numbers (0.9.0, 1.0.0) were withdrawn.
 
 - Results are stored one folder per experiment (`results/eNN/`). No measured file was changed; `results/README.md`
   maps old paths to new ones and `results/SHA256SUMS` covers every versioned file.

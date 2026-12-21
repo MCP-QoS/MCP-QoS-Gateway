@@ -12,11 +12,11 @@ type: software
 authors:
   - family-names: "Sudharsanselvaraj"
     given-names: ""
-repository-code: "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
-url: "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
+repository-code: "https://github.com/MCP-QoS/MCP-QoS-Gateway"
+url: "https://github.com/MCP-QoS/MCP-QoS-Gateway"
 license: MIT
-version: "0.9.0"
-date-released: "2026-07-11"
+version: "0.0.1"
+date-released: "2026-12-21"
 keywords:
   - mcp
   - model-context-protocol

@@ -30,13 +30,13 @@ Research progress is validated using eight Go/No-Go gates that tie code function
 
 ### 2. Productization Milestones
 
-#### Phase 1: v1.0.0 — Usable Runtime (Current Release Target)
+#### Phase 1: Usable Runtime (v0.0.1 is the first research preview)
 * **CLI Engine**: Completed console client wrapping server, proxy, controller, doctor check, and lab (`mcpqos serve`, `mcpqos doctor`, etc.).
 * **Docker Support**: Built container files and docker-compose files with observability profiles (Grafana/Prometheus).
 * **CI Validation**: Automated GitHub actions to run lints, Python typing checks, and Gate G0 smoke tests.
 * **PyPI Distribution**: [Pending] Package the CLI tool to support installation via `pip install mcp-qos`.
 * **Static Documentation**: [Pending] Publish documentation using `mkdocs-material` on GitHub Pages.
-* **Citation Registration**: [Pending] Tag v1.0.0 on GitHub and register a Zenodo DOI.
+* **Citation Registration**: [Pending] Tag a stable release on GitHub and register a Zenodo DOI.
 
 #### Phase 2: v2.0.0 — Distributed Scaling & Multi-Node
 * **Multi-Node Cluster Actuation**: Connect the QPC loop to Kubernetes API endpoints to scale MCP server replica counts ($K$) dynamically on multi-node Kubernetes clusters.

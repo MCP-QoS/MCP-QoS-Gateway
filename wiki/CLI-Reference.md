@@ -15,7 +15,7 @@ The `mcpqos` CLI acts as the entry point for both operators managing runtime gat
 ### Global Options
 All commands support the version and help flags:
 * `-h`, `--help`: Show command usage instructions.
-* `-V`, `--version`: Print CLI version (`mcpqos 1.0.0`).
+* `-V`, `--version`: Print CLI version (`mcpqos 0.0.1`).
 
 ---
 
@@ -56,7 +56,7 @@ mcpqos serve [options]
 #### Outputs
 Launches the child processes and prints their PIDs:
 ```
-MCP-QoS 1.0.0 — starting runtime
+MCP-QoS 0.0.1 — starting runtime
 
   ✓ reference server :8001  (pid 12345)
   ✓ MCP-QoS proxy    :8010  (pid 12346)

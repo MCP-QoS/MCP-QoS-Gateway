@@ -1,7 +1,8 @@
 name: Release (PyPI)
 
-# Publishes the `mcp-qos` package to PyPI when a version tag is pushed (e.g. v1.0.0),
-# and attaches the built wheel + sdist to the GitHub release.
+# On a version tag (e.g. v0.0.1): builds the wheel + sdist and attaches them to the GitHub
+# release. Publishing to PyPI runs only when this workflow is started by hand
+# (Actions -> Release -> Run workflow), so tagging a release never publishes a package.
 #
 # ONE-TIME SETUP (PyPI trusted publishing — no API token stored in the repo):
 #   PyPI -> your account -> Publishing -> Add a pending publisher:
@@ -10,7 +11,7 @@ name: Release (PyPI)
 #     Repository        : MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
 #     Workflow name     : release.yml
 #     Environment       : pypi
-#   Then:  git tag v1.0.0 && git push origin v1.0.0
+#   Then run this workflow by hand from the Actions tab.
 #
 # Prefer an API token instead? Add a repo secret PYPI_API_TOKEN and set
 # `with: password: ${{ secrets.PYPI_API_TOKEN }}` on the publish step (and drop the
@@ -38,6 +39,7 @@ jobs:
   publish-pypi:
     name: Publish to PyPI
     needs: build
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -52,6 +54,7 @@ jobs:
   github-release:
     name: Attach dists to the GitHub release
     needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
