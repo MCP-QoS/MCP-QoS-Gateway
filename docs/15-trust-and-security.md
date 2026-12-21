@@ -97,6 +97,22 @@ unless `TRUST_ENABLED`.
 | `TRUST_ALLOWED_ROOTS` | — | Colon-separated filesystem roots; absolute paths outside them raise risk. |
 | `MCP_PROTOCOL_VERSION` | `2024-11-05` | Protocol version advertised in the handshake. |
 
+### Management API and upstream registration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MCPQOS_ADMIN_TOKEN` | — | Token for `/control/*` and `/trust/state` (`Authorization: Bearer …` or `X-MCPQoS-Admin-Token`). Without it, only local requests are accepted. |
+| `MCPQOS_ADMIN_LOOPBACK` | `1` | `0` requires the token from local callers too (e.g. behind a reverse proxy on the same machine). The controllers do not send a token, so set it only without them. |
+| `MCPQOS_ALLOWED_ORIGINS` | — | Extra browser origins allowed on `/mcp` and the management API (localhost origins always are). |
+| `MCPQOS_STDIO_ALLOWLIST` | — | Programs a stdio upstream may start (e.g. `npx,uvx`). Empty: stdio upstreams are refused, also in the Lab's scanner. `mcpqos scan` on the command line is not affected. |
+| `MCPQOS_UPSTREAM_ALLOW_PRIVATE` | `0` | `1` allows HTTP upstreams on private (RFC 1918, CGNAT) addresses. Loopback is always allowed; link-local and metadata addresses never. |
+| `MCPQOS_UPSTREAM_ALLOW_HOSTS` | — | Host names that skip the address check. |
+
+A web page's request is refused if its `Origin` is not local or listed, or if it carries
+`Sec-Fetch-Site: cross-site`; a local request must also name `localhost` or `127.0.0.1` as its
+`Host`, which defeats DNS rebinding. Agents on `/mcp` are still not authenticated: tier labels
+there are self-reported.
+
 ## Tests
 
 `tests/test_trust.py` (19 cases) covers the scanner, risk scorer, registry, scorecard, and

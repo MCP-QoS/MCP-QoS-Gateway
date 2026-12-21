@@ -68,7 +68,8 @@ claude mcp add --transport http guarded http://127.0.0.1:8010/mcp
 <summary><b>Docker, and reproducing the headline result</b></summary>
 
 ```bash
-docker compose up                 # runtime + Postgres -> http://localhost:8010/mcp
+cp .env.example .env              # once: set POSTGRES_PASSWORD
+docker compose up                 # runtime + Postgres -> http://localhost:8010/mcp (this machine only)
 
 mcpqos benchmark smoke            # Gate G0: end-to-end round trip
 make pg-local && make e7          # controller vs static caps (needs local Postgres)

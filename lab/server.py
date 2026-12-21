@@ -33,6 +33,8 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from dataplane.admin_guard import LocalOnlyMiddleware, admin_headers, stdio_command
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = sys.executable
 
@@ -87,7 +89,7 @@ _last_frame: dict = {}
 
 async def _poll_telemetry() -> None:
     """Poll the proxy + stub at 2 Hz and broadcast one JSON frame to every client."""
-    async with httpx.AsyncClient(timeout=httpx.Timeout(2.0)) as client:
+    async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(2.0)) as client:
         while True:
             frame: dict = {"ts": round(time.time(), 3),
                            "stack": {n: _alive(n) for n in
@@ -156,6 +158,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="mcp-qos-research-lab", version="0.1.0", lifespan=lifespan)
+# The lab starts processes and forwards to the gateway's control API, so it answers only
+# local requests and refuses web pages from other sites (see dataplane/admin_guard.py).
+app.add_middleware(LocalOnlyMiddleware)
 
 
 @app.websocket("/ws/telemetry")
@@ -257,7 +262,7 @@ async def controller_stop() -> dict:
 async def control_config(request: Request) -> JSONResponse:
     """Forward {qos_enabled, weights, caps} to the proxy."""
     body = await request.json()
-    async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as c:
+    async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(3.0)) as c:
         r = await c.post(f"{PROXY}/control/config", json=body)
         return JSONResponse(r.json(), status_code=r.status_code)
 
@@ -266,7 +271,7 @@ async def control_config(request: Request) -> JSONResponse:
 async def inject_capacity(request: Request) -> JSONResponse:
     """The capacity-shift injector: resize the API stub's concurrency live."""
     body = await request.json()
-    async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as c:
+    async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(3.0)) as c:
         r = await c.post(f"{STUB}/admin/concurrency", json={"value": int(body["value"])})
         return JSONResponse(r.json(), status_code=r.status_code)
 
@@ -406,12 +411,24 @@ async def trust_state(limit: int = 100) -> dict:
     """Live trust decisions from the proxy (scan summaries + risk-gated calls). Degrades to a
     clear 'proxy offline' shape if the stack isn't running, so the UI never shows fake data."""
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(2.0)) as client:
+        async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(2.0)) as client:
             r = await client.get(f"{PROXY}/trust/state", params={"limit": limit})
             return r.json()
     except Exception:  # noqa: BLE001 -- proxy not up yet
         return {"trust_enabled": False, "mode": "offline", "n": 0,
                 "blocked": 0, "reviewed": 0, "recent": [], "proxy_online": False}
+
+
+def _stdio_refusal(source: str, target: str) -> JSONResponse | None:
+    """Scanning a stdio server starts its program: apply the gateway's program allowlist."""
+    if source != "stdio":
+        return None
+    try:
+        stdio_command(target)
+    except (PermissionError, ValueError) as e:
+        return JSONResponse({"error": str(e), "source": source, "target": target},
+                            status_code=403)
+    return None
 
 
 @app.post("/api/scan")
@@ -428,6 +445,9 @@ async def scan_server(request: Request) -> JSONResponse:
     pin = bool(body.get("pin", True))
     if not target:
         return JSONResponse({"error": "target is required"}, status_code=400)
+    refused = _stdio_refusal(source, target)
+    if refused is not None:
+        return refused
     try:
         from trust.scanner import scan
         # scan() uses asyncio.run() internally, so it must run off the event loop.
@@ -442,7 +462,7 @@ async def scan_server(request: Request) -> JSONResponse:
 async def gateway_upstreams() -> dict:
     """Live upstreams the proxy is fronting (the real multi-server gateway view)."""
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+        async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(3.0)) as client:
             return (await client.get(f"{PROXY}/control/upstreams")).json()
     except Exception:  # noqa: BLE001
         return {"upstreams": [], "legacy_target": None, "proxy_online": False}
@@ -454,7 +474,7 @@ async def gateway_connect(request: Request) -> JSONResponse:
     register. Body: {name?, transport: 'http'|'stdio', target}."""
     body = await request.json()
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(60.0)) as client:
+        async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(60.0)) as client:
             r = await client.post(f"{PROXY}/control/upstreams", json=body)
             return JSONResponse(r.json(), status_code=r.status_code)
     except Exception as e:  # noqa: BLE001
@@ -465,7 +485,7 @@ async def gateway_connect(request: Request) -> JSONResponse:
 async def gateway_disconnect(request: Request) -> JSONResponse:
     body = await request.json()
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as client:
+        async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(5.0)) as client:
             r = await client.post(f"{PROXY}/control/upstreams/disconnect", json=body)
             return JSONResponse(r.json(), status_code=r.status_code)
     except Exception as e:  # noqa: BLE001
@@ -476,7 +496,7 @@ async def gateway_disconnect(request: Request) -> JSONResponse:
 async def gateway_rescan() -> JSONResponse:
     """Trigger an immediate rug-pull re-scan of every registered upstream on the proxy."""
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0)) as client:
+        async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(30.0)) as client:
             r = await client.post(f"{PROXY}/control/rescan")
             return JSONResponse(r.json(), status_code=r.status_code)
     except Exception as e:  # noqa: BLE001
@@ -487,7 +507,7 @@ async def gateway_rescan() -> JSONResponse:
 async def gateway_sessions() -> dict:
     """Recent agent connections (MCP initialize handshakes) seen by the proxy."""
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+        async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(3.0)) as client:
             return (await client.get(f"{PROXY}/control/sessions")).json()
     except Exception:  # noqa: BLE001
         return {"n": 0, "recent": [], "proxy_online": False}
@@ -497,7 +517,7 @@ async def gateway_sessions() -> dict:
 async def gateway_assignments() -> dict:
     """The agent→tool tier-binding table + the live agent/tool universe for the matrix UI."""
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+        async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(3.0)) as client:
             return (await client.get(f"{PROXY}/control/assignments")).json()
     except Exception:  # noqa: BLE001
         return {"enforce": False, "bindings": {}, "agent_defaults": {},
@@ -509,7 +529,7 @@ async def gateway_set_assignment(request: Request) -> JSONResponse:
     """Upsert/clear one agent→tool tier binding on the proxy."""
     body = await request.json()
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+        async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(3.0)) as client:
             r = await client.post(f"{PROXY}/control/assignments", json=body)
             return JSONResponse(r.json(), status_code=r.status_code)
     except Exception as e:  # noqa: BLE001
@@ -521,7 +541,7 @@ async def gateway_assignment_config(request: Request) -> JSONResponse:
     """Set assignment enforce/agent-default config on the proxy."""
     body = await request.json()
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+        async with httpx.AsyncClient(headers=admin_headers(), timeout=httpx.Timeout(3.0)) as client:
             r = await client.post(f"{PROXY}/control/assignments/config", json=body)
             return JSONResponse(r.json(), status_code=r.status_code)
     except Exception as e:  # noqa: BLE001
@@ -557,6 +577,9 @@ async def mcp_connect(request: Request) -> JSONResponse:
     name = (body.get("name") or target).strip()
     if not target:
         return JSONResponse({"error": "target is required"}, status_code=400)
+    refused = _stdio_refusal(source, target)
+    if refused is not None:
+        return refused
     try:
         from trust.scanner import scan
         card = await asyncio.to_thread(scan, source, target, name=name, pin=True)

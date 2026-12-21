@@ -106,7 +106,7 @@ lab-build:
 # Start + seed a bounded Postgres (host port 5433 to avoid local 5432 clashes).
 pg:
 	docker rm -f mcpqos-pg 2>/dev/null || true
-	docker run -d --name mcpqos-pg -e POSTGRES_PASSWORD=mcpqos -e POSTGRES_DB=mcpqos -p 5433:5432 postgres:16-alpine
+	docker run -d --name mcpqos-pg -e POSTGRES_PASSWORD=mcpqos -e POSTGRES_DB=mcpqos -p 127.0.0.1:5433:5432 postgres:16-alpine
 	@for i in $$(seq 1 30); do docker exec mcpqos-pg pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
 	docker exec -i mcpqos-pg psql -U postgres -d mcpqos < backends/postgres/schema.sql
 	@echo "postgres ready on 5433 (DATABASE_URL=postgresql://postgres:mcpqos@127.0.0.1:5433/mcpqos)"

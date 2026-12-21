@@ -1,16 +1,20 @@
 # MCP-QoS with Docker Compose.
 #
+#   cp .env.example .env                    # once: set POSTGRES_PASSWORD (and optionally a token)
 #   docker compose up                       # runtime: MCP-QoS proxy+controller (+ Postgres)
 #   docker compose --profile observability up   # + Prometheus + Grafana + Redis
 #
 # The MCP endpoint is then at http://localhost:8010/mcp — point your agents' MCP client there.
+# Every port is published on 127.0.0.1 only. To serve agents on other machines, change the
+# gateway's mapping deliberately and put TLS in front. The control API (/control/*) answers
+# requests from outside the container only with MCPQOS_ADMIN_TOKEN (see docs/15).
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_PASSWORD: mcpqos          # local dev password only — do not reuse / expose
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
       POSTGRES_DB: mcpqos
-    ports: ["5433:5432"]
+    ports: ["127.0.0.1:5433:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -19,24 +23,24 @@ services:
   mcpqos:
     build: { context: ., dockerfile: Dockerfile }
     command: ["mcpqos", "serve", "--host", "0.0.0.0"]
-    ports: ["8010:8010"]
+    ports: ["127.0.0.1:8010:8010"]
     environment:
-      DATABASE_URL: postgresql://postgres:mcpqos@postgres:5432/mcpqos
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/mcpqos
+      MCPQOS_ADMIN_TOKEN: ${MCPQOS_ADMIN_TOKEN:-}
       PG_POOL_MAX: "8"
     depends_on:
       postgres: { condition: service_healthy }
 
   # ---- optional observability stack: `docker compose --profile observability up` ----
   redis:
-    image: redis:7-alpine
-    ports: ["6379:6379"]
+    image: redis:7-alpine          # not published on the host; reachable on the compose network
     profiles: ["observability"]
   prometheus:
     image: prom/prometheus:latest
-    ports: ["9090:9090"]
+    ports: ["127.0.0.1:9090:9090"]
     profiles: ["observability"]
   grafana:
     image: grafana/grafana:latest
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
     depends_on: [prometheus]
     profiles: ["observability"]

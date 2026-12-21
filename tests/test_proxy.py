@@ -30,7 +30,9 @@ def _setup(monkeypatch, client):
     monkeypatch.setattr(proxy, "_qos_enabled", False)
     proxy._window.clear()
     # No lifespan (no `with`): nothing is written to disk.
-    return TestClient(proxy.app), trace
+    # A local caller, as the controllers are: the control API refuses anything else.
+    return TestClient(proxy.app, base_url="http://127.0.0.1:8010",
+                      client=("127.0.0.1", 50000)), trace
 
 
 def test_upstream_failure_is_recorded_not_dropped(monkeypatch):

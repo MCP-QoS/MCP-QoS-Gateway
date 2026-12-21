@@ -73,3 +73,6 @@ lab/web/dist/
 lab/web/*.tsbuildinfo
 lab/web/vite.config.js
 lab/web/vite.config.d.ts
+
+# local secrets for docker compose (template: .env.example)
+.env

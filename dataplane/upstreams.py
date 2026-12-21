@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from dataplane import admin_guard
 from trust.scorecard import build_scorecard
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -316,11 +317,12 @@ class UpstreamRegistry:
         self._ups[up.id] = up
         try:
             if transport == "stdio":
-                cmd = target.split() if isinstance(target, str) else target
+                cmd = admin_guard.stdio_command(target)
                 conn = _StdioConn(up)
                 self._conns[up.id] = conn
                 tools = await conn.start(cmd)
             elif transport == "http":
+                await asyncio.to_thread(admin_guard.check_http_upstream, target)
                 tools = await self._http_handshake(target, up)
             else:
                 raise ValueError(f"unknown transport {transport!r} (use http|stdio)")
