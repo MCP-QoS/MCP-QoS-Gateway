@@ -2,8 +2,20 @@
 
 ## [Unreleased] — 0.0.2.dev0
 
-Product/research separation, stages 1 and 2 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
+Product/research separation, stages 1, 2 and 4 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
 
+- **Product console (Stage 4):** new React 18 / TypeScript / Vite console in `ui/`, built into
+  `mcpqos/ui/static/` and served by the gateway at `/ui/` (`MCPQOS_UI=0` disables it). Includes
+  Dashboard, Connected Servers (with tool/scorecard drawer, connect and remove dialogs), Agents & Tiers
+  (sessions, defaults, agent-tool tier matrix and enforcement), Admission Control, Security & Trust,
+  Live Traces (filter, search, detail drawer, JSONL export), Metrics, Settings (light/dark/system
+  theme persisted in `localStorage`, refresh controls, tier weights, session management token) and
+  Diagnostics. Kept completely separate from `lab/` with no research routes.
+- **Gateway console API:** read-only admin-guarded endpoints `/control/calls`, `/control/events`,
+  `/control/diagnostics` (secrets reported as set/unset only; stdio allowlist basenames only) and
+  `/control/upstreams/{id}`. `mcp-qos serve` now prints the console URL in its start-up summary.
+- **Tests:** added `tests/test_console_api.py` (9 tests covering console endpoints, SPA serving,
+  path traversal, `MCPQOS_UI=0` and cross-site origin guards; 567 passed in total).
 - The installed package is now one namespace, `mcpqos` (`mcpqos.dataplane`, `mcpqos.control`, `mcpqos.trust`,
   `mcpqos.mcp_servers`, `mcpqos.cli`). The wheel no longer installs `cli`, `analysis`, `control`, `trust` and other
   generic top-level modules. In the repository the old names are aliases of the same modules, so experiments,
