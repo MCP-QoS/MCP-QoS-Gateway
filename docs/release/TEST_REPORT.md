@@ -10,7 +10,8 @@ Nothing was published; all servers ran on 127.0.0.1.
 |---|---|---|---|---|---|
 | Baseline, before any change (`82b9cc7`) | `.venv/bin/python -m pytest tests/ -q` | 527 | 0 | 0 | 24.3 s |
 | After the move, before the test update | same | 526 | 1 | 0 | 23.9 s |
-| Final | same | 558 | 0 | 0 | 23.8 s |
+| Stages 1–2 final | same | 558 | 0 | 0 | 23.8 s |
+| Stage 4 (after console + API tests) | same | 567 | 0 | 0 | 25.23 s |
 
 The one failure after the move was `test_probe_variants.py::test_importing_variants_leaves_qpc_v1_untouched`,
 which asserted the controller class's module name (`control.qpc_controller`). The class now lives in
@@ -98,4 +99,11 @@ Docker images (not rebuilt), Linux and Windows.
 - Failed upstream registrations stay listed with status `failed` until disconnected.
 - Security items S1, S2 and S5 of the audit (agent identity, `/mcp` authentication, DNS re-check and
   response size) are unchanged; they are Stage 3.
-- The product console (Stage 4) does not exist yet; the Research Lab is still the only web interface.
+
+## 7. Console (Stage 4)
+
+- **API and static serving tests (`tests/test_console_api.py`):** 9 passed (included in the 567 full-suite run above). Covers `/control/calls` (`since` and `limit`, newest-first ordering), `/control/events` (merges config updates, omits `tools_call`), `/control/diagnostics` (token reported as bool only, stdio basenames only, no secrets), `/control/upstreams/{id}` (404 on unknown id), `/ui/` and `/ui/servers` SPA fallback, path-traversal prevention, `MCPQOS_UI=0` (404), and 403 on cross-site `Origin` and remote callers for all new routes.
+- **Console front-end build:** `npm --prefix ui run build` (`tsc --noEmit && vite build`) passed in 597 ms, outputting `mcpqos/ui/static/index.html` and `assets/console.{js,css}`.
+- **Wheel contents:** `python -m build` produced `mcp_qos-0.0.2.dev0-py3-none-any.whl` (44 files: `mcpqos/` including `mcpqos/ui/static/` and `dist-info`). No `paper/`, `results/`, `experiments/`, `.env`, or secrets.
+- **Lint & data integrity:** `ruff check --select E9,F63,F7,F82,F811 .` passed; `shasum -a 256 -c results/SHA256SUMS` reported 1,031 OK, 0 failed.
+- **Live browser QA (`http://localhost:8010/ui/`):** Tested all 9 pages (Dashboard, Connected Servers, Agents & Tiers, Admission Control, Security & Trust, Live Traces, Metrics, Settings, Diagnostics) with live `tools/call` traffic, light and dark themes, theme persistence across reload, and mobile/tablet/desktop layout. Fixed horizontal clipping on `.cmd` command copy boxes, card header/segmented control wrapping, HTML5 `step="any"` validation on tier-weight inputs, and immediate history refresh after config mutations.
