@@ -66,6 +66,7 @@ include = ["mcpqos", "mcpqos.*"]
 
 [tool.setuptools.package-data]
 "mcpqos.trust" = ["README.md"]
+"mcpqos.ui" = ["static/*", "static/assets/*"]
 
 [tool.ruff]
 line-length = 100
