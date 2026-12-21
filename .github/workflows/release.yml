@@ -32,7 +32,7 @@ jobs:
         with: { python-version: "3.11" }
       - run: python -m pip install --upgrade build
       - run: python -m build            # -> dist/*.whl and dist/*.tar.gz
-      - run: python -m pip install dist/*.whl && mcpqos version   # sanity: the wheel installs & runs
+      - run: python -m pip install dist/*.whl && mcp-qos version && mcpqos version   # sanity: the wheel installs & runs
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist/ }
 
