@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from trust.poison import SEV_RANK, Finding, scan_tools
+from mcpqos.trust.poison import SEV_RANK, Finding, scan_tools
 
 _DEDUCTION = {"critical": 40, "high": 20, "medium": 8, "low": 3, "info": 0}
 _GRADE_BANDS = [(90, "A"), (80, "B"), (70, "C"), (55, "D"), (0, "F")]
