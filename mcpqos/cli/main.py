@@ -281,11 +281,14 @@ def cmd_serve(args) -> int:
         pass
     shown_host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
     endpoint = f"http://{shown_host}:{port}/mcp"
+    console = ("off (MCPQOS_UI=0)" if os.environ.get("MCPQOS_UI", "1") == "0"
+               else f"http://{shown_host}:{port}/ui/")
     target = (f"{n_up} upstream server(s), {n_tools} tools" if n_up
               else ("demo MCP server (no upstream given)" if demo else "no upstream ready"))
     ctl = ("QPC on (searching for each backend's limit)" if args.controller
            else ("off: fixed caps" if caps else "off: no caps set"))
     print(f"\n  MCP endpoint:  {GREEN}{endpoint}{RST}")
+    print(f"  console:       {console}")
     print(f"  serving:       {target}")
     print(f"  QoS:           {'on' if args.qos else 'off (plain forwarding)'}")
     print(f"  controller:    {ctl}")
