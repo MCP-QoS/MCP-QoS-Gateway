@@ -1,0 +1,397 @@
+{"ts": 1797773411.665, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {}}}
+{"ts": 1797773412.108, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {}}}
+{"ts": 1797773412.616, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773413.127, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773413.628, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773414.136, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773414.639, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773415.148, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773415.655, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773416.163, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773416.673, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773417.172, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773417.674, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773418.192, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773418.679, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773419.179, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773419.687, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773420.188, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773420.697, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773421.196, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 32, "external_api": 32}}}
+{"ts": 1797773421.707, "backend": "postgres", "phase": "down", "kept": 32, "next_cap": 16, "reading": [119.96, 283.9]}
+{"ts": 1797773421.712, "backend": "fs", "phase": "down", "kept": 32, "next_cap": 16, "reading": [4.33, 11.4]}
+{"ts": 1797773421.72, "backend": "external_api", "phase": "down", "kept": 32, "next_cap": 16, "reading": [32.6, 89.3]}
+{"ts": 1797773421.725, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773422.207, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773422.711, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773423.218, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773423.728, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773424.235, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773424.734, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773425.244, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773425.75, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773426.26, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773426.77, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773427.28, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773427.781, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773428.292, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773428.791, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773429.296, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773429.805, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773430.307, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 16, "fs": 16, "external_api": 16}}}
+{"ts": 1797773430.818, "backend": "postgres", "phase": "down", "kept": 16, "next_cap": 8, "reading": [107.77, 174.7]}
+{"ts": 1797773430.819, "backend": "fs", "phase": "down", "kept": 32, "next_cap": 8, "reading": [5.68, 8.3]}
+{"ts": 1797773430.82, "backend": "external_api", "phase": "confirm_old", "kept": 32, "next_cap": 32, "reading": [16.42, 90.0]}
+{"ts": 1797773430.82, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773431.327, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773431.837, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773432.346, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773432.857, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773433.367, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773433.88, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773434.383, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773434.893, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773435.403, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773435.913, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773436.423, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773436.933, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773437.437, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773437.936, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773438.446, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773438.956, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773439.457, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 8, "fs": 8, "external_api": 32}}}
+{"ts": 1797773439.967, "backend": "postgres", "phase": "down", "kept": 8, "next_cap": 4, "reading": [106.04, 107.3]}
+{"ts": 1797773439.968, "backend": "fs", "phase": "down", "kept": 32, "next_cap": 4, "reading": [4.91, 7.9]}
+{"ts": 1797773439.969, "backend": "external_api", "phase": "confirm_new", "kept": 32, "next_cap": 16, "reading": [16.57, 79.7]}
+{"ts": 1797773439.969, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773440.476, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773440.986, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773441.496, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773442.006, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773442.516, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773443.02, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773443.521, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773444.027, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773444.528, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773445.038, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773445.544, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773446.045, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773446.549, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773447.049, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773447.559, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773448.07, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773448.578, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 4, "external_api": 16}}}
+{"ts": 1797773449.078, "backend": "postgres", "phase": "down", "kept": 4, "next_cap": 2, "reading": [108.14, 57.8]}
+{"ts": 1797773449.079, "backend": "fs", "phase": "down", "kept": 32, "next_cap": 2, "reading": [5.92, 6.6]}
+{"ts": 1797773449.08, "backend": "external_api", "phase": "down", "kept": 32, "next_cap": 8, "reading": [16.52, 84.2]}
+{"ts": 1797773449.08, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773449.579, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773450.089, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773450.59, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773451.099, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773451.603, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773452.113, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773452.623, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773453.124, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773453.634, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773454.144, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773454.654, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773455.164, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773455.674, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773456.175, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773456.681, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773457.188, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773457.698, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 2, "external_api": 8}}}
+{"ts": 1797773458.2, "backend": "postgres", "phase": "down", "kept": 2, "next_cap": 1, "reading": [105.28, 35.6]}
+{"ts": 1797773458.201, "backend": "fs", "phase": "down", "kept": 32, "next_cap": 1, "reading": [7.26, 7.0]}
+{"ts": 1797773458.202, "backend": "external_api", "phase": "down", "kept": 8, "next_cap": 4, "reading": [15.15, 79.3]}
+{"ts": 1797773458.203, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773458.709, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773459.21, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773459.712, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773460.216, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773460.719, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773461.22, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773461.725, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773462.231, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773462.737, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773463.245, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773463.755, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773464.26, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773464.769, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773465.276, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773465.786, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773466.295, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773466.805, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773467.316, "backend": "postgres", "phase": "confirm_old", "kept": 2, "next_cap": 32, "reading": [100.69, 30.2]}
+{"ts": 1797773467.317, "backend": "fs", "phase": "confirm_old", "kept": 32, "next_cap": 2, "reading": [6.16, 6.8]}
+{"ts": 1797773467.318, "backend": "external_api", "phase": "down", "kept": 8, "next_cap": 2, "reading": [17.01, 82.5]}
+{"ts": 1797773467.318, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773467.817, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773468.326, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773468.836, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773469.338, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773469.849, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773470.358, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773470.867, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773471.376, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773471.881, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773472.393, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773472.901, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773473.411, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773473.921, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773474.436, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773474.939, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773475.448, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773475.949, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32, "fs": 2, "external_api": 2}}}
+{"ts": 1797773476.452, "backend": "postgres", "phase": "confirm_new", "kept": 2, "next_cap": 1, "reading": [115.45, 301.4]}
+{"ts": 1797773476.455, "backend": "fs", "phase": "confirm_new", "kept": 32, "next_cap": 1, "reading": [5.41, 7.8]}
+{"ts": 1797773476.457, "backend": "external_api", "phase": "confirm_old", "kept": 8, "next_cap": 4, "reading": [23.96, 378.1]}
+{"ts": 1797773476.457, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773476.957, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773477.465, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773477.968, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773478.478, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773478.988, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773479.498, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773480.005, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773480.515, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773481.025, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773481.535, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773482.041, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773482.541, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773483.051, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773483.557, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773484.066, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773484.567, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773485.077, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 1, "external_api": 4}}}
+{"ts": 1797773485.578, "backend": "postgres", "phase": "settled", "kept": 2, "next_cap": 2, "reading": [98.96, 29.1]}
+{"ts": 1797773485.579, "backend": "fs", "phase": "settled", "kept": 32, "next_cap": 32, "reading": [6.03, 8.2]}
+{"ts": 1797773485.58, "backend": "external_api", "phase": "confirm_new", "kept": 8, "next_cap": 2, "reading": [13.79, 82.9]}
+{"ts": 1797773485.581, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773486.084, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773486.593, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773487.099, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773487.601, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773488.105, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773488.609, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773489.114, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773489.615, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773490.122, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773490.625, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773491.135, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773491.635, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773492.145, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773492.646, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773493.15, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773493.66, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773494.162, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773494.669, "backend": "external_api", "phase": "down", "kept": 8, "next_cap": 1, "reading": [18.05, 108.9]}
+{"ts": 1797773494.669, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773495.177, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773495.681, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773496.186, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773496.689, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773497.199, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773497.709, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773498.218, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773498.727, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773499.232, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773499.74, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773500.246, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773500.746, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773501.249, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773501.759, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773502.26, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773502.769, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773503.274, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773503.783, "backend": "external_api", "phase": "confirm_old", "kept": 8, "next_cap": 2, "reading": [12.45, 985.1]}
+{"ts": 1797773503.783, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773504.286, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773504.796, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773505.302, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773505.808, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773506.318, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773506.828, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773507.332, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773507.838, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773508.348, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773508.857, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773509.357, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773509.861, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773510.371, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773510.876, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773511.379, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773511.881, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773512.381, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 2}}}
+{"ts": 1797773512.882, "backend": "external_api", "phase": "confirm_new", "kept": 8, "next_cap": 1, "reading": [24.2, 376.5]}
+{"ts": 1797773512.882, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773513.381, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773513.891, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773514.401, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773514.911, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773515.412, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773515.916, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773516.425, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773516.935, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773517.438, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773517.944, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773518.446, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773518.949, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773519.454, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773519.957, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773520.458, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773520.968, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773521.474, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 1}}}
+{"ts": 1797773521.976, "backend": "external_api", "phase": "settled", "kept": 8, "next_cap": 8, "reading": [12.23, 1017.2]}
+{"ts": 1797773521.976, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773522.476, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773522.987, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773523.488, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773523.989, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773524.499, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773525.007, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773525.517, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773526.024, "backend": "postgres", "phase": "up", "kept": 2, "next_cap": 4, "reading": [100.89, 40.6]}
+{"ts": 1797773526.025, "backend": "fs", "phase": "down", "kept": 32, "next_cap": 16, "reading": [5.8, 7.2]}
+{"ts": 1797773526.025, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773526.533, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773527.043, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773527.547, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773528.047, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773528.557, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773529.063, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773529.563, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773530.066, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773530.575, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773531.076, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773531.587, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773532.095, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773532.604, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773533.105, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773533.615, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773534.125, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773534.635, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 4, "fs": 16, "external_api": 8}}}
+{"ts": 1797773535.139, "backend": "postgres", "phase": "settled", "kept": 2, "next_cap": 2, "reading": [109.81, 56.2]}
+{"ts": 1797773535.141, "backend": "fs", "phase": "confirm_old", "kept": 32, "next_cap": 32, "reading": [4.81, 6.7]}
+{"ts": 1797773535.141, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773535.641, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773536.15, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773536.654, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773537.163, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773537.673, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773538.173, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773538.677, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773539.187, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773539.697, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773540.207, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773540.717, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773541.226, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773541.732, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773542.237, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773542.746, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773543.255, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773543.765, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773544.266, "backend": "fs", "phase": "confirm_new", "kept": 32, "next_cap": 16, "reading": [7.26, 6.8]}
+{"ts": 1797773544.266, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773544.773, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773545.278, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773545.787, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773546.297, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773546.801, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773547.305, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773547.809, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773548.308, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773548.817, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773549.327, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773549.837, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773550.347, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773550.857, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773551.362, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773551.866, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773552.372, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773552.873, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 16, "external_api": 8}}}
+{"ts": 1797773553.383, "backend": "fs", "phase": "settled", "kept": 32, "next_cap": 32, "reading": [5.67, 6.6]}
+{"ts": 1797773553.384, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773553.893, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773554.393, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773554.895, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773555.398, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773555.899, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773556.406, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773556.914, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773557.421, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773557.93, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773558.434, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773558.936, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773559.439, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773559.949, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773560.449, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773560.95, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773561.449, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773561.949, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773562.451, "backend": "external_api", "phase": "up", "kept": 8, "next_cap": 16, "reading": [14.52, 85.2]}
+{"ts": 1797773562.451, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773562.953, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773563.461, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773563.971, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773564.479, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773564.986, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773565.488, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773565.998, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773566.499, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773567.007, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773567.513, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773568.021, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773568.531, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773569.041, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773569.551, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773570.056, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773570.559, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773571.063, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 16}}}
+{"ts": 1797773571.567, "backend": "external_api", "phase": "settled", "kept": 8, "next_cap": 8, "reading": [16.02, 83.4]}
+{"ts": 1797773571.568, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773572.077, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773572.583, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773573.093, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773573.596, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773574.096, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773574.606, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773575.108, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773575.619, "backend": "postgres", "phase": "down", "kept": 2, "next_cap": 1, "reading": [101.32, 38.7]}
+{"ts": 1797773575.619, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773576.123, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773576.632, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773577.142, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773577.652, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773578.162, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773578.672, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773579.18, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773579.69, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773580.193, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773580.703, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773581.213, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773581.718, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773582.219, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773582.728, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773583.235, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773583.739, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773584.249, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 1, "fs": 32, "external_api": 8}}}
+{"ts": 1797773584.76, "backend": "postgres", "phase": "settled", "kept": 2, "next_cap": 2, "reading": [99.88, 29.8]}
+{"ts": 1797773584.76, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773585.269, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773585.77, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773586.278, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773586.788, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773587.293, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773587.8, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773588.302, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773588.812, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773589.315, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773589.814, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773590.324, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773590.831, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773591.341, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773591.851, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773592.362, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
+{"ts": 1797773592.882, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 2, "fs": 32, "external_api": 8}}}
