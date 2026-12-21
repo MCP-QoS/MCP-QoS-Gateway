@@ -1,0 +1,59 @@
+{
+  "experiment": "e15_api_blind",
+  "backend": "external_api",
+  "ground_truth_c": 6,
+  "budget_cap": 32,
+  "blind_identified_cap": 8,
+  "blind_capacity_est_diag": 8,
+  "interactive_p99": 185.0,
+  "interactive_compliance": 1.0,
+  "interactive_slo_ms": 300.0,
+  "agents": 56,
+  "swept_knee": 6,
+  "xput_by_cap": [
+    [
+      1,
+      11.0
+    ],
+    [
+      2,
+      23.0
+    ],
+    [
+      3,
+      34.0
+    ],
+    [
+      4,
+      44.0
+    ],
+    [
+      5,
+      57.0
+    ],
+    [
+      6,
+      67.0
+    ],
+    [
+      7,
+      73.0
+    ],
+    [
+      8,
+      73.5
+    ],
+    [
+      10,
+      73.0
+    ],
+    [
+      12,
+      73.0
+    ],
+    [
+      16,
+      72.5
+    ]
+  ]
+}
