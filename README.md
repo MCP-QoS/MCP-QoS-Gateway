@@ -56,7 +56,7 @@ table: [`results/tables/reps_e7.md`](results/tables/reps_e7.md).</sub>
 - **Finds the limit online.** The QoS placement controller (QPC) lowers the cap while the backend is
   saturated and stops where throughput falls. It searches again when capacity changes.
 - **Guarded probe (research module).** A second probe, [`control/guarded_probe.py`](control/guarded_probe.py),
-  designed for mixed query costs; evaluated in E20 and E21, not yet wired into `mcpqos serve`.
+  designed for mixed query costs; evaluated in E20 and E21, not yet wired into `mcp-qos serve`.
 - **Per-call telemetry.** Time in parsing, in the gateway queue and at the server, for every call.
 - **Opt-in trust layer.** Tool-poisoning scan, per-call risk score, rug-pull pinning and an A–F scorecard
   (`TRUST_ENABLED=1`, [docs/15](docs/15-trust-and-security.md)).
@@ -67,16 +67,28 @@ table: [`results/tables/reps_e7.md`](results/tables/reps_e7.md).</sub>
 
 ## Quick start
 
-MCP-QoS is not on PyPI yet. Install from source (Python 3.11+):
+MCP-QoS is not on PyPI yet. Install from source (Python 3.11+). The gateway itself needs only
+FastAPI, Uvicorn and HTTPX:
 
 ```bash
 git clone https://github.com/MCP-QoS/MCP-QoS-Gateway.git
 cd MCP-QoS-Gateway
-make venv && pip install -e .     # installs the `mcpqos` CLI
+pip install .                     # the gateway: `mcp-qos` command (`mcpqos` also works)
 
-mcpqos doctor                     # check Python, dependencies and free ports
-mcpqos serve                      # reference server + gateway + controller -> http://127.0.0.1:8010/mcp
+mcp-qos doctor                    # check Python, dependencies and free ports
+mcp-qos serve                     # gateway + controller + demo server -> http://127.0.0.1:8010/mcp
+mcp-qos serve --upstream http://localhost:9000/mcp --upstream-name db   # your own MCP server
+mcp-qos status                    # health, upstreams, caps and per-tier latency
+mcp-qos config                    # effective settings and state-file paths
 ```
+
+With `--upstream` (repeatable) the demo server is not started. A stdio server is started without a
+shell and only if its program is listed in `MCPQOS_STDIO_ALLOWLIST`:
+`MCPQOS_STDIO_ALLOWLIST=npx mcp-qos serve --upstream-stdio "npx -y <server-package>"`.
+For fixed caps instead of the controller: `mcp-qos serve --no-controller --cap fs=8`.
+
+For research (experiments, simulator, figures, Research Lab), use a development install:
+`make venv && pip install -e ".[research]"`.
 
 Point any MCP client at the gateway, and tag each agent with its tier:
 
@@ -236,23 +248,27 @@ helps, when it settles on a wrong limit, and what the search costs. See
 | Works and is tested | Limits | Not done |
 |---|---|---|
 | Gateway, fair queue, admission gates, QPC | One machine; 3–6 runs per comparison | Multi-node gateways with shared state |
-| Unmodified MCP servers via the stdio bridge | Tier header must be trusted | Guarded probe in `mcpqos serve` |
+| Unmodified MCP servers via the stdio bridge | Tier header must be trusted | Guarded probe in `mcp-qos serve` |
 | Locked-down management API and upstream checks | QPC settles too low on mixed query costs | Capacity increases (only cuts were tested) |
 | 527 tests; CI on every pull request | Recorded traffic from one 8B model | Envoy and HiveMind head-to-head |
 
 ## Repository layout
 
 ```
-dataplane/      gateway: classifier, fair queue, admission gates, latency breakdown, admin guard
-control/        controllers: QPC, guarded probe, estimator, queueing model
+mcpqos/         the installed package (the only code in the wheel):
+  dataplane/      gateway: classifier, fair queue, admission gates, latency breakdown, admin guard
+  control/        the supported controller (QPC), estimator, optimizer, queueing model
+  trust/          opt-in poisoning scan, risk score, pinning, scorecard
+  mcp_servers/    stateless reference (demo) MCP server
+  cli/            the mcp-qos command
+control/        research controllers: guarded probe, probe and QPC variants
+dataplane/ trust/ mcp_servers/ cli/   aliases of the old module names (see docs/architecture/ADR-001)
 backends/       rate-limited API stub, Postgres schema, stdio-to-HTTP bridge
-mcp_servers/    stateless reference MCP server
-trust/          opt-in poisoning scan, risk score, pinning, scorecard
 simulator/      calibrated SimPy twin
 experiments/    one harness per experiment (index: experiments/README.md)
 results/        raw data per experiment, with checksums (index: results/README.md)
 analysis/       statistics, figures and tables, rebuilt from results/
-cli/ lab/       the mcpqos command and the Research Lab
+lab/            the Research Lab (server + React app)
 docs/ handbook/ design notes, experiment protocols and a long-form handbook
 ```
 
