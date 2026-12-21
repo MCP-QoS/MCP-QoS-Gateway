@@ -1,0 +1,46 @@
+{
+ "entry": {
+  "run_id": "pilot_V2D_C06_r02",
+  "stage": "pilot",
+  "variant": "V2D",
+  "C0": 6,
+  "C1": null,
+  "rep": 2,
+  "seed": 1374530256,
+  "duration_s": 90.0,
+  "shift_at_s": null,
+  "steady_from_s": 60.0,
+  "lane_fraction": 0.0
+ },
+ "git": {
+  "commit": "4f5b686acb7342cbde9d919f3f0a2f6db8c35f38",
+  "dirty": false
+ },
+ "python": "3.11.7",
+ "argv": [
+  "/Users/sudharsan/Downloads/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures-main/experiments/e16/run.py",
+  "run",
+  "--plan",
+  "results/e16/plan_pilot.json"
+ ],
+ "t_start": 1793175268.8072681,
+ "slo_ms": 300.0,
+ "budget_cap": 32,
+ "workload": {
+  "interactive": 6,
+  "batch": 44,
+  "background": 6,
+  "think_int_ms": 120.0
+ },
+ "weights": {
+  "interactive": 8,
+  "batch": 5,
+  "background": 1
+ },
+ "t_load_start": 1793175270.26252,
+ "t_load_end": 1793175361.0055628,
+ "shift": null,
+ "n_rows": 6311,
+ "status": "ok",
+ "t_end": 1793175361.729728
+}
