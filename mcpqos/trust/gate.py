@@ -18,10 +18,10 @@ from __future__ import annotations
 
 import os
 
-from trust.poison import Finding, scan_tools
-from trust.policy import Decision, decide
-from trust.registry import ToolRegistry
-from trust.risk import RiskAssessment, assess_call
+from mcpqos.trust.poison import Finding, scan_tools
+from mcpqos.trust.policy import Decision, decide
+from mcpqos.trust.registry import ToolRegistry
+from mcpqos.trust.risk import RiskAssessment, assess_call
 
 _registry: ToolRegistry | None = None
 
