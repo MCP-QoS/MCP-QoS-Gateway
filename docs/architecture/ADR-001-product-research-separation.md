@@ -132,7 +132,7 @@ cannot be reached by typing a URL into the product console.
 3. Compare page: remove it, or keep it with an "illustrative, not measured" banner? It currently
    shows an "RL Controller" that does not exist.
 
-## Implementation notes (Stages 1 and 2, 2026-12-21)
+## Implementation notes (Stages 1, 2 and 4, 2026-12-21)
 
 - Package names kept their old leaf names under the namespace (`mcpqos.mcp_servers`, not
   `mcpqos.servers`), so every alias is a plain prefix mapping.
@@ -146,6 +146,11 @@ cannot be reached by typing a URL into the product console.
   or `--upstream-stdio` it is not started (a new option, so no existing invocation changes).
 - One test expectation changed: `tests/test_probe_variants.py` checked the controller class's
   module name, which is now `mcpqos.control.qpc_controller`.
-- Not yet done (Stages 3–5): authenticated agent identity, `/mcp` authentication, a separate
-  management listener, response-size limit and DNS re-check, the product console, the full README
-  and docs restructure, `server.json` and the registry job.
+- **Stage 4 (product console):** built in `ui/` and compiled into `mcpqos/ui/static/` (44 files in
+  the wheel). Served at `/ui/` by `mcpqos/dataplane/proxy.py` (`MCPQOS_UI=0` disables it), backed by
+  admin-guarded `/control/calls`, `/control/events`, `/control/diagnostics` and
+  `/control/upstreams/{id}`. `lab/` was left untouched (including the Compare page, awaiting
+  maintainer decision on removal vs. keeping it labelled).
+- Not yet done (Stages 3 and 5): authenticated agent identity, `/mcp` authentication, a separate
+  management listener, response-size limit and DNS re-check, the full README and docs restructure,
+  `server.json` and the registry job.
