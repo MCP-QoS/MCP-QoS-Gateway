@@ -358,6 +358,13 @@ async def traces(n: int = 60) -> dict:
     return {"traces": out}
 
 
+@app.get("/api/version")
+async def version() -> dict:
+    """The package version, so the UI never shows a hard-coded one."""
+    from mcpqos import __version__
+    return {"version": __version__}
+
+
 @app.get("/api/results")
 async def results() -> dict:
     """Saved experiment metadata, newest first (the research-notebook view)."""
@@ -386,8 +393,10 @@ async def figures() -> dict:
         name = os.path.basename(path)[:-4]
         figs.append({
             "name": name,
-            "png": f"/results/figures/{name}.png",
-            "pdf": f"/results/figures/{name}.pdf" if os.path.exists(os.path.join(fdir, name + ".pdf")) else None,
+            # Served by the StaticFiles mount below (/paper/figures), which the Vite dev server
+            # also proxies. The old /results/figures/ URLs matched no route (broken previews).
+            "png": f"/paper/figures/{name}.png",
+            "pdf": f"/paper/figures/{name}.pdf" if os.path.exists(os.path.join(fdir, name + ".pdf")) else None,
             "mtime": os.path.getmtime(path),
         })
     stats_path = os.path.join(ROOT, "results", "tables", "evaluation.md")
