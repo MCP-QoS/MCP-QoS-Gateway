@@ -86,6 +86,13 @@ _tasks = tasks.TaskStore()   # Tasks extension; policy-neutral (MCPQOS_TASKS=off
 # under the GIL; /control/state aggregates the last `window_s` seconds on demand.
 _window: deque[tuple] = deque(maxlen=50_000)
 
+# The same calls with their tool, agent and upstream, for the console's Live Traces view
+# (`/control/calls`). Separate from `_window` so the controller's telemetry shape is unchanged.
+_calls: deque[dict] = deque(maxlen=2_000)
+# Changes made through /control/config (by the QPC controller, the CLI or the console).
+_config_events: deque[dict] = deque(maxlen=500)
+_STARTED_TS = time.time()
+
 # Multi-server gateway: real MCP servers registered at runtime (empty => legacy single-target
 # forwarding to MCP_SERVER_URL, so every experiment keeps working unchanged).
 _registry = UpstreamRegistry()
@@ -279,6 +286,15 @@ async def disconnect_upstream(request: Request) -> dict:
     return {"disconnected": ok, "upstreams": _registry.list_public()}
 
 
+@app.get("/control/upstreams/{up_id}", dependencies=_ADMIN)
+async def get_upstream(up_id: str) -> JSONResponse:
+    """One registered server with its full trust scorecard (every finding, by severity)."""
+    up = _registry.get(up_id)
+    if up is None:
+        return JSONResponse({"error": "no such upstream"}, status_code=404)
+    return JSONResponse({"upstream": up.public(), "scorecard": up.scorecard})
+
+
 @app.post("/control/rescan", dependencies=_ADMIN)
 async def rescan_upstreams() -> dict:
     """Re-fetch + re-scan every registered upstream now (manual rug-pull check). Returns any
@@ -409,8 +425,95 @@ async def control_config(request: Request) -> dict:
     if "caps" in body:
         for backend_id, cap in body["caps"].items():
             await _sched.set_capacity(backend_id, int(cap))
+    change = {k: body[k] for k in ("qos_enabled", "weights", "caps") if k in body}
+    if change:
+        _config_events.append({"ts": time.time(), "event": "config", **change})
     return {"applied": True, "qos_enabled": _qos_enabled,
             "weights": dict(scheduler.WEIGHTS), "gates": _sched.snapshot()}
+
+
+@app.get("/control/calls", dependencies=_ADMIN)
+async def recent_calls(limit: int = 200, since: float = 0.0) -> dict:
+    """The most recent tools/call records (newest first): agent (self-reported), tool, tier,
+    backend, upstream, latency split and outcome. Read-only; kept in memory (last 2,000)."""
+    rows = [c for c in list(_calls) if c["ts"] > since]
+    rows.reverse()
+    return {"n": len(rows), "calls": rows[:max(1, min(limit, 2000))]}
+
+
+@app.get("/control/events", dependencies=_ADMIN)
+async def recent_events(limit: int = 100) -> dict:
+    """Gateway events, newest first: upstream connects and rescans, assignment changes,
+    tools/list scans, configuration changes (caps, weights, QoS on/off). Per-call trust
+    decisions are left out (see /trust/state)."""
+    trust = [e for e in list(_trust_log) if e.get("event") != "tools_call"]
+    rows = sorted(trust + list(_config_events), key=lambda e: e.get("ts", 0), reverse=True)
+    return {"events": rows[:max(1, min(limit, 500))]}
+
+
+@app.get("/control/diagnostics", dependencies=_ADMIN)
+async def diagnostics() -> dict:
+    """What this gateway is running with. Secrets are reported as set/unset only, and stdio
+    programs by name only (no paths)."""
+    import platform
+    import sys as _sys
+
+    from mcpqos.trust.policy import current_mode
+    allow = [os.path.basename(p.strip()) for p in
+             os.environ.get("MCPQOS_STDIO_ALLOWLIST", "").split(",") if p.strip()]
+    last = _config_events[-1]["ts"] if _config_events else None
+    return {
+        "version": __version__, "started_ts": _STARTED_TS,
+        "uptime_s": round(time.time() - _STARTED_TS, 1),
+        "python": platform.python_version(), "platform": f"{platform.system()} {platform.machine()}",
+        "executable_is_venv": _sys.prefix != getattr(_sys, "base_prefix", _sys.prefix),
+        "qos_enabled": _qos_enabled, "trust_enabled": TRUST_ENABLED, "trust_mode": current_mode(),
+        "token_bucket": TOKEN_BUCKET_ENABLED, "tasks_mode": tasks.TASK_MODE,
+        "protocol_versions": {"modern": list(mcp_protocol.MODERN_VERSIONS),
+                              "legacy": list(mcp_protocol.LEGACY_VERSIONS)},
+        "security": {
+            "admin_token_set": bool(admin_guard.admin_token()),
+            "admin_loopback_allowed": os.environ.get("MCPQOS_ADMIN_LOOPBACK", "1") != "0",
+            "stdio_allowlist": allow,
+            "upstream_private_allowed": os.environ.get("MCPQOS_UPSTREAM_ALLOW_PRIVATE") == "1",
+            "extra_origins": len(_ALLOWED_ORIGINS),
+        },
+        "counts": {"upstreams": len(_registry.list_public()), "sessions": len(_sessions),
+                   "calls_recorded": len(_calls), "window_rows": len(_window)},
+        "controller": {"config_updates": len(_config_events), "last_update_ts": last},
+        "legacy_target": MCP_SERVER_URL if not _registry.has_upstreams() else None,
+    }
+
+
+# ------------------------------------------------------------------------ product console
+# The console (mcpqos/ui/static, built from ui/) is static files only; every number it shows
+# comes from the guarded /control/* and /trust/state routes above. MCPQOS_UI=0 turns it off.
+UI_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui", "static")
+_UI_HEADERS = {"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
+               "Referrer-Policy": "no-referrer"}
+
+
+@app.get("/ui", include_in_schema=False)
+async def ui_root():
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/ui/")
+
+
+@app.get("/ui/{path:path}", include_in_schema=False)
+async def ui_files(path: str):
+    from fastapi.responses import FileResponse, HTMLResponse
+    if os.environ.get("MCPQOS_UI", "1") == "0":
+        return HTMLResponse("The MCP-QoS console is turned off (MCPQOS_UI=0).", status_code=404)
+    index = os.path.join(UI_DIR, "index.html")
+    if not os.path.isfile(index):
+        return HTMLResponse("The MCP-QoS console is not built. In a source checkout run "
+                            "<code>npm --prefix ui ci && npm --prefix ui run build</code>.",
+                            status_code=404)
+    if path:
+        candidate = os.path.normpath(os.path.join(UI_DIR, path))
+        if candidate.startswith(UI_DIR + os.sep) and os.path.isfile(candidate):
+            return FileResponse(candidate, headers={**_UI_HEADERS, "Cache-Control": "no-cache"})
+    return FileResponse(index, headers={**_UI_HEADERS, "Cache-Control": "no-cache"})
 
 
 def _rpc_ok(req_id, result) -> dict:
@@ -659,6 +762,7 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
         in_flight = gate.in_flight
 
     t_dispatched = time.perf_counter_ns()
+    resolved = None
     try:
         # Route to the registered upstream that owns this tool; else legacy single target.
         resolved = _registry.resolve(cls.tool) if _registry.has_upstreams() else None
@@ -701,6 +805,13 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
 
     _window.append((time.time(), cls.tier, cls.backend_id,
                     total_ms, queue_ms, exec_ms, server_exec_ms, ok))
+    err = payload.get("error") if isinstance(payload, dict) else None
+    _calls.append({"ts": time.time(), "agent": agent, "tool": cls.tool, "tier": cls.tier,
+                   "backend": cls.backend_id,
+                   "upstream": resolved[0].name if resolved is not None else None,
+                   "total_ms": round(total_ms, 3), "queue_ms": round(queue_ms, 3),
+                   "exec_ms": round(exec_ms, 3), "ok": ok, "status": status,
+                   "error": (err.get("message") if isinstance(err, dict) else None)})
 
     assert _trace is not None
     _trace.write(Sample(
