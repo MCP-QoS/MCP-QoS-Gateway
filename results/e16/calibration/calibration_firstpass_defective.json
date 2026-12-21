@@ -1,0 +1,44 @@
+{
+ "3": {
+  "internal_wait_ms": 86.8,
+  "service_ms": 776.9,
+  "ratio": 0.11,
+  "saturated": false,
+  "status": "ok"
+ },
+ "5": {
+  "internal_wait_ms": 72.9,
+  "service_ms": 439.6,
+  "ratio": 0.17,
+  "saturated": false,
+  "status": "ok"
+ },
+ "6": {
+  "internal_wait_ms": 73.3,
+  "service_ms": 358.2,
+  "ratio": 0.2,
+  "saturated": false,
+  "status": "ok"
+ },
+ "7": {
+  "internal_wait_ms": 76.7,
+  "service_ms": 293.6,
+  "ratio": 0.26,
+  "saturated": false,
+  "status": "ok"
+ },
+ "10": {
+  "internal_wait_ms": 62.6,
+  "service_ms": 192.8,
+  "ratio": 0.32,
+  "saturated": false,
+  "status": "ok"
+ },
+ "13": {
+  "internal_wait_ms": 66.0,
+  "service_ms": 130.0,
+  "ratio": 0.51,
+  "saturated": true,
+  "status": "ok"
+ }
+}
