@@ -23,7 +23,7 @@ import time
 from importlib import import_module
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = "1.0.0"
+VERSION = "0.0.1"
 
 # component -> (module:app, default port, env)
 PROXY_PORT = int(os.environ.get("MCPQOS_PROXY_PORT", "8010"))

@@ -74,7 +74,7 @@ mcpqos doctor
 ```
 An example of successful output:
 ```
-MCP-QoS 1.0.0 — environment check
+MCP-QoS 0.0.1 — environment check
 
   ✓ Python 3.11.5 (need ≥ 3.11)
   ✓ import fastapi

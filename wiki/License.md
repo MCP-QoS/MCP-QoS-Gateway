@@ -76,7 +76,7 @@ authors:
 repository-code: "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
 url: "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
 license: MIT
-version: "0.9.0"
+version: "0.0.1"
 date-released: "2026-07-11"
 ```
 
