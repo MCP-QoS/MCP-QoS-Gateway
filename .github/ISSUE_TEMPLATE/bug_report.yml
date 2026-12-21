@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in MCP-QoS isn't behaving as documented.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you run, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. make venv
+        2. make e7
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component
+      options:
+        - data plane (proxy / scheduler / admission)
+        - control plane (estimator / probe / optimizer / QPC)
+        - experiments / analysis pipeline
+        - simulator (digital twin)
+        - Research Lab (UI / backend)
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "OS, Python version, Postgres/Node versions if relevant"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: "Tail of /tmp/mcpqos_*.log for the affected stack component."
+      render: shell
