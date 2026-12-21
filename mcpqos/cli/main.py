@@ -186,6 +186,17 @@ def cmd_serve(args) -> int:
         return 2
 
     port = args.port
+    admin_port = args.admin_port
+    if admin_port is not None:
+        if admin_port < 0 or admin_port > 65535:
+            print(f"{RED}error:{RST} --admin-port must be between 1 and 65535")
+            return 2
+        if admin_port == port:
+            print(f"{RED}error:{RST} --admin-port ({admin_port}) must differ from --port ({port})")
+            return 2
+    else:
+        raw_ap = os.environ.get("MCPQOS_ADMIN_PORT", "").strip()
+        admin_port = int(raw_ap) if raw_ap.isdigit() else 0
     env = {**os.environ, "PYTHONPATH": REPO_ROOT if IN_REPO else os.environ.get("PYTHONPATH", "")}
     if args.api_stub:
         env["API_STUB_URL"] = f"http://127.0.0.1:{API_PORT}/call"
@@ -220,11 +231,13 @@ def cmd_serve(args) -> int:
     # cannot bypass admission by calling them directly.
     local = [_py(), "-m", "uvicorn", "--host", "127.0.0.1", "--no-access-log"]
     if args.host not in ("127.0.0.1", "localhost", "::1"):
-        print(f"{YEL}warning:{RST} the MCP endpoint is reachable from other hosts and has no "
-              "authentication; put it behind a trusted network or proxy (see SECURITY.md)")
-        if not os.environ.get("MCPQOS_ADMIN_TOKEN"):
+        if not os.environ.get("MCPQOS_MCP_TOKEN"):
+            print(f"{YEL}warning:{RST} the MCP endpoint is reachable from other hosts and has no "
+                  "authentication; set MCPQOS_MCP_TOKEN or put it behind a trusted network/proxy "
+                  "(see SECURITY.md)")
+        if not os.environ.get("MCPQOS_ADMIN_TOKEN") and not admin_port:
             print(f"{DIM}note: the management API stays local-only; set MCPQOS_ADMIN_TOKEN to "
-                  f"manage it from other hosts{RST}")
+                  f"manage it from other hosts (or use --admin-port){RST}")
     if args.api_stub:
         spawn(f"api stub         :{API_PORT}",
               local + ["backends.api_stub.server:app", "--port", str(API_PORT)],
@@ -233,22 +246,26 @@ def cmd_serve(args) -> int:
         spawn(f"demo MCP server  :{SERVER_PORT}",
               local + ["mcpqos.mcp_servers.reference_server:app", "--port", str(SERVER_PORT)])
         time.sleep(1.0)
+    gw_env = {"QOS_ENABLED": "1" if args.qos else "0",
+              "MCP_SERVER_URL": f"http://127.0.0.1:{SERVER_PORT}/mcp"}
+    if admin_port:
+        gw_env["MCPQOS_ADMIN_PORT"] = str(admin_port)
     spawn(f"gateway          :{port}", u + ["mcpqos.dataplane.proxy:app", "--port", str(port)],
-          {"QOS_ENABLED": "1" if args.qos else "0",
-           "MCP_SERVER_URL": f"http://127.0.0.1:{SERVER_PORT}/mcp"})
+          gw_env)
     signal.signal(signal.SIGINT, shutdown)
     signal.signal(signal.SIGTERM, shutdown)
 
     base = f"http://127.0.0.1:{port}"
+    admin_base = f"http://127.0.0.1:{admin_port}" if admin_port else base
     health = _wait_healthy(base)
-    if health is None:
+    if health is None or (admin_port and _wait_healthy(admin_base) is None):
         print(f"{RED}the gateway did not become healthy on {base}; shutting down.{RST}")
         shutdown()
 
     for spec in specs:
         label = spec["name"] or spec["target"]
         try:
-            r = _admin("POST", base, "/control/upstreams",
+            r = _admin("POST", admin_base, "/control/upstreams",
                        {"name": spec["name"], "transport": spec["transport"],
                         "target": spec["target"]})
             up = (r.json() or {}).get("upstream") or {}
@@ -263,38 +280,42 @@ def cmd_serve(args) -> int:
 
     if caps:
         try:
-            _admin("POST", base, "/control/config", {"caps": caps})
+            _admin("POST", admin_base, "/control/config", {"caps": caps})
             print(f"  {GREEN}✓{RST} fixed caps: " + ", ".join(f"{b}={n}" for b, n in caps.items()))
         except Exception as e:  # noqa: BLE001
             print(f"  {RED}✗{RST} could not set caps: {e}")
 
     if args.controller:
-        spawn("QPC controller", [_py(), "-m", "mcpqos.control.qpc_controller", "--proxy", base,
+        spawn("QPC controller", [_py(), "-m", "mcpqos.control.qpc_controller", "--proxy", admin_base,
                                   "--interval", "1.0", "--dwell", "3"])
 
     n_up, n_tools = 0, 0
     try:
-        ups = _admin("GET", base, "/control/upstreams", timeout=5.0).json().get("upstreams", [])
+        ups = _admin("GET", admin_base, "/control/upstreams", timeout=5.0).json().get("upstreams", [])
         n_up = sum(1 for x in ups if x.get("status") == "ready")
         n_tools = sum(len(x.get("tools") or []) for x in ups if x.get("status") == "ready")
     except Exception:  # noqa: BLE001
         pass
     shown_host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
     endpoint = f"http://{shown_host}:{port}/mcp"
+    console_port = admin_port or port
+    console_host = "127.0.0.1" if admin_port else shown_host
     console = ("off (MCPQOS_UI=0)" if os.environ.get("MCPQOS_UI", "1") == "0"
-               else f"http://{shown_host}:{port}/ui/")
+               else f"http://{console_host}:{console_port}/ui/")
     target = (f"{n_up} upstream server(s), {n_tools} tools" if n_up
               else ("demo MCP server (no upstream given)" if demo else "no upstream ready"))
     ctl = ("QPC on (searching for each backend's limit)" if args.controller
            else ("off: fixed caps" if caps else "off: no caps set"))
     print(f"\n  MCP endpoint:  {GREEN}{endpoint}{RST}")
     print(f"  console:       {console}")
+    if admin_port:
+        print(f"  admin API:     http://127.0.0.1:{admin_port} (loopback only)")
     print(f"  serving:       {target}")
     print(f"  QoS:           {'on' if args.qos else 'off (plain forwarding)'}")
     print(f"  controller:    {ctl}")
     state_file = os.environ.get("MCPQOS_GATEWAY_STATE", os.path.join(CONFIG_DIR, "gateway.json"))
     print(f"  state files:   {os.path.dirname(state_file)}  {DIM}(mcp-qos config lists them){RST}")
-    print(f"  status:        mcp-qos status --port {port}")
+    print(f"  status:        mcp-qos status --port {admin_port or port}")
     print(f"\n{DIM}Next: connect an MCP client, e.g.{RST}")
     print(f"  claude mcp add --transport http mcp-qos {endpoint} --header \"X-Agent-Tier: interactive\"")
     print(f"{DIM}Ctrl-C to stop.{RST}")
@@ -360,15 +381,24 @@ def config_items() -> list[tuple[str, str, str]]:
     def env(name: str, default: str) -> str:
         return os.environ.get(name, default)
     token = "set" if os.environ.get("MCPQOS_ADMIN_TOKEN") else "unset"
+    mcp_tok = "set" if os.environ.get("MCPQOS_MCP_TOKEN") else "unset"
+    ag_toks = "set" if os.environ.get("MCPQOS_AGENT_TOKENS") else "unset"
+    ag_key = "set" if os.environ.get("MCPQOS_AGENT_SIGNING_KEY") else "unset"
     return [
         ("MCPQOS_PROXY_PORT", env("MCPQOS_PROXY_PORT", "8010"), "gateway port (or serve --port)"),
+        ("MCPQOS_ADMIN_PORT", env("MCPQOS_ADMIN_PORT", ""), "optional loopback-only port for /control and /ui"),
         ("MCPQOS_SERVER_PORT", env("MCPQOS_SERVER_PORT", "8001"), "demo MCP server port"),
         ("MCPQOS_ADMIN_TOKEN", token, "token for the management API from other hosts"),
         ("MCPQOS_ADMIN_LOOPBACK", env("MCPQOS_ADMIN_LOOPBACK", "1"), "0 = require the token locally too"),
+        ("MCPQOS_MCP_TOKEN", mcp_tok, "optional bearer token required on /mcp"),
+        ("MCPQOS_AGENT_TOKENS", ag_toks, "optional per-agent identity tokens (agent=tok or JSON)"),
+        ("MCPQOS_AGENT_SIGNING_KEY", ag_key, "optional HMAC key for signed per-agent tokens"),
         ("MCPQOS_ALLOWED_ORIGINS", env("MCPQOS_ALLOWED_ORIGINS", ""), "extra browser origins"),
         ("MCPQOS_STDIO_ALLOWLIST", env("MCPQOS_STDIO_ALLOWLIST", ""), "programs a stdio upstream may run"),
         ("MCPQOS_UPSTREAM_ALLOW_PRIVATE", env("MCPQOS_UPSTREAM_ALLOW_PRIVATE", "0"), "1 = allow private-network upstreams"),
         ("MCPQOS_UPSTREAM_ALLOW_HOSTS", env("MCPQOS_UPSTREAM_ALLOW_HOSTS", ""), "hosts exempt from the address check"),
+        ("MCPQOS_UPSTREAM_DNS_RECHECK", env("MCPQOS_UPSTREAM_DNS_RECHECK", "1"), "1 = re-check upstream DNS before HTTP RPCs"),
+        ("MCPQOS_MAX_RESPONSE_BYTES", env("MCPQOS_MAX_RESPONSE_BYTES", "10485760"), "max upstream reply bytes (0 = unlimited)"),
         ("TRUST_ENABLED", env("TRUST_ENABLED", "0"), "1 = scan tools and score calls"),
         ("TRUST_MODE", env("TRUST_MODE", "monitor"), "monitor | guard | strict"),
         ("MCPQOS_GATEWAY_STATE", env("MCPQOS_GATEWAY_STATE", os.path.join(CONFIG_DIR, "gateway.json")), "registered upstreams"),
@@ -543,6 +573,18 @@ def cmd_lab(args) -> int:
                             "--port", str(args.port)], cwd=ROOT, env=env)
 
 
+def cmd_token(args) -> int:
+    """Mint a signed per-agent token for Stage 3 agent authentication (S1)."""
+    from mcpqos.dataplane.security import mint_agent_token
+    try:
+        tok = mint_agent_token(args.agent, key=args.key)
+    except ValueError as e:
+        print(f"{RED}error:{RST} {e}")
+        return 2
+    print(tok)
+    return 0
+
+
 # ----------------------------------------------------------------------------- main
 def main(argv=None) -> int:
     prog = os.path.basename(sys.argv[0]) if sys.argv and sys.argv[0] else "mcp-qos"
@@ -558,6 +600,8 @@ def main(argv=None) -> int:
     s = sub.add_parser("serve", help="start the gateway (with the demo server if no --upstream)")
     s.add_argument("--host", default="127.0.0.1", help="address the MCP endpoint listens on")
     s.add_argument("--port", type=int, default=PROXY_PORT, help=f"gateway port (default {PROXY_PORT})")
+    s.add_argument("--admin-port", type=int, default=None, metavar="PORT",
+                   help="serve /control/* and /ui/ on a separate loopback-only port")
     s.add_argument("--upstream", action="append", default=[], metavar="URL",
                    help="HTTP MCP server to put behind the gateway (repeatable)")
     s.add_argument("--upstream-stdio", action="append", default=[], metavar="COMMAND",
@@ -583,6 +627,11 @@ def main(argv=None) -> int:
     cf = sub.add_parser("config", help="show the effective configuration")
     cf.add_argument("--json", action="store_true")
     cf.set_defaults(func=cmd_config)
+
+    tk = sub.add_parser("token", help="mint a signed per-agent token (uses MCPQOS_AGENT_SIGNING_KEY)")
+    tk.add_argument("agent", help="agent name to bind into the token")
+    tk.add_argument("--key", default=None, help="signing key (defaults to MCPQOS_AGENT_SIGNING_KEY)")
+    tk.set_defaults(func=cmd_token)
 
     sc = sub.add_parser("scan", help="trust-score an MCP server (poisoning / rug-pull / A-F grade)")
     sc.add_argument("target", help="URL, stdio command, or path to a tools/list JSON")
