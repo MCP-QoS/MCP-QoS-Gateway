@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a capability, experiment, or backend for MCP-QoS.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: "A mechanism, a new backend to meter, an experiment, or a controller improvement."
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: I have read docs/10-roadmap.md and this isn't already planned.
