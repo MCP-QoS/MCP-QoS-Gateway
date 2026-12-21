@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" font-family="Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="req" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#1a1a1a"/></marker>
+  </defs>
+  <rect width="980" height="470" fill="#ffffff"/>
+  <text x="20" y="28" font-size="13" font-weight="bold" fill="#1a1a1a">The testbed: what is real and what is synthetic</text>
+
+  <!-- the one machine -->
+  <rect x="14" y="42" width="752" height="342" rx="8" fill="#fcfcfc" stroke="#1a1a1a" stroke-width="0.9" stroke-dasharray="6,3"/>
+  <text x="28" y="62" font-size="11" font-weight="bold" fill="#1a1a1a">One Mac (Apple M5, 16 GB) — every component on localhost, no network hops</text>
+
+  <!-- column labels -->
+  <g font-size="10" fill="#6e6e6e" font-weight="bold" text-anchor="middle">
+    <text x="127" y="84">LOAD / AGENTS</text>
+    <text x="347" y="84">GATEWAY</text>
+    <text x="521" y="84">MCP SERVERS</text>
+    <text x="680" y="84">BACKENDS</text>
+  </g>
+
+  <!-- load sources -->
+  <rect x="30" y="94" width="195" height="82" rx="4" fill="#f0f0f0" stroke="#9a9a9a" stroke-dasharray="4,2"/>
+  <text x="127" y="113" text-anchor="middle" font-size="11" font-weight="bold">Load generator</text>
+  <text x="127" y="129" text-anchor="middle" font-size="9.5">one OS process per "agent"</text>
+  <text x="127" y="143" text-anchor="middle" font-size="9.5">fixed tool mixes + think times</text>
+  <text x="127" y="164" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">E1–E15 · no LLM involved</text>
+
+  <rect x="30" y="186" width="195" height="82" rx="4" fill="#f3eff6" stroke="#7a6db0"/>
+  <text x="127" y="205" text-anchor="middle" font-size="11" font-weight="bold">LLM agents (qwen3:8b)</text>
+  <text x="127" y="221" text-anchor="middle" font-size="9.5">real model, real decisions</text>
+  <text x="127" y="235" text-anchor="middle" font-size="9.5">synthetic task, known answers</text>
+  <text x="127" y="256" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">Phase 3 pilot only</text>
+
+  <rect x="30" y="278" width="195" height="94" rx="4" fill="#fff" stroke="#9a9a9a" stroke-dasharray="2,3"/>
+  <text x="127" y="297" text-anchor="middle" font-size="11" font-weight="bold" fill="#6e6e6e">Real agent clients</text>
+  <text x="127" y="313" text-anchor="middle" font-size="9.5" fill="#6e6e6e">Claude Code, Cursor, …</text>
+  <text x="127" y="327" text-anchor="middle" font-size="9.5" fill="#6e6e6e">can connect (MCP 2026 + legacy)</text>
+  <text x="127" y="348" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">not used in any measured</text>
+  <text x="127" y="361" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">experiment</text>
+
+  <!-- gateway -->
+  <rect x="265" y="130" width="165" height="170" rx="4" fill="#e8f2ee" stroke="#00755e" stroke-width="1.2"/>
+  <text x="347" y="152" text-anchor="middle" font-size="12" font-weight="bold">MCP-QoS</text>
+  <text x="347" y="170" text-anchor="middle" font-size="9.5">proxy: classify · WFQ ·</text>
+  <text x="347" y="184" text-anchor="middle" font-size="9.5">admission · measure</text>
+  <text x="347" y="206" text-anchor="middle" font-size="9.5">+ QPC controller</text>
+  <text x="347" y="220" text-anchor="middle" font-size="9.5">(probe, estimator,</text>
+  <text x="347" y="234" text-anchor="middle" font-size="9.5">queueing model)</text>
+  <text x="347" y="262" text-anchor="middle" font-size="9" fill="#00614d" font-weight="bold">real code, real timings</text>
+  <text x="347" y="277" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">overhead 0.35 ms p99</text>
+
+  <!-- MCP servers -->
+  <rect x="460" y="104" width="122" height="96" rx="4" fill="#fbe8ce" stroke="#ce9445"/>
+  <text x="521" y="124" text-anchor="middle" font-size="11" font-weight="bold">Reference server</text>
+  <text x="521" y="141" text-anchor="middle" font-size="9.5">our own MCP server</text>
+  <text x="521" y="155" text-anchor="middle" font-size="9.5">real queries / calls</text>
+  <text x="521" y="181" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">most experiments</text>
+
+  <rect x="460" y="216" width="122" height="104" rx="4" fill="#e3efe4" stroke="#5e8c61" stroke-width="1.1"/>
+  <text x="521" y="236" text-anchor="middle" font-size="11" font-weight="bold">Official servers</text>
+  <text x="521" y="253" text-anchor="middle" font-size="9.5">filesystem + postgres</text>
+  <text x="521" y="267" text-anchor="middle" font-size="9.5">(@modelcontextprotocol)</text>
+  <text x="521" y="281" text-anchor="middle" font-size="9.5">via stdio↔HTTP bridge</text>
+  <text x="521" y="306" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">E11 / E12 only</text>
+
+  <!-- backends -->
+  <rect x="612" y="94" width="136" height="80" rx="4" fill="#e3efe4" stroke="#5e8c61" stroke-width="1.1"/>
+  <text x="680" y="113" text-anchor="middle" font-size="11" font-weight="bold">PostgreSQL 18</text>
+  <text x="680" y="129" text-anchor="middle" font-size="9.5">real database, 50k rows</text>
+  <text x="680" y="143" text-anchor="middle" font-size="9.5">real connection pool</text>
+  <text x="680" y="162" text-anchor="middle" font-size="9" fill="#3f6b42" font-weight="bold">real contention</text>
+
+  <rect x="612" y="184" width="136" height="88" rx="4" fill="#fbe8ce" stroke="#ce9445"/>
+  <text x="680" y="203" text-anchor="middle" font-size="11" font-weight="bold">API stub</text>
+  <text x="680" y="219" text-anchor="middle" font-size="9.5">real concurrency limit</text>
+  <text x="680" y="233" text-anchor="middle" font-size="9.5">+ queue + 429s</text>
+  <text x="680" y="247" text-anchor="middle" font-size="9.5">service time simulated</text>
+  <text x="680" y="262" text-anchor="middle" font-size="9" fill="#8a5a1a" font-weight="bold">real queueing, fake work</text>
+
+  <rect x="612" y="282" width="136" height="60" rx="4" fill="#e3efe4" stroke="#5e8c61" stroke-width="1.1"/>
+  <text x="680" y="302" text-anchor="middle" font-size="11" font-weight="bold">Filesystem</text>
+  <text x="680" y="318" text-anchor="middle" font-size="9.5">real disk via official server</text>
+  <text x="680" y="332" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">(reference server simulates it)</text>
+
+  <!-- arrows -->
+  <g stroke="#1a1a1a" stroke-width="1" fill="none" marker-end="url(#req)">
+    <path d="M225,135 L263,170"/>
+    <path d="M225,227 L263,227"/>
+    <path d="M225,325 L263,285" stroke-dasharray="3,3" stroke="#9a9a9a"/>
+    <path d="M430,180 L458,155"/>
+    <path d="M430,250 L458,268"/>
+    <path d="M582,140 L610,134"/>
+    <path d="M582,165 L610,225"/>
+    <path d="M582,180 L610,310"/>
+    <path d="M582,255 L610,150"/>
+  </g>
+
+  <!-- simulator -->
+  <rect x="786" y="42" width="180" height="128" rx="6" fill="#f0f0f0" stroke="#9a9a9a" stroke-dasharray="4,2"/>
+  <text x="876" y="64" text-anchor="middle" font-size="11.5" font-weight="bold">Digital twin (SimPy)</text>
+  <text x="876" y="82" text-anchor="middle" font-size="9.5">same topology, simulated</text>
+  <text x="876" y="96" text-anchor="middle" font-size="9.5">calibrated to the testbed</text>
+  <text x="876" y="110" text-anchor="middle" font-size="9.5">error 5.5% (MAPE)</text>
+  <text x="876" y="132" text-anchor="middle" font-size="9.5">scale sweeps up to</text>
+  <text x="876" y="146" text-anchor="middle" font-size="9.5" font-weight="bold">2,000 agents</text>
+  <text x="876" y="161" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">simulated only</text>
+
+  <!-- not in the testbed -->
+  <rect x="786" y="182" width="180" height="202" rx="6" fill="#fff" stroke="#b0413e" stroke-width="0.9"/>
+  <text x="876" y="203" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#b0413e">Not in the testbed</text>
+  <g font-size="9.5" fill="#1a1a1a">
+    <text x="798" y="224">✗ production agent traffic</text>
+    <text x="798" y="242">✗ real network / latency</text>
+    <text x="798" y="260">✗ multi-machine / k8s cluster</text>
+    <text x="798" y="278">✗ frontier LLMs (Claude, GPT)</text>
+    <text x="798" y="296">✗ live agent frameworks in</text>
+    <text x="811" y="310">QPC experiments</text>
+    <text x="798" y="328">✗ multiple gateways sharing</text>
+    <text x="811" y="342">one remote server</text>
+  </g>
+  <text x="876" y="370" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">stated as threats to validity</text>
+
+  <!-- legend -->
+  <g font-size="10" fill="#1a1a1a">
+    <rect x="20" y="404" width="14" height="14" fill="#e3efe4" stroke="#5e8c61"/><text x="40" y="415">real third-party / real system</text>
+    <rect x="215" y="404" width="14" height="14" fill="#e8f2ee" stroke="#00755e"/><text x="235" y="415">our real code</text>
+    <rect x="330" y="404" width="14" height="14" fill="#fbe8ce" stroke="#ce9445"/><text x="350" y="415">ours: real contention, simulated work</text>
+    <rect x="565" y="404" width="14" height="14" fill="#f3eff6" stroke="#7a6db0"/><text x="585" y="415">real LLM</text>
+    <rect x="660" y="404" width="14" height="14" fill="#f0f0f0" stroke="#9a9a9a" stroke-dasharray="3,2"/><text x="680" y="415">synthetic / simulated</text>
+  </g>
+  <text x="20" y="446" font-size="9.5" fill="#6e6e6e" font-style="italic">Latency and contention are measured on real processes; workloads are synthetic. The QPC results come from the load generator, not from real agents.</text>
+</svg>
