@@ -2,8 +2,22 @@
 
 ## [Unreleased] — 0.0.2.dev0
 
-Product/research separation, stages 1, 2 and 4 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
+Product/research separation, stages 1–5 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
 
+- **Security hardening (Stage 3, opt-in):**
+  - **S1:** optional per-agent identity authentication via `MCPQOS_AGENT_TOKENS` or HMAC-SHA256
+    `MCPQOS_AGENT_SIGNING_KEY` (`X-Agent-Token`, plus `mcp-qos token <agent>` to mint tokens); rejects
+    mismatched self-reported `X-Agent-Name` / `clientInfo.name` claims with 403.
+  - **S2:** optional `/mcp` bearer token (`MCPQOS_MCP_TOKEN`).
+  - **S5:** DNS re-check before HTTP upstream RPCs (`MCPQOS_UPSTREAM_DNS_RECHECK=1`) and upstream reply
+    size cap (`MCPQOS_MAX_RESPONSE_BYTES`, default 10 MiB) on HTTP and stdio upstreams.
+  - **Separate management listener:** `mcp-qos serve --admin-port PORT` / `MCPQOS_ADMIN_PORT` serves
+    `/control/*`, `/trust/state`, and `/ui/` exclusively on `127.0.0.1:PORT` and hides them from the
+    public gateway port.
+- **Release & packaging (Stage 5):** rewrote `README.md` for product users (keeping research in its own
+  section, with the MCP Registry ownership marker), added `server.json`, and updated
+  `.github/workflows/release.yml` to run tests, build the UI, publish to PyPI via OIDC, and publish to
+  the MCP Registry via `mcp-publisher login github-oidc` on manual workflow dispatch.
 - **Product console (Stage 4):** new React 18 / TypeScript / Vite console in `ui/`, built into
   `mcpqos/ui/static/` and served by the gateway at `/ui/` (`MCPQOS_UI=0` disables it). Includes
   Dashboard, Connected Servers (with tool/scorecard drawer, connect and remove dialogs), Agents & Tiers
