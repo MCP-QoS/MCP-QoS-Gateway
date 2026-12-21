@@ -1,0 +1,719 @@
+"""
+MCP-QoS proxy (data-plane) — Phase 4 (runtime-controllable enforcement).
+
+Transparent JSON-RPC proxy in front of unmodified stateless MCP servers. Two modes,
+so the evaluation can A/B the *same* workload:
+
+    qos_enabled=0  (baseline)  -> pass-through FIFO: classify + measure + forward
+    qos_enabled=1  (qos)       -> classify -> [token bucket] -> WFQ + per-backend
+                                  admission (CN2) -> forward -> release
+
+Phase 4 makes the enforcement configuration RUNTIME-MUTABLE: the QoS Placement
+Controller (control/qpc_controller.py) reads a rolling telemetry window from
+GET /control/state and actuates {qos_enabled, WFQ weights, per-backend admission
+capacities} through POST /control/config every control interval. The data plane only
+enforces; the placement decision lives in the control plane.
+
+Per-component timings (incl. real WFQ queue wait) are recorded for the decomposition
+(CN5) and the estimator (C-D).
+
+Run:
+    uvicorn dataplane.proxy:app --host 0.0.0.0 --port 8000
+Env (initial values; the controller can change the first two at runtime):
+    QOS_ENABLED            0|1 (default 0)
+    TOKEN_BUCKET_ENABLED   0|1 (default 0)
+    MCP_SERVER_URL         target MCP server (default http://127.0.0.1:8001/mcp)
+    MCP_TRACE_PATH         trace output (default results/scratch/proxy_trace.jsonl)
+    MCPQOS_ALLOWED_ORIGINS comma-separated extra browser Origins allowed on /mcp
+
+Protocol: DUAL-ERA (dataplane/mcp_protocol.py). Requests declaring the 2026-07-28 revision
+(per-request `_meta` + `MCP-Protocol-Version`) are validated and served statelessly; the
+legacy `initialize`/session path — and the header-less `tools/call` every experiment's load
+generator sends — is unchanged. The QoS algorithm (classify -> WFQ -> admission) is shared and
+identical for both eras.
+"""
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import json
+import os
+import time
+import uuid
+from collections import deque
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from dataplane import admin_guard, classifier, mcp_protocol, scheduler, tasks
+from dataplane.assignments import AssignmentStore
+from dataplane.decomposer import Sample, TraceWriter
+from dataplane.scheduler import WFQAdmission
+from dataplane.token_bucket import TokenBucket
+from dataplane.upstreams import UpstreamRegistry
+
+MCP_SERVER_URL = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp")
+TOKEN_BUCKET_ENABLED = os.environ.get("TOKEN_BUCKET_ENABLED", "0") == "1"
+
+# Trust & safety layer (trust/). Opt-in: when off, this module behaves exactly as before
+# and none of the QoS experiments are affected. When on, the proxy scans advertised tools
+# on tools/list and risk-gates every tools/call. See trust/gate.py.
+TRUST_ENABLED = os.environ.get("TRUST_ENABLED", "0") == "1"
+PROTOCOL_VERSION = os.environ.get("MCP_PROTOCOL_VERSION", "2024-11-05")  # legacy initialize reply
+
+# Browser Origins allowed beyond localhost (DNS-rebinding guard on /mcp).
+_ALLOWED_ORIGINS = {o.strip() for o in os.environ.get("MCPQOS_ALLOWED_ORIGINS", "").split(",") if o.strip()}
+
+# Periodic rug-pull re-scan: how often (seconds) to re-fetch + re-scan registered upstreams
+# for silent tool-definition changes. 0 disables the loop (default 300s = every 5 min).
+RESCAN_INTERVAL_S = float(os.environ.get("GATEWAY_RESCAN_S", "300"))
+
+# Rolling log of trust decisions for /trust/state (kept small; observability only).
+_trust_log: deque[dict] = deque(maxlen=2000)
+
+_qos_enabled = os.environ.get("QOS_ENABLED", "0") == "1"
+_client: httpx.AsyncClient | None = None
+_trace: TraceWriter | None = None
+_sched = WFQAdmission()
+_bucket = TokenBucket()
+_tasks = tasks.TaskStore()   # Tasks extension; policy-neutral (MCPQOS_TASKS=off|always)
+
+# Rolling telemetry window for the control plane: (wall_ts_s, tier, backend_id,
+# total_ms, queue_ms, exec_ms, server_exec_ms, ok). deque append is O(1)/thread-safe
+# under the GIL; /control/state aggregates the last `window_s` seconds on demand.
+_window: deque[tuple] = deque(maxlen=50_000)
+
+# Multi-server gateway: real MCP servers registered at runtime (empty => legacy single-target
+# forwarding to MCP_SERVER_URL, so every experiment keeps working unchanged).
+_registry = UpstreamRegistry()
+
+# Agent connections seen (one entry per distinct client+version), with first/last-seen and a
+# handshake count. Persisted to disk so the "connected agents" list survives a proxy restart /
+# machine sleep — unlike a purely in-memory log, which the earlier build lost on every restart.
+SESSIONS_PATH = os.environ.get(
+    "MCPQOS_SESSIONS_PATH",
+    os.path.join(os.path.expanduser("~"), ".mcpqos", "sessions.json"))
+_sessions: dict[str, dict] = {}
+
+# Agent → tool assignments (authorization + tier binding). See dataplane/assignments.py.
+# No-op until an operator adds bindings / flips enforce, so existing experiments are unaffected.
+_assignments = AssignmentStore()
+
+# Streamable-HTTP session-id → agent name, populated at `initialize`. Lets a stateless
+# tools/call be attributed back to the connecting client (which only names itself in the
+# handshake) so the assignment table can be applied per agent. Bounded so it can't grow forever.
+_agent_by_session: dict[str, str] = {}
+
+
+def _caller_agent(headers: dict, ctx: mcp_protocol.MCPRequestContext | None = None) -> str:
+    """Best-effort, SELF-REPORTED label of the agent making this call — not an authenticated
+    identity (any client can send any of these). Explicit `X-Agent-Name` wins (works for any
+    client, incl. the load generator). Modern requests then use `_meta.clientInfo.name`; legacy
+    requests map the `mcp-session-id` minted at initialize back to the client name (a modern
+    request's session id is ignored, per spec). Else 'unknown'."""
+    name = (headers.get("x-agent-name") or headers.get("X-Agent-Name") or "").strip()
+    if name:
+        return name
+    if ctx is not None and ctx.modern:
+        return ctx.reported_client_name or "unknown"
+    sid = headers.get("mcp-session-id") or headers.get("Mcp-Session-Id") or ""
+    return _agent_by_session.get(sid, "unknown")
+
+
+def _load_sessions() -> None:
+    try:
+        with open(SESSIONS_PATH, encoding="utf-8") as fh:
+            for s in (json.load(fh) or {}).get("agents", []):
+                key = f"{s.get('client')}@{s.get('version')}"
+                _sessions[key] = s
+    except (OSError, json.JSONDecodeError):
+        pass
+
+
+def _save_sessions() -> None:
+    try:
+        os.makedirs(os.path.dirname(SESSIONS_PATH) or ".", exist_ok=True)
+        tmp = SESSIONS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"agents": list(_sessions.values())}, fh)
+        os.replace(tmp, SESSIONS_PATH)
+    except OSError:
+        pass
+
+
+def _record_session(client: str, version: str, tier: str) -> None:
+    key = f"{client}@{version}"
+    now = round(time.time(), 3)
+    s = _sessions.get(key)
+    if s is None:
+        _sessions[key] = {"client": client, "version": version, "tier": tier,
+                          "ts": now, "first_seen": now, "last_seen": now, "count": 1}
+    else:
+        s["last_seen"] = now
+        s["ts"] = now
+        s["tier"] = tier
+        s["count"] = int(s.get("count", 1)) + 1
+    _save_sessions()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _client, _trace
+    _client = httpx.AsyncClient(timeout=httpx.Timeout(30.0), limits=httpx.Limits(max_connections=512))
+    _trace = TraceWriter()
+    _load_sessions()  # restore the "connected agents" list from disk
+    _assignments.load()  # restore agent→tool tier bindings from disk
+    # Restore previously-connected gateway upstreams so a restart / machine sleep doesn't wipe
+    # them. Each is re-scanned on reconnect. Runs in the background so startup isn't blocked by
+    # a slow/absent server. Enforce quarantine on restore under a guard/strict posture.
+    from trust.policy import current_mode
+
+    async def _restore():
+        try:
+            n = await _registry.restore(enforce_block=current_mode() in ("guard", "strict"))
+            if n:
+                _trust_log.append({"ts": time.time(), "event": "gateway_restore", "restored": n})
+        except Exception:  # noqa: BLE001 -- never let restore crash startup
+            pass
+
+    async def _rescan_loop():
+        """Periodically re-fetch + re-scan every registered upstream to catch rug-pulls (a
+        server that silently changes its tool definitions after connect). Interval is
+        GATEWAY_RESCAN_S seconds (0 disables)."""
+        if RESCAN_INTERVAL_S <= 0:
+            return
+        while True:
+            await asyncio.sleep(RESCAN_INTERVAL_S)
+            try:
+                events = await _registry.rescan_all(
+                    enforce_block=current_mode() in ("guard", "strict"))
+                for ev in events:
+                    _trust_log.append({"ts": time.time(), "event": "rescan", **ev})
+            except Exception:  # noqa: BLE001 -- a bad re-scan must not kill the loop
+                continue
+
+    asyncio.create_task(_restore())
+    asyncio.create_task(_rescan_loop())
+    try:
+        yield
+    finally:
+        if _client is not None:
+            await _client.aclose()
+        if _trace is not None:
+            _trace.close()
+        await _tasks.aclose()
+        await _registry.aclose()
+
+
+app = FastAPI(title="mcp-qos-proxy", version="0.4.0", lifespan=lifespan)
+
+
+def _require_admin(request: Request) -> None:
+    """Gate for the management routes (see dataplane/admin_guard.py for the policy)."""
+    refusal = admin_guard.check(request.client.host if request.client else None, request.headers)
+    if refusal is not None:
+        raise HTTPException(status_code=refusal[0], detail=refusal[1])
+
+
+_ADMIN = [Depends(_require_admin)]
+
+
+@app.get("/healthz")
+async def healthz() -> dict:
+    return {"status": "ok", "target": MCP_SERVER_URL,
+            "qos_enabled": _qos_enabled, "token_bucket": TOKEN_BUCKET_ENABLED,
+            "trust_enabled": TRUST_ENABLED,
+            "protocol_versions": {"modern": list(mcp_protocol.MODERN_VERSIONS),
+                                  "legacy": list(mcp_protocol.LEGACY_VERSIONS)}}
+
+
+@app.get("/trust/state", dependencies=_ADMIN)
+async def trust_state(limit: int = 100) -> dict:
+    """Recent trust decisions (risk-gated calls + tools/list scan summaries). Observability
+    only; empty unless TRUST_ENABLED. Powers the Lab security view and `mcpqos scan` context."""
+    from trust.policy import current_mode
+    rows = list(_trust_log)[-limit:]
+    blocked = sum(1 for r in rows if r.get("action") == "block")
+    reviewed = sum(1 for r in rows if r.get("action") == "review")
+    return {"trust_enabled": TRUST_ENABLED, "mode": current_mode(),
+            "n": len(rows), "blocked": blocked, "reviewed": reviewed, "recent": rows}
+
+
+# --------------------------------------------------------------- gateway (multi-server)
+@app.get("/control/upstreams", dependencies=_ADMIN)
+async def list_upstreams() -> dict:
+    """Registered MCP servers the gateway fronts (name, transport, status, grade, tools)."""
+    return {"upstreams": _registry.list_public(),
+            "legacy_target": MCP_SERVER_URL if not _registry.has_upstreams() else None}
+
+
+@app.post("/control/upstreams", dependencies=_ADMIN)
+async def connect_upstream(request: Request) -> JSONResponse:
+    """Connect a real MCP server at runtime: handshake -> discover tools -> trust-scan ->
+    register. Body: {name?, transport: 'http'|'stdio', target}. Under a 'guard'/'strict'
+    posture a server whose connect-time scan finds a CRITICAL is quarantined (tools withheld)."""
+    from trust.policy import current_mode
+    body = await request.json()
+    transport = (body.get("transport") or "http").strip()
+    target = (body.get("target") or "").strip()
+    name = (body.get("name") or target).strip()
+    if not target:
+        return JSONResponse({"error": "target is required"}, status_code=400)
+    enforce = current_mode() in ("guard", "strict")
+    up = await _registry.connect(name, transport, target, enforce_block=enforce)
+    _trust_log.append({"ts": time.time(), "event": "upstream_connect", "server": up.name,
+                       "transport": transport, "status": up.status,
+                       "grade": (up.scorecard or {}).get("grade"),
+                       "n_tools": len(up.tools), "detail": up.detail})
+    code = 200 if up.status in ("ready", "quarantined") else 502
+    return JSONResponse({"upstream": up.public(), "scorecard": up.scorecard}, status_code=code)
+
+
+@app.post("/control/upstreams/disconnect", dependencies=_ADMIN)
+async def disconnect_upstream(request: Request) -> dict:
+    body = await request.json()
+    ok = _registry.disconnect((body.get("id") or "").strip())
+    return {"disconnected": ok, "upstreams": _registry.list_public()}
+
+
+@app.post("/control/rescan", dependencies=_ADMIN)
+async def rescan_upstreams() -> dict:
+    """Re-fetch + re-scan every registered upstream now (manual rug-pull check). Returns any
+    change events (e.g. tool-definition drift) plus the refreshed upstream list."""
+    from trust.policy import current_mode
+    events = await _registry.rescan_all(enforce_block=current_mode() in ("guard", "strict"))
+    for ev in events:
+        _trust_log.append({"ts": time.time(), "event": "rescan", **ev})
+    return {"events": events, "upstreams": _registry.list_public()}
+
+
+@app.get("/control/sessions", dependencies=_ADMIN)
+async def list_sessions() -> dict:
+    """Agent connections seen (one per distinct client+version), newest handshake first.
+    Persisted across restarts, with first/last-seen and a handshake count per agent."""
+    rows = sorted(_sessions.values(), key=lambda s: s.get("last_seen", 0), reverse=True)
+    return {"n": len(rows), "recent": rows[:100]}
+
+
+@app.get("/control/assignments", dependencies=_ADMIN)
+async def get_assignments() -> dict:
+    """The assignment table plus the live 'universe' the UI needs to build the matrix: known
+    agents (from handshakes seen) and the tools each fronted upstream exposes."""
+    agents = sorted({s.get("client") for s in _sessions.values() if s.get("client")})
+    servers = [{"server": up["name"], "tools": up.get("tools", [])}
+               for up in _registry.list_public()]
+    tools = sorted({t for s in servers for t in s["tools"]})
+    return {**_assignments.snapshot(), "agents": agents, "tools": tools, "servers": servers}
+
+
+@app.post("/control/assignments", dependencies=_ADMIN)
+async def set_assignment(request: Request) -> JSONResponse:
+    """Upsert (or clear) one agent→tool tier binding. Body: {agent, tool, tier|null}."""
+    body = await request.json()
+    try:
+        _assignments.set_binding(
+            (body.get("agent") or "").strip(), (body.get("tool") or "").strip(),
+            (body.get("tier") or None))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    _trust_log.append({"ts": time.time(), "event": "assignment_set",
+                       "agent": body.get("agent"), "tool": body.get("tool"),
+                       "tier": body.get("tier")})
+    return JSONResponse(await get_assignments())
+
+
+@app.post("/control/assignments/config", dependencies=_ADMIN)
+async def set_assignment_config(request: Request) -> JSONResponse:
+    """Set assignment-wide config. Body: {enforce?: bool, agent_defaults?: {agent: tier}}."""
+    body = await request.json()
+    _assignments.set_config(
+        enforce=body.get("enforce"),
+        agent_defaults=body.get("agent_defaults"))
+    _trust_log.append({"ts": time.time(), "event": "assignment_config",
+                       "enforce": body.get("enforce")})
+    return JSONResponse(await get_assignments())
+
+
+def _quantile(sorted_xs: list[float], q: float) -> float:
+    if not sorted_xs:
+        return 0.0
+    idx = min(len(sorted_xs) - 1, int(round(q * (len(sorted_xs) - 1))))
+    return sorted_xs[idx]
+
+
+@app.get("/control/state", dependencies=_ADMIN)
+async def control_state(window_s: float = 5.0) -> dict:
+    """Telemetry for the QPC: current config + aggregates over the last window_s seconds."""
+    cutoff = time.time() - window_s
+    rows = [r for r in list(_window) if r[0] >= cutoff]
+
+    per_tier: dict[str, dict] = {}
+    per_backend: dict[str, dict] = {}
+    mix: dict[str, dict[str, int]] = {}  # tier -> backend -> count
+    sojourn: dict[str, dict[str, float]] = {}  # tier -> backend -> summed total latency
+    for _, tier, backend, total, queue, execm, server, ok in rows:
+        per_tier.setdefault(tier, {"total": [], "queue": [], "ok": 0, "n": 0})
+        per_backend.setdefault(backend, {"server": [], "exec": [], "queue": [], "n": 0})
+        t, b = per_tier[tier], per_backend[backend]
+        t["total"].append(total); t["queue"].append(queue); t["n"] += 1; t["ok"] += int(ok)
+        b["server"].append(server); b["exec"].append(execm); b["queue"].append(queue); b["n"] += 1
+        mix.setdefault(tier, {}).setdefault(backend, 0)
+        mix[tier][backend] += 1
+        by = sojourn.setdefault(tier, {})
+        by[backend] = by.get(backend, 0.0) + total
+
+    tiers_out = {}
+    for tier, t in per_tier.items():
+        xs = sorted(t["total"])
+        tiers_out[tier] = {
+            "n": t["n"], "rate_rps": round(t["n"] / window_s, 3),
+            "ok_frac": round(t["ok"] / t["n"], 4) if t["n"] else 1.0,
+            "mean_ms": round(sum(t["total"]) / t["n"], 3) if t["n"] else 0.0,
+            "p50_ms": round(_quantile(xs, 0.50), 3), "p95_ms": round(_quantile(xs, 0.95), 3),
+            "p99_ms": round(_quantile(xs, 0.99), 3),
+            "mean_queue_ms": round(sum(t["queue"]) / t["n"], 3) if t["n"] else 0.0,
+        }
+    backends_out = {}
+    for backend, b in per_backend.items():
+        xs = sorted(b["server"])
+        backends_out[backend] = {
+            "n": b["n"], "rate_rps": round(b["n"] / window_s, 3),
+            "mean_server_ms": round(sum(b["server"]) / b["n"], 3) if b["n"] else 0.0,
+            "p10_server_ms": round(_quantile(xs, 0.10), 3),
+            "min_server_ms": round(xs[0], 3) if xs else 0.0,
+            "mean_exec_ms": round(sum(b["exec"]) / b["n"], 3) if b["n"] else 0.0,
+            "mean_queue_ms": round(sum(b["queue"]) / b["n"], 3) if b["n"] else 0.0,
+        }
+    return {
+        "config": {"qos_enabled": _qos_enabled, "weights": dict(scheduler.WEIGHTS),
+                   "gates": _sched.snapshot()},
+        "window_s": window_s, "per_tier": tiers_out, "per_backend": backends_out,
+        "mix": mix,
+        "tier_backend_ms": {t: {b: round(v / mix[t][b], 3) for b, v in m.items()} for t, m in sojourn.items()},
+    }
+
+
+@app.post("/control/config", dependencies=_ADMIN)
+async def control_config(request: Request) -> dict:
+    """QPC actuator endpoint: set any of {qos_enabled, weights, caps} atomically enough
+    for a control loop (each field applies immediately; requests in flight are unaffected)."""
+    global _qos_enabled
+    body = await request.json()
+    if "qos_enabled" in body:
+        _qos_enabled = bool(body["qos_enabled"])
+    if "weights" in body:
+        scheduler.set_weights({k: float(v) for k, v in body["weights"].items()})
+    if "caps" in body:
+        for backend_id, cap in body["caps"].items():
+            await _sched.set_capacity(backend_id, int(cap))
+    return {"applied": True, "qos_enabled": _qos_enabled,
+            "weights": dict(scheduler.WEIGHTS), "gates": _sched.snapshot()}
+
+
+def _rpc_ok(req_id, result) -> dict:
+    return {"jsonrpc": "2.0", "id": req_id, "result": result}
+
+
+def _rpc_err(req_id, code: int, message: str, data=None) -> dict:
+    err = {"code": code, "message": message}
+    if data is not None:
+        err["data"] = data
+    return {"jsonrpc": "2.0", "id": req_id, "error": err}
+
+
+async def _forward(raw: bytes) -> tuple[dict, int]:
+    """Forward a raw JSON-RPC body to the upstream MCP server and return (payload, status)."""
+    assert _client is not None
+    resp = await _client.post(MCP_SERVER_URL, content=raw,
+                              headers={"content-type": "application/json"})
+    return resp.json(), resp.status_code
+
+
+async def _handle_initialize(req_id, body: dict, headers: dict) -> JSONResponse:
+    """Answer the MCP handshake as the agent-facing server. Real clients (Claude Code,
+    Cursor, Claude Desktop via mcp-remote) send this first; the base research proxy only
+    understood tools/call, so agents could not connect. We advertise the tool capability
+    and let tools/list + tools/call flow through to the fronted server(s)."""
+    info = (body.get("params") or {}).get("clientInfo") or {}
+    agent = info.get("name") or "unknown"
+    _record_session(agent, info.get("version") or "",
+                    (headers.get("x-agent-tier") or "interactive").lower())
+    # Mint a Streamable-HTTP session id and remember which agent it belongs to, so a later
+    # (stateless) tools/call carrying `mcp-session-id` can be attributed back to this client
+    # and matched against the assignment table. Spec-compliant clients echo the header back.
+    sid = uuid.uuid4().hex
+    _agent_by_session[sid] = agent
+    if len(_agent_by_session) > 10_000:  # crude bound; drop an arbitrary old entry
+        _agent_by_session.pop(next(iter(_agent_by_session)))
+    return JSONResponse(_rpc_ok(req_id, {
+        "protocolVersion": PROTOCOL_VERSION,
+        "capabilities": {"tools": {"listChanged": False}},
+        "serverInfo": {"name": "mcp-qos-proxy", "version": app.version,
+                       "trust_enabled": TRUST_ENABLED, "qos_enabled": _qos_enabled},
+        "instructions": "Fronted by MCP-QoS: calls are QoS-scheduled and (optionally) "
+                        "trust-scored. Set X-Agent-Tier: interactive|batch|background.",
+    }), headers={"mcp-session-id": sid})
+
+
+async def _handle_tools_list(req_id, raw: bytes) -> JSONResponse:
+    payload, status = await _tools_list_payload(req_id, raw)
+    return JSONResponse(payload, status_code=status)
+
+
+async def _tools_list_payload(req_id, raw: bytes) -> tuple[dict, int]:
+    """Advertise the fronted tools to the agent. With registered upstreams, aggregate their
+    tools across all servers; otherwise fall back to the legacy single target. Either way,
+    (if trust is on) scan the advertised tools for poisoning + rug-pull drift and withhold
+    critical tools under a strict posture."""
+    if _registry.has_upstreams():
+        payload = _rpc_ok(req_id, {"tools": _registry.aggregated_tools()})
+        status = 200
+    else:
+        payload, status = await _forward(raw)
+    if not TRUST_ENABLED or not isinstance(payload, dict) or "result" not in payload:
+        return payload, status
+
+    from trust.gate import inspect_tools_list
+    tools = payload["result"].get("tools", []) or []
+    tool_dicts = [t if isinstance(t, dict) else {"name": t} for t in tools]
+    findings, exposed = inspect_tools_list(MCP_SERVER_URL, tool_dicts)
+    payload["result"]["tools"] = exposed
+    withheld = len(tool_dicts) - len(exposed)
+    if findings:
+        crit = sum(1 for f in findings if f.severity == "critical")
+        high = sum(1 for f in findings if f.severity == "high")
+        _trust_log.append({"ts": time.time(), "event": "tools_list",
+                           "n_tools": len(tool_dicts), "findings": len(findings),
+                           "critical": crit, "high": high, "withheld": withheld})
+    return payload, status
+
+
+@app.post("/mcp")
+async def proxy(request: Request) -> JSONResponse:
+    t_received = time.perf_counter_ns()
+    raw = await request.body()
+    body = await request.json()
+    t_parsed = time.perf_counter_ns()
+    hdrs = dict(request.headers)   # Starlette lower-cases header names
+
+    if not mcp_protocol.origin_allowed(hdrs.get("origin"), _ALLOWED_ORIGINS):
+        return JSONResponse(_rpc_err(None, mcp_protocol.INVALID_REQUEST, "Origin not allowed"),
+                            status_code=403)
+    if mcp_protocol.is_modern(hdrs, body):
+        return await _proxy_modern(raw, body, hdrs, t_received, t_parsed)
+
+    # --- Legacy era (initialize/session; header-less calls). Unchanged behavior.
+    method = body.get("method") if isinstance(body, dict) else None
+    req_id = body.get("id") if isinstance(body, dict) else None
+    if req_id is None and method:            # a notification (no id) — ack and stop.
+        return JSONResponse({}, status_code=202)
+    if method == "initialize":
+        return await _handle_initialize(req_id, body, hdrs)
+    if method == "ping":
+        return JSONResponse(_rpc_ok(req_id, {}))
+    if method == "tools/list":
+        return await _handle_tools_list(req_id, raw)
+    if method not in (None, "tools/call"):   # unknown method — pass through untouched.
+        payload, status = await _forward(raw)
+        return JSONResponse(payload, status_code=status)
+    payload, status = await _tools_call(raw, body, hdrs, t_received, t_parsed, None)
+    return JSONResponse(payload, status_code=status)
+
+
+def _server_info() -> dict:
+    return {"name": "mcp-qos-proxy", "version": app.version}
+
+
+def _complete(payload: dict) -> dict:
+    """Modern results MUST carry `resultType`; servers SHOULD self-identify in result `_meta`.
+    Upstreams (the reference server, legacy MCP servers) omit both, so the gateway adds them."""
+    if isinstance(payload, dict) and isinstance(payload.get("result"), dict):
+        result = payload["result"]
+        result.setdefault("resultType", "complete")
+        meta = result.get("_meta")
+        if not isinstance(meta, dict):
+            meta = result["_meta"] = {}
+        meta.setdefault(mcp_protocol.META_SERVER_INFO, _server_info())
+    return payload
+
+
+async def _proxy_modern(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: int) -> JSONResponse:
+    """2026-07-28 path: validate, then serve statelessly. No session is read, minted or echoed."""
+    req_id = body.get("id") if isinstance(body, dict) else None
+    try:
+        ctx = mcp_protocol.build_modern_context(hdrs, body)
+    except mcp_protocol.ProtocolError as e:
+        return JSONResponse(_rpc_err(req_id, e.code, e.message, e.data), status_code=e.http_status)
+    if ctx.request_id is None:               # notification: none are defined over HTTP; accept.
+        return JSONResponse({}, status_code=202)
+
+    if ctx.method == "server/discover":
+        return JSONResponse(_rpc_ok(req_id, {
+            "resultType": "complete",
+            "supportedVersions": list(mcp_protocol.MODERN_VERSIONS),
+            "capabilities": {"tools": {"listChanged": False},
+                             "extensions": {tasks.EXTENSION_ID: {}}},
+            "_meta": {mcp_protocol.META_SERVER_INFO: _server_info()},
+            "instructions": "Fronted by MCP-QoS: calls are QoS-scheduled and (optionally) "
+                            "trust-scored. Set X-Agent-Tier: interactive|batch|background.",
+            "ttlMs": 60_000, "cacheScope": "public",
+        }))
+    if ctx.method == "tools/list":
+        payload, status = await _tools_list_payload(req_id, raw)
+        payload = _complete(payload)
+        if isinstance(payload.get("result"), dict):   # CacheableResult: ttlMs + cacheScope required
+            payload["result"].setdefault("ttlMs", 30_000)
+            payload["result"].setdefault("cacheScope", "public")
+        return JSONResponse(payload, status_code=status)
+    if ctx.method == "tools/call":
+        if _tasks.should_materialize(ctx.client_capabilities):
+            # Same hot path, run in the background; only result delivery changes.
+            task = _tasks.create(
+                owner=_caller_agent(hdrs, ctx),
+                runner=lambda: _tools_call(raw, body, hdrs, t_received, t_parsed, ctx))
+            return JSONResponse(_rpc_ok(req_id, task.create_result()))
+        payload, status = await _tools_call(raw, body, hdrs, t_received, t_parsed, ctx)
+        return JSONResponse(_complete(payload), status_code=status)
+    if ctx.method in ("tasks/get", "tasks/cancel", "tasks/update"):
+        return _handle_task_request(ctx, body)
+    if ctx.method in ("initialize", "ping", "tasks/result", "tasks/list"):  # not in this revision
+        return JSONResponse(_rpc_err(req_id, mcp_protocol.METHOD_NOT_FOUND,
+                                     f"Method not found: {ctx.method}"), status_code=404)
+    payload, status = await _forward(raw)
+    err = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(err, dict) and err.get("code") == mcp_protocol.METHOD_NOT_FOUND:
+        status = 404
+    return JSONResponse(_complete(payload), status_code=status)
+
+
+def _handle_task_request(ctx: mcp_protocol.MCPRequestContext, body: dict) -> JSONResponse:
+    """tasks/get | tasks/cancel | tasks/update. The task id is the bearer secret (see
+    dataplane/tasks.py); an unknown or expired id is indistinguishable from another caller's."""
+    req_id = ctx.request_id
+    if not tasks.client_opted_in(ctx.client_capabilities):
+        return JSONResponse(_rpc_err(
+            req_id, mcp_protocol.MISSING_REQUIRED_CLIENT_CAPABILITY, "Missing required client capability",
+            data={"requiredCapabilities": {"extensions": {tasks.EXTENSION_ID: {}}}}), status_code=400)
+    task_id = ((body.get("params") or {}) if isinstance(body, dict) else {}).get("taskId")
+    task = _tasks.get(task_id)
+    if task is None:
+        return JSONResponse(_rpc_err(req_id, mcp_protocol.INVALID_PARAMS,
+                                     "Failed to retrieve task: Task not found"))
+    if ctx.method == "tasks/get":
+        return JSONResponse(_rpc_ok(req_id, task.get_result()))
+    if ctx.method == "tasks/cancel":
+        _tasks.cancel(task_id)
+        return JSONResponse(_rpc_ok(req_id, {"resultType": "complete"}))
+    # tasks/update: this gateway never asks for client input, so no task awaits it.
+    return JSONResponse(_rpc_err(req_id, mcp_protocol.INVALID_PARAMS,
+                                 "Task is not awaiting input (status: " + task.status + ")"))
+
+
+async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: int,
+                      ctx: mcp_protocol.MCPRequestContext | None) -> tuple[dict, int]:
+    """tools/call for both eras: the QoS algorithm is identical; `ctx` only adds trace fields."""
+    req_id = body.get("id") if isinstance(body, dict) else None
+    # --- tools/call: the QoS-scheduled + (optionally) trust-gated hot path.
+    cls = classifier.classify(hdrs, body)
+
+    # Agent → tool assignment layer. Authorization (allowlist, only bites under `enforce`) and
+    # tier resolution: an operator-set binding overrides the client-declared header tier, so an
+    # tier header is not trusted when a binding exists. The agent label itself is self-reported
+    # (not authenticated). No-op with no bindings (falls back to `cls.tier`).
+    agent = _caller_agent(hdrs, ctx)
+    if not _assignments.is_allowed(agent, cls.tool):
+        _trust_log.append({"ts": time.time(), "event": "assignment_block",
+                           "agent": agent, "tool": cls.tool, "tier": cls.tier})
+        return _rpc_err(
+            req_id, -32002, f"agent {agent!r} is not assigned tool {cls.tool!r}",
+            data={"agent": agent, "tool": cls.tool}), 200
+    eff_tier = _assignments.resolve_tier(agent, cls.tool, cls.tier)
+    if eff_tier != cls.tier:
+        cls = dataclasses.replace(cls, tier=eff_tier)
+
+    if TRUST_ENABLED:
+        from trust.gate import inspect_call
+        params = (body.get("params") or {}) if isinstance(body, dict) else {}
+        risk, decision = inspect_call(cls.tool, params.get("arguments") or {},
+                                      effect_class=cls.effect_class)
+        _trust_log.append({"ts": time.time(), "event": "tools_call", "tool": cls.tool,
+                           "tier": cls.tier, "risk": risk.label, "score": risk.score,
+                           "action": decision.action, "signals": risk.signals})
+        if decision.blocked:
+            return _rpc_err(
+                req_id, -32001, f"blocked by MCP-QoS trust policy ({risk.label} risk)",
+                data={"risk": risk.as_dict(), "policy": decision.as_dict()}), 200
+
+    queue_ms = 0.0
+    gate = None
+    in_flight: int | None = None
+    if _qos_enabled:
+        if TOKEN_BUCKET_ENABLED:
+            # Policing: if over rate, the WFQ wait below still applies; we just record it.
+            await _bucket.allow(cls.tier, cls.tier)
+        gate, wait_s = await _sched.acquire(cls.backend_id, cls.tier)
+        queue_ms = wait_s * 1000.0
+        in_flight = gate.in_flight
+
+    t_dispatched = time.perf_counter_ns()
+    try:
+        # Route to the registered upstream that owns this tool; else legacy single target.
+        resolved = _registry.resolve(cls.tool) if _registry.has_upstreams() else None
+        if resolved is not None:
+            owner, real_name = resolved
+            payload, status = await _registry.forward(owner, body, real_name)
+        elif _registry.has_upstreams():
+            payload, status = _rpc_err(req_id, -32601,
+                                       f"no fronted server exposes tool {cls.tool!r}"), 200
+        else:
+            assert _client is not None
+            resp = await _client.post(MCP_SERVER_URL, content=raw,
+                                      headers={"content-type": "application/json"})
+            payload, status = resp.json(), resp.status_code
+    except Exception as e:  # noqa: BLE001 -- upstream timeout/connect/decode failure
+        # Record the failure instead of letting it escape as a bare 500: a call that times
+        # out under overload is exactly the outcome the telemetry (ok_frac, p99) and the
+        # trace must not silently drop.
+        payload = _rpc_err(req_id, -32603, f"upstream error: {type(e).__name__}",
+                           data={"detail": str(e)[:200]})
+        status = 502
+    finally:
+        t_forwarded = time.perf_counter_ns()
+        t_completed = t_forwarded
+        if gate is not None:
+            await gate.release()
+
+    server_exec_ms, ok = 0.0, False
+    if isinstance(payload, dict):
+        result = payload.get("result") or {}
+        server_exec_ms = float(result.get("server_exec_ms", 0.0))
+        ok = "error" not in payload
+
+    serialize_ms = (t_parsed - t_received) / 1e6
+    exec_ms = (t_forwarded - t_dispatched) / 1e6
+    parse_ms = (t_completed - t_forwarded) / 1e6
+    total_ms = (t_completed - t_received) / 1e6
+    # Proxy overhead = everything not the forwarded call and not WFQ queueing.
+    proxy_overhead_ms = total_ms - exec_ms - queue_ms
+
+    _window.append((time.time(), cls.tier, cls.backend_id,
+                    total_ms, queue_ms, exec_ms, server_exec_ms, ok))
+
+    assert _trace is not None
+    _trace.write(Sample(
+        ts_ns=t_received, tier=cls.tier, tool=cls.tool, cost_class=cls.cost_class,
+        effect_class=cls.effect_class, backend_id=cls.backend_id,
+        serialize_ms=round(serialize_ms, 4), queue_ms=round(queue_ms, 4),
+        exec_ms=round(exec_ms, 4), server_exec_ms=round(server_exec_ms, 4),
+        parse_ms=round(parse_ms, 4), proxy_overhead_ms=round(proxy_overhead_ms, 4),
+        total_ms=round(total_ms, 4), ok=ok,
+        protocol_era=ctx.era if ctx else "legacy",
+        protocol_version=ctx.protocol_version if ctx else None,
+        trace_id=ctx.trace_id if ctx else None,
+        parent_span_id=ctx.parent_span_id if ctx else None,
+        reported_client=ctx.reported_client_name if ctx else None,
+        in_flight=in_flight,
+    ))
+    return payload, status
