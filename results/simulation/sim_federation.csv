@@ -1,0 +1,7 @@
+api_tenant_agents,pg_wait_ms,api_wait_ms,bottleneck
+0,75.16,0.0,postgres
+30,75.44,214.05,external_api
+60,75.04,514.6,external_api
+120,75.36,1109.01,external_api
+240,75.17,2323.36,external_api
+480,75.54,4702.45,external_api
