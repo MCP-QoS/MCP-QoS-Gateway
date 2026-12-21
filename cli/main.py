@@ -107,10 +107,16 @@ def cmd_serve(args) -> int:
 
     print(f"{DIM}MCP-QoS {VERSION} — starting runtime{RST}\n")
     u = [_py(), "-m", "uvicorn", "--host", args.host]
+    # Only the gateway listens on --host; the backends behind it stay on loopback, so agents
+    # cannot bypass admission by calling them directly.
+    local = [_py(), "-m", "uvicorn", "--host", "127.0.0.1"]
+    if args.host not in ("127.0.0.1", "localhost", "::1") and not os.environ.get("MCPQOS_ADMIN_TOKEN"):
+        print(f"{DIM}note: the control API stays local-only; set MCPQOS_ADMIN_TOKEN to manage it "
+              f"from other hosts{RST}")
     if args.api_stub:
-        spawn(f"api stub        :{API_PORT}", u + ["backends.api_stub.server:app", "--port", str(API_PORT)],
+        spawn(f"api stub        :{API_PORT}", local + ["backends.api_stub.server:app", "--port", str(API_PORT)],
               {"API_CONCURRENCY": str(args.api_concurrency)})
-    spawn(f"reference server :{SERVER_PORT}", u + ["mcp_servers.reference_server:app", "--port", str(SERVER_PORT)])
+    spawn(f"reference server :{SERVER_PORT}", local + ["mcp_servers.reference_server:app", "--port", str(SERVER_PORT)])
     time.sleep(1.0)
     spawn(f"MCP-QoS proxy    :{PROXY_PORT}", u + ["dataplane.proxy:app", "--port", str(PROXY_PORT)],
           {"QOS_ENABLED": "1" if args.qos else "0",

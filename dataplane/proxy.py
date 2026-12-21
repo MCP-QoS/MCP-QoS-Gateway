@@ -44,10 +44,10 @@ from collections import deque
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from dataplane import classifier, mcp_protocol, scheduler, tasks
+from dataplane import admin_guard, classifier, mcp_protocol, scheduler, tasks
 from dataplane.assignments import AssignmentStore
 from dataplane.decomposer import Sample, TraceWriter
 from dataplane.scheduler import WFQAdmission
@@ -210,6 +210,16 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="mcp-qos-proxy", version="0.4.0", lifespan=lifespan)
 
 
+def _require_admin(request: Request) -> None:
+    """Gate for the management routes (see dataplane/admin_guard.py for the policy)."""
+    refusal = admin_guard.check(request.client.host if request.client else None, request.headers)
+    if refusal is not None:
+        raise HTTPException(status_code=refusal[0], detail=refusal[1])
+
+
+_ADMIN = [Depends(_require_admin)]
+
+
 @app.get("/healthz")
 async def healthz() -> dict:
     return {"status": "ok", "target": MCP_SERVER_URL,
@@ -219,7 +229,7 @@ async def healthz() -> dict:
                                   "legacy": list(mcp_protocol.LEGACY_VERSIONS)}}
 
 
-@app.get("/trust/state")
+@app.get("/trust/state", dependencies=_ADMIN)
 async def trust_state(limit: int = 100) -> dict:
     """Recent trust decisions (risk-gated calls + tools/list scan summaries). Observability
     only; empty unless TRUST_ENABLED. Powers the Lab security view and `mcpqos scan` context."""
@@ -232,14 +242,14 @@ async def trust_state(limit: int = 100) -> dict:
 
 
 # --------------------------------------------------------------- gateway (multi-server)
-@app.get("/control/upstreams")
+@app.get("/control/upstreams", dependencies=_ADMIN)
 async def list_upstreams() -> dict:
     """Registered MCP servers the gateway fronts (name, transport, status, grade, tools)."""
     return {"upstreams": _registry.list_public(),
             "legacy_target": MCP_SERVER_URL if not _registry.has_upstreams() else None}
 
 
-@app.post("/control/upstreams")
+@app.post("/control/upstreams", dependencies=_ADMIN)
 async def connect_upstream(request: Request) -> JSONResponse:
     """Connect a real MCP server at runtime: handshake -> discover tools -> trust-scan ->
     register. Body: {name?, transport: 'http'|'stdio', target}. Under a 'guard'/'strict'
@@ -261,14 +271,14 @@ async def connect_upstream(request: Request) -> JSONResponse:
     return JSONResponse({"upstream": up.public(), "scorecard": up.scorecard}, status_code=code)
 
 
-@app.post("/control/upstreams/disconnect")
+@app.post("/control/upstreams/disconnect", dependencies=_ADMIN)
 async def disconnect_upstream(request: Request) -> dict:
     body = await request.json()
     ok = _registry.disconnect((body.get("id") or "").strip())
     return {"disconnected": ok, "upstreams": _registry.list_public()}
 
 
-@app.post("/control/rescan")
+@app.post("/control/rescan", dependencies=_ADMIN)
 async def rescan_upstreams() -> dict:
     """Re-fetch + re-scan every registered upstream now (manual rug-pull check). Returns any
     change events (e.g. tool-definition drift) plus the refreshed upstream list."""
@@ -279,7 +289,7 @@ async def rescan_upstreams() -> dict:
     return {"events": events, "upstreams": _registry.list_public()}
 
 
-@app.get("/control/sessions")
+@app.get("/control/sessions", dependencies=_ADMIN)
 async def list_sessions() -> dict:
     """Agent connections seen (one per distinct client+version), newest handshake first.
     Persisted across restarts, with first/last-seen and a handshake count per agent."""
@@ -287,7 +297,7 @@ async def list_sessions() -> dict:
     return {"n": len(rows), "recent": rows[:100]}
 
 
-@app.get("/control/assignments")
+@app.get("/control/assignments", dependencies=_ADMIN)
 async def get_assignments() -> dict:
     """The assignment table plus the live 'universe' the UI needs to build the matrix: known
     agents (from handshakes seen) and the tools each fronted upstream exposes."""
@@ -298,7 +308,7 @@ async def get_assignments() -> dict:
     return {**_assignments.snapshot(), "agents": agents, "tools": tools, "servers": servers}
 
 
-@app.post("/control/assignments")
+@app.post("/control/assignments", dependencies=_ADMIN)
 async def set_assignment(request: Request) -> JSONResponse:
     """Upsert (or clear) one agent→tool tier binding. Body: {agent, tool, tier|null}."""
     body = await request.json()
@@ -314,7 +324,7 @@ async def set_assignment(request: Request) -> JSONResponse:
     return JSONResponse(await get_assignments())
 
 
-@app.post("/control/assignments/config")
+@app.post("/control/assignments/config", dependencies=_ADMIN)
 async def set_assignment_config(request: Request) -> JSONResponse:
     """Set assignment-wide config. Body: {enforce?: bool, agent_defaults?: {agent: tier}}."""
     body = await request.json()
@@ -333,7 +343,7 @@ def _quantile(sorted_xs: list[float], q: float) -> float:
     return sorted_xs[idx]
 
 
-@app.get("/control/state")
+@app.get("/control/state", dependencies=_ADMIN)
 async def control_state(window_s: float = 5.0) -> dict:
     """Telemetry for the QPC: current config + aggregates over the last window_s seconds."""
     cutoff = time.time() - window_s
@@ -385,7 +395,7 @@ async def control_state(window_s: float = 5.0) -> dict:
     }
 
 
-@app.post("/control/config")
+@app.post("/control/config", dependencies=_ADMIN)
 async def control_config(request: Request) -> dict:
     """QPC actuator endpoint: set any of {qos_enabled, weights, caps} atomically enough
     for a control loop (each field applies immediately; requests in flight are unaffected)."""

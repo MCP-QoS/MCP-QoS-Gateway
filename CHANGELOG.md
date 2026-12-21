@@ -9,6 +9,12 @@
   (`control/guarded_probe.py`, tested on the recorded agents).
 - The manuscript is no longer part of the repository. Tables and figures are written to `results/tables` and `results/figures`.
 - `make clean` no longer deletes `results/`.
+- Security: the gateway's management API (`/control/*`, `/trust/state`) accepts only local requests or an
+  `MCPQOS_ADMIN_TOKEN`, and refuses requests sent by web pages from other sites, including DNS rebinding. The
+  Research Lab accepts only local requests. Stdio upstreams need `MCPQOS_STDIO_ALLOWLIST`; HTTP upstreams on
+  link-local, metadata or private addresses are refused. `mcpqos serve` keeps the reference server and API stub on
+  loopback whatever `--host` says. Docker Compose publishes ports on 127.0.0.1 only and reads the database password
+  from `.env`; the images run as an unprivileged user.
 
 ## Phase 6 — MCP Tasks extension, policy-neutral (2026-10-06)
 
