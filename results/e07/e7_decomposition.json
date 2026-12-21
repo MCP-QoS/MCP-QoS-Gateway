@@ -1,0 +1,126 @@
+{
+ "baseline": [
+  {
+   "rep": 0,
+   "trace_run": 10,
+   "client_calls": 398,
+   "trace_calls": 398,
+   "quantile_error": 0.0605,
+   "total_ms": 360.4,
+   "gateway_queue_ms": 0.0,
+   "handler_ms": 96.7,
+   "before_handler_ms": 263.7,
+   "share": 0.732
+  },
+  {
+   "rep": 1,
+   "trace_run": 11,
+   "client_calls": 399,
+   "trace_calls": 399,
+   "quantile_error": 0.0697,
+   "total_ms": 357.9,
+   "gateway_queue_ms": 0.0,
+   "handler_ms": 103.7,
+   "before_handler_ms": 254.1,
+   "share": 0.71
+  },
+  {
+   "rep": 2,
+   "trace_run": 12,
+   "client_calls": 402,
+   "trace_calls": 402,
+   "quantile_error": 0.0684,
+   "total_ms": 352.0,
+   "gateway_queue_ms": 0.0,
+   "handler_ms": 98.4,
+   "before_handler_ms": 253.5,
+   "share": 0.72
+  },
+  {
+   "rep": 3,
+   "trace_run": 13,
+   "client_calls": 402,
+   "trace_calls": 402,
+   "quantile_error": 0.0639,
+   "total_ms": 355.2,
+   "gateway_queue_ms": 0.0,
+   "handler_ms": 119.8,
+   "before_handler_ms": 235.3,
+   "share": 0.662
+  },
+  {
+   "rep": 4,
+   "trace_run": 14,
+   "client_calls": 379,
+   "trace_calls": 379,
+   "quantile_error": 0.0914,
+   "total_ms": 405.5,
+   "gateway_queue_ms": 0.0,
+   "handler_ms": 106.4,
+   "before_handler_ms": 299.1,
+   "share": 0.737
+  }
+ ],
+ "qpc": [
+  {
+   "rep": 0,
+   "trace_run": 11,
+   "client_calls": 636,
+   "trace_calls": 636,
+   "quantile_error": 0.0919,
+   "total_ms": 42.1,
+   "gateway_queue_ms": 11.1,
+   "handler_ms": 29.0,
+   "before_handler_ms": 2.0,
+   "share": 0.047
+  },
+  {
+   "rep": 1,
+   "trace_run": 12,
+   "client_calls": 631,
+   "trace_calls": 631,
+   "quantile_error": 0.072,
+   "total_ms": 46.0,
+   "gateway_queue_ms": 13.3,
+   "handler_ms": 30.5,
+   "before_handler_ms": 2.2,
+   "share": 0.047
+  },
+  {
+   "rep": 2,
+   "trace_run": 13,
+   "client_calls": 634,
+   "trace_calls": 634,
+   "quantile_error": 0.0789,
+   "total_ms": 44.0,
+   "gateway_queue_ms": 12.3,
+   "handler_ms": 25.5,
+   "before_handler_ms": 6.1,
+   "share": 0.138
+  },
+  {
+   "rep": 3,
+   "trace_run": 14,
+   "client_calls": 633,
+   "trace_calls": 633,
+   "quantile_error": 0.0789,
+   "total_ms": 45.7,
+   "gateway_queue_ms": 11.1,
+   "handler_ms": 32.6,
+   "before_handler_ms": 1.9,
+   "share": 0.042
+  },
+  {
+   "rep": 4,
+   "trace_run": 15,
+   "client_calls": 636,
+   "trace_calls": 636,
+   "quantile_error": 0.0738,
+   "total_ms": 42.1,
+   "gateway_queue_ms": 11.2,
+   "handler_ms": 28.4,
+   "before_handler_ms": 2.5,
+   "share": 0.058
+  }
+ ]
+}
