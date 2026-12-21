@@ -1,5 +1,28 @@
 # Changelog
 
+## [Unreleased] — 0.0.2.dev0
+
+Product/research separation, stages 1 and 2 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
+
+- The installed package is now one namespace, `mcpqos` (`mcpqos.dataplane`, `mcpqos.control`, `mcpqos.trust`,
+  `mcpqos.mcp_servers`, `mcpqos.cli`). The wheel no longer installs `cli`, `analysis`, `control`, `trust` and other
+  generic top-level modules. In the repository the old names are aliases of the same modules, so experiments,
+  `scripts/run_e*.sh`, `uvicorn dataplane.proxy:app` and `python -m control.qpc_controller` work unchanged.
+  The moved controller, estimator, optimizer, queueing model and scheduler differ from 0.0.1 only in import lines.
+- `pip install mcp-qos` needs only FastAPI, Uvicorn and HTTPX. New extras: `postgres`, `research`, `lab`, `dev`.
+- New command name `mcp-qos`; `mcpqos` still works. New: `serve --port`, `serve --upstream URL`,
+  `serve --upstream-stdio COMMAND` (no shell, allowlisted), `serve --upstream-name`, `serve --cap BACKEND=N`,
+  `mcp-qos status`, `mcp-qos config`. `serve` prints a start-up summary and no longer prints a log line per request.
+  Without `--upstream` it still starts the demo server.
+- One version source (`mcpqos.__version__`): the CLI, the gateway's MCP `serverInfo` (was `0.4.0`) and the Lab
+  footer (was `v0.5.0`) all report it.
+- Research Lab: figure previews fixed (the API listed `/results/figures/…`, files are served at `/paper/figures/…`)
+  with a placeholder when an image fails; the Dashboard's constant "Node Memory Load 42.8%" removed; Replay labelled
+  as synthetic; Compare labelled as illustrative (its "RL Controller" does not exist); Settings no longer suggests
+  settings that do not exist.
+- Docs: repository audit, feature classification and ADR-001 under `docs/architecture/`; test report under
+  `docs/release/`.
+
 
 ## [0.0.1] — 2026-12-21
 
