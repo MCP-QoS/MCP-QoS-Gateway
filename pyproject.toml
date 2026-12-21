@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-qos"
+version = "0.0.1"
+description = "A QoS runtime and adaptive capacity-identification framework for Model Context Protocol (MCP) tool serving"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Sudharsanselvaraj" }]
+keywords = [
+  "mcp", "model-context-protocol", "quality-of-service", "agentic-ai", "llm",
+  "multi-agent", "scheduling", "admission-control", "queueing-theory", "middleware",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3.11",
+  "Topic :: System :: Distributed Computing",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = [
+  "fastapi>=0.111",
+  "uvicorn[standard]>=0.30",
+  "httpx>=0.27",
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "matplotlib>=3.8",
+  "simpy>=4.1",
+  "asyncpg>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.5", "pytest>=8.0"]
+
+[project.scripts]
+mcpqos = "cli.main:main"
+
+[project.urls]
+Homepage = "https://github.com/MCP-QoS/MCP-QoS-Gateway"
+Documentation = "https://github.com/MCP-QoS/MCP-QoS-Gateway/tree/main/docs"
+Repository = "https://github.com/MCP-QoS/MCP-QoS-Gateway"
+Issues = "https://github.com/MCP-QoS/MCP-QoS-Gateway/issues"
+
+[tool.setuptools.packages.find]
+# Package the runtime + CLI into the wheel. Research-only trees (experiments, scripts, lab,
+# handbook, docs, paper) stay in the repo and are not shipped in the wheel.
+include = ["cli*", "dataplane*", "control*", "simulator*", "analysis*",
+           "load_generator*", "mcp_servers*", "backends*", "trust*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
