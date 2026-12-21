@@ -1,0 +1,62 @@
+site_name: MCP-QoS
+site_description: A QoS Runtime and Adaptive Capacity-Identification Framework for MCP Tool Serving
+site_url: https://mcp-qos.github.io/
+repo_url: https://github.com/MCP-QoS/MCP-QoS-Gateway
+repo_name: MCP-QoS
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  logo: assets/logo-white.png
+  favicon: assets/logo-black.png
+  palette:
+    - scheme: default
+      primary: teal
+      accent: teal
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - scheme: slate
+      primary: teal
+      accent: teal
+      toggle: { icon: material/weather-sunny, name: Light mode }
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - toc.integrate
+
+markdown_extensions:
+  - admonition
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - tables
+  - toc: { permalink: true }
+
+nav:
+  - Home: README.md
+  - Overview: 01-overview.md
+  - Getting started: 03-getting-started.md
+  - Architecture: 02-architecture.md
+  - Data plane: 04-data-plane.md
+  - Control plane: 05-control-plane.md
+  - Backends & workload: 06-backends-and-workload.md
+  - Configuration: 09-configuration.md
+  - Research Lab: 13-research-lab.md
+  - Trust & security: 15-trust-and-security.md
+  - Theory & models: 08-theory-and-models.md
+  - Simulator (digital twin): 11-simulator.md
+  - Learning under shift: 12-learning-under-shift.md
+  - Experiments & evaluation: 07-experiments-and-gates.md
+  - Related work: 14-related-work.md
+  - Roadmap: 10-roadmap.md
+  - Research protocols:
+      - Novelty audit: 16-novelty-audit.md
+      - Pilot protocol (Studies A & B): 17-phase3-pilot-design.md
+      - Manuscript specification: 18-unified-manuscript-spec.md
+      - Execution audit: 19-execution-audit.md
+      - Study C protocol: 20-study-c-protocol.md
+      - E16 identification pilot protocol: 21-model-based-tier-aware-identification-pilot.md
+      - E17 identifier and weights: 22-e17-identifier-weights.md
+      - E19 recorded agents: 23-e19-recorded-agents-under-qos.md
+      - E20 Netflix's limiter: 24-e20-durations-and-production-limiter.md
+      - E21 guarded probe: 25-e21-guarded-probe.md
+  - Glossary: glossary.md
