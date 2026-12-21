@@ -12,6 +12,7 @@ Nothing was published; all servers ran on 127.0.0.1.
 | After the move, before the test update | same | 526 | 1 | 0 | 23.9 s |
 | Stages 1–2 final | same | 558 | 0 | 0 | 23.8 s |
 | Stage 4 (after console + API tests) | same | 567 | 0 | 0 | 25.23 s |
+| Stages 3 & 5 (security hardening + release prep) | same | 574 | 0 | 0 | 24.08 s |
 
 The one failure after the move was `test_probe_variants.py::test_importing_variants_leaves_qpc_v1_untouched`,
 which asserted the controller class's module name (`control.qpc_controller`). The class now lives in
@@ -107,3 +108,10 @@ Docker images (not rebuilt), Linux and Windows.
 - **Wheel contents:** `python -m build` produced `mcp_qos-0.0.2.dev0-py3-none-any.whl` (44 files: `mcpqos/` including `mcpqos/ui/static/` and `dist-info`). No `paper/`, `results/`, `experiments/`, `.env`, or secrets.
 - **Lint & data integrity:** `ruff check --select E9,F63,F7,F82,F811 .` passed; `shasum -a 256 -c results/SHA256SUMS` reported 1,031 OK, 0 failed.
 - **Live browser QA (`http://localhost:8010/ui/`):** Tested all 9 pages (Dashboard, Connected Servers, Agents & Tiers, Admission Control, Security & Trust, Live Traces, Metrics, Settings, Diagnostics) with live `tools/call` traffic, light and dark themes, theme persistence across reload, and mobile/tablet/desktop layout. Fixed horizontal clipping on `.cmd` command copy boxes, card header/segmented control wrapping, HTML5 `step="any"` validation on tier-weight inputs, and immediate history refresh after config mutations.
+
+## 8. Security Hardening & Release Prep (Stages 3 & 5)
+
+- **Stage 3 security tests (`tests/test_stage3_security.py`):** 7 passed (included in the 574 full-suite run above). Covers S1 per-agent static & HMAC-signed tokens (`MCPQOS_AGENT_TOKENS`, `MCPQOS_AGENT_SIGNING_KEY`, `mcp-qos token`, spoofing 403 rejection), S2 optional `/mcp` bearer auth (`MCPQOS_MCP_TOKEN`), S5 DNS rebinding re-check on upstream HTTP RPCs and upstream reply size limit (`MCPQOS_MAX_RESPONSE_BYTES`), and `--admin-port` / `MCPQOS_ADMIN_PORT` split loopback listener (hiding `/control/*`, `/trust/state`, `/ui/*` from the public port while serving them on `127.0.0.1:<admin_port>`).
+- **Stage 5 artifacts:** Added `server.json` (90-char description, `io.github.MCP-QoS/mcp-qos-gateway`, `pypi`/`uvx`, `streamable-http`), rewrote `README.md` for product users with the `<!-- mcp-name: io.github.MCP-QoS/mcp-qos-gateway -->` ownership marker, and updated `.github/workflows/release.yml` (pytest, console UI build, wheel verify, PyPI trusted publish, and `mcp-publisher login github-oidc` registry job, manually dispatched).
+- **Wheel & clean-venv install:** Rebuilt `mcp_qos-0.0.2.dev0-py3-none-any.whl` (45 files, including `mcpqos/dataplane/security.py` and `mcpqos/ui/static/*`); verified clean-venv `pip install`, `uvx --from <wheel> mcp-qos --version` (`mcp-qos 0.0.2.dev0`), and `mcp-qos serve --port 8032 --admin-port 8033 --no-controller` from `/tmp` (`MCP call status: 200`, console at `:8033/ui/`, `404` on `:8032/ui/`, no top-level module leak).
+- **Lint & data integrity:** `ruff check --select E9,F63,F7,F82,F811 .` passed; `shasum -a 256 -c results/SHA256SUMS` reported 1,031 OK, 0 failed.
