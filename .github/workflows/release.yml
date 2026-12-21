@@ -8,7 +8,7 @@ name: Release (PyPI)
 #   PyPI -> your account -> Publishing -> Add a pending publisher:
 #     PyPI project name : mcp-qos
 #     Owner             : MCP-QoS
-#     Repository        : MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
+#     Repository        : MCP-QoS-Gateway
 #     Workflow name     : release.yml
 #     Environment       : pypi
 #   Then run this workflow by hand from the Actions tab.

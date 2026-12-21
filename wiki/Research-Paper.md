@@ -87,7 +87,7 @@ To cite the research paper or software, use the following BibTeX entry:
             for Model Context Protocol Tool Serving},
   author = {Sudharsanselvaraj},
   year   = {2026},
-  url    = {https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures}
+  url    = {https://github.com/MCP-QoS/MCP-QoS-Gateway}
 }
 ```
 

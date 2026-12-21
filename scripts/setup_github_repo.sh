@@ -5,7 +5,7 @@
 #   * Otherwise export a token first:  export GITHUB_TOKEN=ghp_xxx   (repo scope)
 set -uo pipefail
 OWNER="MCP-QoS"
-REPO="MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
+REPO="MCP-QoS-Gateway"
 DESC="QoS Runtime and Adaptive Capacity-Identification Framework for Model Context Protocol (MCP) Tool Serving"
 HOME_URL="https://mcp-qos.github.io/"
 TOPICS='["mcp","model-context-protocol","quality-of-service","agentic-ai","llm","multi-agent","scheduling","admission-control","queueing-theory","systems","middleware","research"]'

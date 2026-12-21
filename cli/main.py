@@ -169,8 +169,8 @@ def _needs_repo(marker: str) -> bool:
         return False
     print(f"{YEL}This command needs the MCP-QoS source repo{RST} (not shipped in the wheel).\n"
           "  git clone https://github.com/MCP-QoS/"
-          "MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures\n"
-          "  cd MCPQoS-* && pip install -e .\n"
+          "MCP-QoS-Gateway\n"
+          "  cd MCP-QoS-Gateway && pip install -e .\n"
           f"{DIM}(the runtime — `mcpqos serve` — works from the pip install alone.){RST}")
     return True
 

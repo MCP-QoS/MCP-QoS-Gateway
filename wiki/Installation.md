@@ -30,8 +30,8 @@ While the reference server can fall back to simulated delays, reproducing real l
 ### 2. Getting the Code
 Clone the repository to your local workspace:
 ```bash
-git clone https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures.git
-cd MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
+git clone https://github.com/MCP-QoS/MCP-QoS-Gateway.git
+cd MCP-QoS-Gateway
 ```
 
 ---

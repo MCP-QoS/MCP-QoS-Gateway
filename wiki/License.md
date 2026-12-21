@@ -52,7 +52,7 @@ If you use MCP-QoS in your research or reference its queueing models, please cit
             for Model Context Protocol Tool Serving},
   author = {Sudharsanselvaraj},
   year   = {2026},
-  url    = {https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures}
+  url    = {https://github.com/MCP-QoS/MCP-QoS-Gateway}
 }
 ```
 
@@ -73,8 +73,8 @@ type: software
 authors:
   - family-names: "Sudharsanselvaraj"
     given-names: ""
-repository-code: "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
-url: "https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures"
+repository-code: "https://github.com/MCP-QoS/MCP-QoS-Gateway"
+url: "https://github.com/MCP-QoS/MCP-QoS-Gateway"
 license: MIT
 version: "0.0.1"
 date-released: "2026-07-11"

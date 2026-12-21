@@ -7,8 +7,8 @@ experiments on new backends, controller improvements, documentation, and lab-UI 
 ## Getting started
 
 ```bash
-git clone https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures.git
-cd MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
+git clone https://github.com/MCP-QoS/MCP-QoS-Gateway.git
+cd MCP-QoS-Gateway
 make venv            # Python 3.11+ venv with all dependencies
 make smoke           # Gate G0: end-to-end round trip — your environment works
 ```

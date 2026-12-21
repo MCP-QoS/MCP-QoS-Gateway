@@ -1,7 +1,7 @@
 site_name: MCP-QoS
 site_description: A QoS Runtime and Adaptive Capacity-Identification Framework for MCP Tool Serving
 site_url: https://mcp-qos.github.io/
-repo_url: https://github.com/MCP-QoS/MCPQoS-A-SLO-Framework-for-Multi-Agent-MCP-Infrastructures
+repo_url: https://github.com/MCP-QoS/MCP-QoS-Gateway
 repo_name: MCP-QoS
 edit_uri: edit/main/docs/
 
