@@ -76,13 +76,15 @@ cd MCP-QoS-Gateway
 pip install .                     # the gateway: `mcp-qos` command (`mcpqos` also works)
 
 mcp-qos doctor                    # check Python, dependencies and free ports
-mcp-qos serve                     # gateway + controller + demo server -> http://127.0.0.1:8010/mcp
+mcp-qos serve                     # gateway + controller + demo server -> http://127.0.0.1:8010/mcp (console at /ui/)
 mcp-qos serve --upstream http://localhost:9000/mcp --upstream-name db   # your own MCP server
 mcp-qos status                    # health, upstreams, caps and per-tier latency
 mcp-qos config                    # effective settings and state-file paths
 ```
 
-With `--upstream` (repeatable) the demo server is not started. A stdio server is started without a
+The gateway serves a web console at `http://127.0.0.1:8010/ui/` for connected servers, agent tier
+assignments, admission caps, trust scorecards, live call traces and diagnostics (`MCPQOS_UI=0` turns
+it off). With `--upstream` (repeatable) the demo server is not started. A stdio server is started without a
 shell and only if its program is listed in `MCPQOS_STDIO_ALLOWLIST`:
 `MCPQOS_STDIO_ALLOWLIST=npx mcp-qos serve --upstream-stdio "npx -y <server-package>"`.
 For fixed caps instead of the controller: `mcp-qos serve --no-controller --cap fs=8`.
