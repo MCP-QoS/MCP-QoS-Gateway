@@ -1,0 +1,7 @@
+{"ts": 1797777770.139, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32}}}
+{"ts": 1797777775.515, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 31}}}
+{"ts": 1797777776.534, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32}}}
+{"ts": 1797777803.06, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 31}}}
+{"ts": 1797777804.124, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 30}}}
+{"ts": 1797777805.137, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 31}}}
+{"ts": 1797777806.142, "applied": {"qos_enabled": true, "weights": {"interactive": 8.0, "batch": 5.0, "background": 1.0}, "caps": {"postgres": 32}}}
