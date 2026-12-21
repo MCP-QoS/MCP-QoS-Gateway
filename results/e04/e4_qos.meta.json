@@ -1,0 +1,54 @@
+{
+  "label": "qos",
+  "target": "http://127.0.0.1:8000/mcp",
+  "execution": "multiprocess",
+  "proxy_health": {
+    "status": "ok",
+    "target": "http://127.0.0.1:8001/mcp",
+    "qos_enabled": true,
+    "token_bucket": false
+  },
+  "agents": {
+    "interactive": 8,
+    "batch": 30,
+    "background": 30,
+    "total": 68
+  },
+  "calls_per_agent": 12,
+  "total_requests": 816,
+  "wall_s": 8.44,
+  "throughput_rps": 96.6,
+  "per_tier": {
+    "interactive": {
+      "n": 96,
+      "ok_pct": 100.0,
+      "p50": 35.1,
+      "p95": 182.9,
+      "p99": 238.0,
+      "slo_target_ms": 150.0,
+      "throughput_rps": 11.4,
+      "compliance_pct": 90.6,
+      "pass": false
+    },
+    "batch": {
+      "n": 360,
+      "ok_pct": 100.0,
+      "p50": 283.3,
+      "p95": 447.0,
+      "p99": 504.2,
+      "slo_target_ms": 500.0,
+      "throughput_rps": 42.6,
+      "compliance_pct": 98.6,
+      "pass": true
+    },
+    "background": {
+      "n": 360,
+      "ok_pct": 100.0,
+      "p50": 118.6,
+      "p95": 1443.5,
+      "p99": 1547.6,
+      "slo_target_ms": null,
+      "throughput_rps": 42.6
+    }
+  }
+}
