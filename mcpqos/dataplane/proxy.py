@@ -47,12 +47,13 @@ import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from dataplane import admin_guard, classifier, mcp_protocol, scheduler, tasks
-from dataplane.assignments import AssignmentStore
-from dataplane.decomposer import Sample, TraceWriter
-from dataplane.scheduler import WFQAdmission
-from dataplane.token_bucket import TokenBucket
-from dataplane.upstreams import UpstreamRegistry
+from mcpqos import __version__
+from mcpqos.dataplane import admin_guard, classifier, mcp_protocol, scheduler, tasks
+from mcpqos.dataplane.assignments import AssignmentStore
+from mcpqos.dataplane.decomposer import Sample, TraceWriter
+from mcpqos.dataplane.scheduler import WFQAdmission
+from mcpqos.dataplane.token_bucket import TokenBucket
+from mcpqos.dataplane.upstreams import UpstreamRegistry
 
 MCP_SERVER_URL = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp")
 TOKEN_BUCKET_ENABLED = os.environ.get("TOKEN_BUCKET_ENABLED", "0") == "1"
@@ -168,7 +169,7 @@ async def lifespan(app: FastAPI):
     # Restore previously-connected gateway upstreams so a restart / machine sleep doesn't wipe
     # them. Each is re-scanned on reconnect. Runs in the background so startup isn't blocked by
     # a slow/absent server. Enforce quarantine on restore under a guard/strict posture.
-    from trust.policy import current_mode
+    from mcpqos.trust.policy import current_mode
 
     async def _restore():
         try:
@@ -207,7 +208,7 @@ async def lifespan(app: FastAPI):
         await _registry.aclose()
 
 
-app = FastAPI(title="mcp-qos-proxy", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="mcp-qos-proxy", version=__version__, lifespan=lifespan)  # single version source
 
 
 def _require_admin(request: Request) -> None:
@@ -233,7 +234,7 @@ async def healthz() -> dict:
 async def trust_state(limit: int = 100) -> dict:
     """Recent trust decisions (risk-gated calls + tools/list scan summaries). Observability
     only; empty unless TRUST_ENABLED. Powers the Lab security view and `mcpqos scan` context."""
-    from trust.policy import current_mode
+    from mcpqos.trust.policy import current_mode
     rows = list(_trust_log)[-limit:]
     blocked = sum(1 for r in rows if r.get("action") == "block")
     reviewed = sum(1 for r in rows if r.get("action") == "review")
@@ -254,7 +255,7 @@ async def connect_upstream(request: Request) -> JSONResponse:
     """Connect a real MCP server at runtime: handshake -> discover tools -> trust-scan ->
     register. Body: {name?, transport: 'http'|'stdio', target}. Under a 'guard'/'strict'
     posture a server whose connect-time scan finds a CRITICAL is quarantined (tools withheld)."""
-    from trust.policy import current_mode
+    from mcpqos.trust.policy import current_mode
     body = await request.json()
     transport = (body.get("transport") or "http").strip()
     target = (body.get("target") or "").strip()
@@ -282,7 +283,7 @@ async def disconnect_upstream(request: Request) -> dict:
 async def rescan_upstreams() -> dict:
     """Re-fetch + re-scan every registered upstream now (manual rug-pull check). Returns any
     change events (e.g. tool-definition drift) plus the refreshed upstream list."""
-    from trust.policy import current_mode
+    from mcpqos.trust.policy import current_mode
     events = await _registry.rescan_all(enforce_block=current_mode() in ("guard", "strict"))
     for ev in events:
         _trust_log.append({"ts": time.time(), "event": "rescan", **ev})
@@ -475,7 +476,7 @@ async def _tools_list_payload(req_id, raw: bytes) -> tuple[dict, int]:
     if not TRUST_ENABLED or not isinstance(payload, dict) or "result" not in payload:
         return payload, status
 
-    from trust.gate import inspect_tools_list
+    from mcpqos.trust.gate import inspect_tools_list
     tools = payload["result"].get("tools", []) or []
     tool_dicts = [t if isinstance(t, dict) else {"name": t} for t in tools]
     findings, exposed = inspect_tools_list(MCP_SERVER_URL, tool_dicts)
@@ -634,7 +635,7 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
         cls = dataclasses.replace(cls, tier=eff_tier)
 
     if TRUST_ENABLED:
-        from trust.gate import inspect_call
+        from mcpqos.trust.gate import inspect_call
         params = (body.get("params") or {}) if isinstance(body, dict) else {}
         risk, decision = inspect_call(cls.tool, params.get("arguments") or {},
                                       effect_class=cls.effect_class)
