@@ -32,8 +32,8 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from dataplane import admin_guard
-from trust.scorecard import build_scorecard
+from mcpqos.dataplane import admin_guard
+from mcpqos.trust.scorecard import build_scorecard
 
 PROTOCOL_VERSION = "2024-11-05"
 _ids = itertools.count(1)
@@ -390,7 +390,7 @@ class UpstreamRegistry:
             if changed:
                 up.drift = True
                 up.fingerprint = new_fp
-                from trust.poison import Finding
+                from mcpqos.trust.poison import Finding
                 drift_finding = [Finding(
                     "rugpull.tools_changed", "critical",
                     "Server's tool definitions changed after connect (possible rug-pull).",
