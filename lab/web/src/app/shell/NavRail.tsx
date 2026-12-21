@@ -65,6 +65,11 @@ function NavItem({ to, icon: Icon, label }: { to: string; icon: typeof LayoutDas
 }
 
 export function NavRail() {
+  const [version, setVersion] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    fetch('/api/version').then(r => (r.ok ? r.json() : null))
+      .then(d => setVersion(d?.version ?? null)).catch(() => setVersion(null))
+  }, [])
   return (
     <nav
       className="flex flex-col h-full border-r shrink-0 overflow-hidden"
@@ -111,7 +116,7 @@ export function NavRail() {
           className="px-2 pt-3 text-[11px] whitespace-nowrap overflow-hidden"
           style={{ color: 'var(--text-dim)' }}
         >
-          v0.5.0 · Trust layer
+          {version ? `v${version}` : 'version unknown'} · Research Lab
         </div>
       </div>
     </nav>
