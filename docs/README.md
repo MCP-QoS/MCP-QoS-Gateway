@@ -22,6 +22,9 @@ Full technical documentation for **MCP-QoS** — an adaptive QoS runtime, capaci
 | **09** | [Configuration](09-configuration.md) | Comprehensive reference for environment variables, network ports, and controller tunables |
 | **13** | [Research Laboratory](13-research-lab.md) | React-based control dashboard, Digital Twin visualizer, and live telemetry inspector |
 | **15** | [Trust & Security](15-trust-and-security.md) | Tool poisoning scanning, per-call risk analysis, tool pinning, policy gates, and trust scorecards |
+| **—** | [ADR-001](architecture/ADR-001-product-research-separation.md) | Product/research separation plan, `mcpqos` namespace, and security/console stages |
+| **—** | [Console Design Spec](ui/DESIGN_SPEC.md) | Product console tokens, components, layout, and data rules |
+| **—** | [Release Test Report](release/TEST_REPORT.md) | Verified unit/integration, packaging, wheel, and console checks |
 | **—** | [Glossary](glossary.md) | Formal definitions: WFQ, MVA, saturation knee, effect classes, and tier definitions |
 
 ### Theory, Simulation & Infrastructure Evaluation
