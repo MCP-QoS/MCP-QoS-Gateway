@@ -21,7 +21,7 @@ import json
 import os
 import threading
 
-from trust.poison import Finding
+from mcpqos.trust.poison import Finding
 
 
 def fingerprint(tool: dict) -> str:
