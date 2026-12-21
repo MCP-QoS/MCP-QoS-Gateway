@@ -1,6 +1,6 @@
 # ADR-001: Separate the gateway product from the research environment
 
-- Status: **Accepted** for Stages 1 and 2 (maintainer approval 2026-12-21); Stages 3–5 proposed.
+- Status: **Accepted** for Stages 1–5 (maintainer approval 2026-12-21).
   Implementation notes are at the end of this record.
 - Date: 2026-12-21
 - Inputs: [REPOSITORY_AUDIT.md](REPOSITORY_AUDIT.md), [FEATURE_CLASSIFICATION.md](FEATURE_CLASSIFICATION.md)
@@ -132,7 +132,7 @@ cannot be reached by typing a URL into the product console.
 3. Compare page: remove it, or keep it with an "illustrative, not measured" banner? It currently
    shows an "RL Controller" that does not exist.
 
-## Implementation notes (Stages 1, 2 and 4, 2026-12-21)
+## Implementation notes (Stages 1–5, 2026-12-21)
 
 - Package names kept their old leaf names under the namespace (`mcpqos.mcp_servers`, not
   `mcpqos.servers`), so every alias is a plain prefix mapping.
@@ -146,11 +146,17 @@ cannot be reached by typing a URL into the product console.
   or `--upstream-stdio` it is not started (a new option, so no existing invocation changes).
 - One test expectation changed: `tests/test_probe_variants.py` checked the controller class's
   module name, which is now `mcpqos.control.qpc_controller`.
-- **Stage 4 (product console):** built in `ui/` and compiled into `mcpqos/ui/static/` (44 files in
+- **Stage 3 (security hardening, opt-in):** added `mcpqos/dataplane/security.py` and wired S1
+  (`MCPQOS_AGENT_TOKENS`, `MCPQOS_AGENT_SIGNING_KEY`, `mcp-qos token`), S2 (`MCPQOS_MCP_TOKEN`), S5
+  (DNS re-check before HTTP upstream RPCs and `MCPQOS_MAX_RESPONSE_BYTES` on HTTP/stdio replies), and
+  optional `--admin-port` / `MCPQOS_ADMIN_PORT` split loopback listener (`admin_app` inside the
+  gateway process). Loopback defaults remain open unless configured.
+- **Stage 4 (product console):** built in `ui/` and compiled into `mcpqos/ui/static/` (45 files in
   the wheel). Served at `/ui/` by `mcpqos/dataplane/proxy.py` (`MCPQOS_UI=0` disables it), backed by
   admin-guarded `/control/calls`, `/control/events`, `/control/diagnostics` and
-  `/control/upstreams/{id}`. `lab/` was left untouched (including the Compare page, awaiting
-  maintainer decision on removal vs. keeping it labelled).
-- Not yet done (Stages 3 and 5): authenticated agent identity, `/mcp` authentication, a separate
-  management listener, response-size limit and DNS re-check, the full README and docs restructure,
-  `server.json` and the registry job.
+  `/control/upstreams/{id}`. `lab/` was left untouched, keeping the Compare page labelled as
+  illustrative per maintainer decision.
+- **Stage 5 (release engineering, local only — nothing published):** rewrote `README.md` for product
+  users with the MCP Registry ownership marker and a separate research section, added `server.json`,
+  and updated `.github/workflows/release.yml` with tests, UI build, PyPI OIDC, and `mcp-publisher`
+  OIDC registry jobs.
