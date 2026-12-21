@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 480" font-family="Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="req" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#1a1a1a"/></marker>
+    <marker id="ctl" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#00755e"/></marker>
+    <marker id="tel" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#6e6e6e"/></marker>
+    <marker id="sig" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#ce9445"/></marker>
+  </defs>
+  <rect width="980" height="480" fill="#ffffff"/>
+  <text x="20" y="28" font-size="13" font-weight="bold" fill="#1a1a1a">Phase 3 pilot: the LLM planner inside the control loop (experiments/pilot, pre-registered in docs/17)</text>
+
+  <!-- LLM agents -->
+  <rect x="20" y="48" width="220" height="222" rx="6" fill="#f3eff6" stroke="#7a6db0" stroke-width="0.9"/>
+  <text x="32" y="68" font-size="12" font-weight="bold" fill="#5a4e8c">20 LLM agents</text>
+  <text x="32" y="83" font-size="9.5" fill="#6e6e6e" font-style="italic">qwen3:8b · local Ollama · fixed seed per agent</text>
+  <g fill="#7a6db0" opacity="0.55">
+    <circle cx="44" cy="102" r="7"/><circle cx="64" cy="102" r="7"/><circle cx="84" cy="102" r="7"/><circle cx="104" cy="102" r="7"/>
+    <circle cx="124" cy="102" r="7"/><circle cx="144" cy="102" r="7"/><circle cx="164" cy="102" r="7"/>
+  </g>
+  <text x="180" y="106" font-size="10" fill="#5a4e8c">… ×20</text>
+  <g font-size="10" fill="#1a1a1a">
+    <text x="32" y="130" font-weight="bold">Each decision sees</text>
+    <text x="32" y="146">• frozen system prompt (SHA-256 locked)</text>
+    <text x="32" y="161">• its last 10 exchanges</text>
+    <text x="32" y="176">• the question + last result</text>
+    <text x="32" y="191">• signal lines (Stage A3 / B2 only)</text>
+    <text x="32" y="215" font-weight="bold">and replies with JSON</text>
+  </g>
+  <rect x="32" y="224" width="196" height="30" rx="3" fill="#fff" stroke="#7a6db0"/>
+  <text x="130" y="243" text-anchor="middle" font-size="10" font-family="monospace">{"action": "A" | "B" | "wait"}</text>
+
+  <!-- work unit -->
+  <rect x="290" y="70" width="160" height="72" rx="3" fill="#fff" stroke="#1a1a1a"/>
+  <text x="370" y="93" text-anchor="middle" font-size="12" font-weight="bold">Work unit</text>
+  <text x="370" y="110" text-anchor="middle" font-size="9.5" fill="#6e6e6e" font-style="italic">10 concurrent calls</text>
+  <text x="370" y="124" text-anchor="middle" font-size="9.5" fill="#6e6e6e" font-style="italic">per A / B decision</text>
+
+  <!-- proxy -->
+  <rect x="500" y="70" width="170" height="72" rx="3" fill="#e8f2ee" stroke="#00755e" stroke-width="1.1"/>
+  <text x="585" y="93" text-anchor="middle" font-size="12" font-weight="bold">MCP-QoS proxy</text>
+  <text x="585" y="110" text-anchor="middle" font-size="9.5" fill="#6e6e6e" font-style="italic">QoS off (pass-through)</text>
+  <text x="585" y="124" text-anchor="middle" font-size="9.5" fill="#6e6e6e" font-style="italic">real latency, real contention</text>
+
+  <!-- server + backends -->
+  <rect x="720" y="70" width="240" height="72" rx="3" fill="#fff" stroke="#5e8c61"/>
+  <text x="840" y="93" text-anchor="middle" font-size="12" font-weight="bold">Reference MCP server</text>
+  <text x="840" y="110" text-anchor="middle" font-size="9.5" fill="#6e6e6e" font-style="italic">tools behind neutral aliases lookup_A / lookup_B</text>
+  <text x="840" y="124" text-anchor="middle" font-size="9.5" fill="#6e6e6e" font-style="italic">(mapping and listing order randomized per agent)</text>
+
+  <rect x="720" y="170" width="116" height="74" rx="3" fill="#f5f5f5" stroke="#5e8c61" stroke-dasharray="3,2"/>
+  <text x="778" y="190" text-anchor="middle" font-size="11" font-weight="bold">Postgres</text>
+  <text x="778" y="205" text-anchor="middle" font-size="9" fill="#1a1a1a">primary: always current</text>
+  <text x="778" y="219" text-anchor="middle" font-size="9" fill="#6e6e6e">pool 8 · ~130 rps</text>
+  <text x="778" y="233" text-anchor="middle" font-size="9" fill="#6e6e6e">~88 ms per batch</text>
+  <rect x="844" y="170" width="116" height="74" rx="3" fill="#f5f5f5" stroke="#5e8c61" stroke-dasharray="3,2"/>
+  <text x="902" y="190" text-anchor="middle" font-size="11" font-weight="bold">API stub</text>
+  <text x="902" y="205" text-anchor="middle" font-size="9" fill="#1a1a1a">replica: 15% stale</text>
+  <text x="902" y="219" text-anchor="middle" font-size="9" fill="#6e6e6e">16 slots · ~185 rps</text>
+  <text x="902" y="233" text-anchor="middle" font-size="9" fill="#6e6e6e">~125 ms per batch</text>
+
+  <!-- background load -->
+  <rect x="500" y="178" width="170" height="58" rx="3" fill="#f0f0f0" stroke="#9a9a9a"/>
+  <text x="585" y="198" text-anchor="middle" font-size="11" font-weight="bold">Background load</text>
+  <text x="585" y="213" text-anchor="middle" font-size="9.5" fill="#6e6e6e" font-style="italic">8 + 16 closed-loop callers</text>
+  <text x="585" y="227" text-anchor="middle" font-size="9.5" fill="#6e6e6e" font-style="italic">keeps both backends near their knee</text>
+
+  <!-- signal -->
+  <rect x="290" y="186" width="160" height="84" rx="3" fill="#fbe8ce" stroke="#ce9445"/>
+  <text x="370" y="206" text-anchor="middle" font-size="11.5" font-weight="bold">Gateway signal</text>
+  <text x="370" y="222" text-anchor="middle" font-size="9.5" fill="#1a1a1a">L = median batch time</text>
+  <text x="370" y="236" text-anchor="middle" font-size="9.5" fill="#1a1a1a">busy ⇔ L ≥ 3 × calibrated</text>
+  <text x="370" y="252" text-anchor="middle" font-size="9" fill="#6e6e6e" font-style="italic">per backend, every round</text>
+
+  <!-- arrows -->
+  <g stroke="#1a1a1a" stroke-width="1" fill="none" marker-end="url(#req)">
+    <path d="M240,100 L288,100"/>
+    <path d="M450,106 L498,106"/>
+    <path d="M670,106 L718,106"/>
+    <path d="M778,142 L778,168"/>
+    <path d="M902,142 L902,168"/>
+  </g>
+  <text x="264" y="94" text-anchor="middle" font-size="9" fill="#1a1a1a">A / B</text>
+  <path d="M585,178 L585,144" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#tel)"/>
+  <path d="M370,142 L370,184" fill="none" stroke="#6e6e6e" stroke-width="0.9" stroke-dasharray="2,2" marker-end="url(#tel)"/>
+  <text x="376" y="167" font-size="9" fill="#6e6e6e">batch times</text>
+  <path d="M290,128 L242,128" fill="none" stroke="#6e6e6e" stroke-width="0.9" stroke-dasharray="2,2" marker-end="url(#tel)"/>
+  <text x="266" y="122" text-anchor="middle" font-size="8.5" fill="#6e6e6e">result</text>
+  <path d="M290,240 L242,240" fill="none" stroke="#ce9445" stroke-width="1.2" stroke-dasharray="5,2" marker-end="url(#sig)"/>
+  <text x="266" y="233" text-anchor="middle" font-size="8.5" fill="#ce9445">B2 only</text>
+
+  <!-- sample signal text -->
+  <rect x="500" y="254" width="460" height="22" rx="3" fill="#fffaf2" stroke="#ce9445" stroke-width="0.7"/>
+  <text x="508" y="269" font-size="8.6" font-family="monospace" fill="#8a5a1a">[gateway] lookup_A is currently busy; expected latency is approximately 600 ms.</text>
+
+  <!-- stages -->
+  <rect x="20" y="296" width="460" height="168" rx="6" fill="#e8f2ee" stroke="#00755e" stroke-width="0.9"/>
+  <text x="32" y="316" font-size="12" font-weight="bold" fill="#00614d">Stage A: open loop (done) · does the signal change choices?</text>
+  <g font-size="10" text-anchor="middle">
+    <rect x="32" y="328" width="104" height="40" rx="3" fill="#fff" stroke="#00755e"/><text x="84" y="344" font-weight="bold">A1</text><text x="84" y="359" fill="#6e6e6e">no signal</text>
+    <rect x="144" y="328" width="104" height="40" rx="3" fill="#fff" stroke="#00755e"/><text x="196" y="344" font-weight="bold">A2</text><text x="196" y="359" fill="#6e6e6e">placebo "normal"</text>
+    <rect x="256" y="328" width="104" height="40" rx="3" fill="#fbe8ce" stroke="#ce9445"/><text x="308" y="344" font-weight="bold">A3</text><text x="308" y="359" fill="#6e6e6e">"busy ~600 ms"</text>
+    <rect x="368" y="328" width="100" height="40" rx="3" fill="#fff" stroke="#00755e"/><text x="418" y="344" font-weight="bold">A4</text><text x="418" y="359" fill="#6e6e6e">real slowness</text>
+  </g>
+  <g font-size="10" fill="#1a1a1a">
+    <text x="32" y="390"><tspan font-weight="bold" fill="#00614d">GO-1 PASS:</tspan> busy vs placebo = −64.5 pp, 95% CI [−84.5, −44.5]</text>
+    <text x="32" y="406">• agents mostly wait (84%) rather than switch tools (16%)</text>
+    <text x="32" y="422">• real 13× slowness with no signal: no change at all (20/20)</text>
+    <text x="32" y="438">• 800 decisions, all valid · paired by agent and seed</text>
+    <text x="32" y="454" fill="#6e6e6e" font-style="italic">signal is scripted, so the effect is causal</text>
+  </g>
+
+  <rect x="500" y="296" width="460" height="168" rx="6" fill="#fbf7f0" stroke="#ce9445" stroke-width="0.9"/>
+  <text x="512" y="316" font-size="12" font-weight="bold" fill="#8a5a1a">Stage B: closed loop (next) · do responses synchronize?</text>
+  <g font-size="10" text-anchor="middle">
+    <rect x="512" y="328" width="210" height="40" rx="3" fill="#fff" stroke="#ce9445"/><text x="617" y="344" font-weight="bold">B1 × 3 reps</text><text x="617" y="359" fill="#6e6e6e">no signal</text>
+    <rect x="738" y="328" width="210" height="40" rx="3" fill="#fbe8ce" stroke="#ce9445"/><text x="843" y="344" font-weight="bold">B2 × 3 reps</text><text x="843" y="359" fill="#6e6e6e">same real signal for everyone</text>
+  </g>
+  <g font-size="10" fill="#1a1a1a">
+    <text x="512" y="390">• rounds: all 20 decide → batches run → signal updates</text>
+    <text x="512" y="406"><tspan font-weight="bold">GO-2:</tspan> synchronization index H (B2 vs B1, ≈1 = independent)</text>
+    <text x="512" y="422"><tspan font-weight="bold">GO-3:</tspan> correct + on-time answers ≥ 0.95×, and p99 / SLO better</text>
+    <text x="512" y="438">• 60 rounds × 6 reps × 20 agents = 7,200 decisions</text>
+    <text x="512" y="454" fill="#6e6e6e" font-style="italic">analysis code committed before any data</text>
+  </g>
+</svg>
