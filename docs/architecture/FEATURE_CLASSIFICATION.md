@@ -33,7 +33,7 @@ Audited at commit `82b9cc7`. Classes: PRODUCT, RESEARCH, INTERNAL, DEPRECATED, U
 | Admin guard | `dataplane/admin_guard.py` | PRODUCT | Yes | Management access control. |
 | Task decomposer, token bucket, tasks | `dataplane/decomposer.py`, `token_bucket.py`, `tasks.py` | PRODUCT (opt-in) | Yes | Off by default. |
 | QPC controller, estimator, optimizer | `control/qpc_controller.py`, `estimator.py`, `optimizer.py` | PRODUCT | Yes (supported controller) | Default controller of `mcpqos serve`. |
-| MVA queueing model | `control/qnetwork_model.py` | RESEARCH | No (not on serve path) | Model validation (E6). |
+| MVA queueing model | `control/qnetwork_model.py` → `mcpqos/control/` | PRODUCT (dependency) | Yes | Imported by the optimizer that QPC uses, so it is on the `serve` path; also used for model validation (E6). Corrected after the audit. |
 | Guarded probe | `control/guarded_probe.py` | RESEARCH | No | Evaluated in E20/E21, not wired into `serve`. Must not be advertised as a product controller. |
 | Probe variants | `control/probe_variants.py`, `qpc_variants.py` | RESEARCH | No | Uses numpy; experiment comparisons. |
 | Trust layer | `trust/` (except `discovery.py`) | PRODUCT | Yes | Scan, risk, pinning, scorecard, policy. |
