@@ -4,6 +4,11 @@
 
 Product/research separation, stages 1–5 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
 
+- **`mcp-qos serve` starts only the gateway:** the bundled demo MCP server is now started only when
+  `--demo` is passed.
+- **Explicit `lab/` boundaries:** `lab/server.py` and `lab/web` separate product-facing routes
+  (`product_router`, `product_app`) from research-only routes (`research_router`, gated by
+  `MCPQOS_LAB_RESEARCH`).
 - **Security hardening (Stage 3, opt-in):**
   - **S1:** optional per-agent identity authentication via `MCPQOS_AGENT_TOKENS` or HMAC-SHA256
     `MCPQOS_AGENT_SIGNING_KEY` (`X-Agent-Token`, plus `mcp-qos token <agent>` to mint tokens); rejects
