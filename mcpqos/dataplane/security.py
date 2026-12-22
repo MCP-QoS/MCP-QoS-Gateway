@@ -128,10 +128,14 @@ def mint_agent_token(agent: str, key: str | None = None) -> str:
     return f"v1.{payload}.{sig}"
 
 
-def verify_agent_token(token: str) -> str | None:
-    """Validate a per-agent token against static tokens or HMAC signing key."""
+def verify_agent_token(token: str, registry=None) -> str | None:
+    """Validate a per-agent token against static tokens, HMAC signing key, or AgentRegistry."""
     if not token:
         return None
+    if registry is not None:
+        matched_reg = registry.verify_token(token)
+        if matched_reg is not None:
+            return matched_reg
     matched: str | None = None
     for name, expected in agent_tokens().items():
         if hmac.compare_digest(token.encode("utf-8"), expected.encode("utf-8")):
@@ -155,23 +159,33 @@ def verify_agent_token(token: str) -> str | None:
     return None
 
 
-def authenticate_agent(headers, claimed_name: str | None = None) -> tuple[str | None, tuple[int, str] | None]:
-    """Authenticate the caller on `/mcp` when S1 agent auth is enabled.
+def authenticate_agent(
+    headers,
+    claimed_name: str | None = None,
+    registry=None,
+) -> tuple[str | None, tuple[int, str] | None]:
+    """Authenticate the caller on `/mcp` when agent auth is required, a token is sent, or the
+    caller claims a registered verified agent identity.
 
-    Returns (authenticated_agent, None) when allowed (or (None, None) when agent auth is off),
-    or (None, (http_status, reason)) when refused.
+    Returns (authenticated_agent, None) when verified, (None, None) for unverified open
+    callers when strict auth is disabled, or (None, (http_status, reason)) on failure.
     """
-    if not agent_auth_enabled():
-        return None, None
     tok = (headers.get("x-agent-token") or headers.get("X-Agent-Token") or "").strip()
     if not tok and not mcp_token():
         tok = (_bearer(headers) or "").strip()
+    strict = agent_auth_enabled() or bool(registry is not None and registry.require_auth)
+    claimed = (claimed_name or "").strip()
+
     if not tok:
-        return None, (401, "agent authentication required (send X-Agent-Token)")
-    agent = verify_agent_token(tok)
+        if strict:
+            return None, (401, "agent authentication required (send X-Agent-Token)")
+        if registry is not None and claimed and registry.has_active_tokens(claimed):
+            return None, (401, f"agent {claimed!r} requires authentication (send X-Agent-Token)")
+        return None, None
+
+    agent = verify_agent_token(tok, registry=registry)
     if not agent:
         return None, (401, "invalid agent token")
-    claimed = (claimed_name or "").strip()
     if claimed and claimed != "unknown" and claimed != agent:
         return None, (403, f"agent identity mismatch: token is for {agent!r}, not {claimed!r}")
     return agent, None

@@ -1,5 +1,17 @@
 import { ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
-import { AlertTriangle, CheckCircle2, Copy, Info, X, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Copy, Info, RefreshCw, WifiOff, X, XCircle } from 'lucide-react'
+import { isOfflineMessage } from '../lib/api'
+import { ago } from '../lib/format'
+import { useGateway } from '../lib/gateway'
+
+export function BrandLogo({ size = 26 }: { size?: number }) {
+  return (
+    <>
+      <img src="/ui/logo-black.png" alt="MCP-QoS" className="brand-logo logo-light" style={{ width: size, height: size }} />
+      <img src="/ui/logo-white.png" alt="MCP-QoS" className="brand-logo logo-dark" style={{ width: size, height: size }} />
+    </>
+  )
+}
 
 export function Card(props: { title?: ReactNode; sub?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean; className?: string; style?: React.CSSProperties }) {
   return (
@@ -18,12 +30,13 @@ export function Card(props: { title?: ReactNode; sub?: ReactNode; actions?: Reac
   )
 }
 
-export function Stat(props: { label: ReactNode; value: ReactNode; unit?: string; foot?: ReactNode; spark?: ReactNode; tone?: 'ok' | 'warn' | 'err'; icon?: ReactNode }) {
+export function Stat(props: { label: ReactNode; value: ReactNode; unit?: string; foot?: ReactNode; spark?: ReactNode; tone?: 'ok' | 'warn' | 'err'; icon?: ReactNode; isText?: boolean }) {
   const color = props.tone ? `var(--${props.tone})` : undefined
+  const autoText = props.isText ?? (typeof props.value === 'string' && /[a-zA-Z]/.test(props.value) && props.value !== '—')
   return (
     <div className="card stat">
       <div className="stat-label">{props.icon}{props.label}</div>
-      <div className="stat-value" style={{ color }}>{props.value}{props.unit && <small>{props.unit}</small>}</div>
+      <div className={`stat-value ${autoText ? 'is-text' : ''}`} style={{ color }}>{props.value}{props.unit && <small>{props.unit}</small>}</div>
       <div className="stat-foot">{props.foot}</div>
       {props.spark && <div className="stat-spark">{props.spark}</div>}
     </div>
@@ -37,6 +50,11 @@ export function Pill(props: { tone?: 'ok' | 'warn' | 'err' | 'accent' | 'outline
       {props.children}
     </span>
   )
+}
+
+export function StalePill({ updatedMs }: { updatedMs?: number | null }) {
+  if (!updatedMs) return <Pill tone="warn">cached</Pill>
+  return <Pill tone="warn" title="Showing last received gateway snapshot">stale · {ago(updatedMs / 1000)}</Pill>
 }
 
 export function TierLabel({ tier }: { tier: string }) {
@@ -98,7 +116,7 @@ export function CopyCommand({ text }: { text: string }) {
   return (
     <span className="cmd">
       <span>{text}</span>
-      <button className="btn ghost icon sm" aria-label="Copy command" title="Copy"
+      <button type="button" className="btn ghost icon sm" aria-label="Copy command" title="Copy"
               onClick={() => navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1200) })}>
         {done ? <CheckCircle2 size={14} /> : <Copy size={14} />}
       </button>
@@ -106,12 +124,27 @@ export function CopyCommand({ text }: { text: string }) {
   )
 }
 
+/** Calm contextual notice when a view has no cached data because the gateway is offline. */
+export function OfflineNotice({ title = 'Waiting for gateway connection', detail, onRetry }: { title?: string; detail?: string; onRetry?: () => void }) {
+  const gw = useGateway()
+  return (
+    <Empty icon={<WifiOff size={18} />} title={title}
+           action={<button type="button" className="btn sm" onClick={onRetry ?? gw.retry}><RefreshCw size={13} />Retry</button>}>
+      {detail ?? 'Data on this view resumes automatically once the gateway responds.'}
+    </Empty>
+  )
+}
+
 export function ErrorNote({ error, onRetry }: { error: string; onRetry?: () => void }) {
+  const gw = useGateway()
+  if (!gw.online && isOfflineMessage(error)) {
+    return <OfflineNotice onRetry={onRetry ?? gw.retry} />
+  }
   return (
     <div className="banner err" role="alert">
       <XCircle size={16} />
       <div style={{ flex: 1 }}><b>Could not load data.</b> {error}</div>
-      {onRetry && <button className="btn sm" onClick={onRetry}>Retry</button>}
+      {onRetry && <button type="button" className="btn sm" onClick={onRetry}>Retry</button>}
     </div>
   )
 }
@@ -138,7 +171,7 @@ export function Modal(props: { title: string; onClose: () => void; children: Rea
   return (
     <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) props.onClose() }}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={props.title}>
-        <div className="modal-head"><h2>{props.title}</h2><button className="btn ghost icon sm" aria-label="Close" onClick={props.onClose}><X size={16} /></button></div>
+        <div className="modal-head"><h2>{props.title}</h2><button type="button" className="btn ghost icon sm" aria-label="Close" onClick={props.onClose}><X size={16} /></button></div>
         <div className="modal-body">{props.children}</div>
         {props.footer && <div className="modal-foot">{props.footer}</div>}
       </div>
@@ -149,8 +182,8 @@ export function Modal(props: { title: string; onClose: () => void; children: Rea
 export function Confirm(props: { title: string; body: ReactNode; confirm: string; danger?: boolean; busy?: boolean; onConfirm: () => void; onClose: () => void }) {
   return (
     <Modal title={props.title} onClose={props.onClose} footer={<>
-      <button className="btn" onClick={props.onClose}>Cancel</button>
-      <button className={`btn ${props.danger ? 'danger' : 'primary'}`} disabled={props.busy} onClick={props.onConfirm}>{props.confirm}</button>
+      <button type="button" className="btn" onClick={props.onClose}>Cancel</button>
+      <button type="button" className={`btn ${props.danger ? 'danger' : 'primary'}`} disabled={props.busy} onClick={props.onConfirm}>{props.confirm}</button>
     </>}>
       <div className="muted">{props.body}</div>
     </Modal>
