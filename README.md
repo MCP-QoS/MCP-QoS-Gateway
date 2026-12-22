@@ -16,7 +16,7 @@ It fronts one or more HTTP or stdio MCP servers, queues `tools/call` requests by
 definitions for prompt injection and rug-pull drift.
 
 [![CI](https://github.com/MCP-QoS/MCP-QoS-Gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/MCP-QoS/MCP-QoS-Gateway/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v0.0.1%20preview-orange)](RELEASE_NOTES_v0.0.1.md)
+[![Version](https://img.shields.io/badge/version-0.1.0b1%20beta-orange)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28%20%2B%20legacy-6E56CF)](https://modelcontextprotocol.io)
