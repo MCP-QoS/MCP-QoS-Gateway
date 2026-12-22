@@ -1,7 +1,7 @@
 name: Release (PyPI & MCP Registry)
 
 # Runs the test suite and console UI build, then builds the wheel + sdist and attaches them
-# to a GitHub release on version tags (e.g. v0.0.2). Publishing to PyPI and the MCP Registry
+# to a GitHub release on version tags (e.g. v0.1.0b1). Publishing to PyPI and the MCP Registry
 # runs only when this workflow is started manually (Actions -> Release -> Run workflow), so
 # tagging never publishes automatically.
 #
