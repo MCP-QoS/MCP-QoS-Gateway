@@ -1,16 +1,24 @@
-/* MCP-QoS console design tokens. Components use only these variables (docs/ui/DESIGN_SPEC.md). */
+/* MCP-QoS console design tokens.
+   Neutral zinc palette (no brand accent colour): status colours are used only for status,
+   and the three tier colours only for tiers. One compact sans-serif type scale. */
 
 :root {
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
 
-  --fs-label: 11px;
-  --fs-sm: 12px;
-  --fs-body: 13px;
-  --fs-md: 15px;
-  --fs-title: 18px;
-  --fs-stat: 28px;
+  /* Type scale */
+  --fs-badge: 11px;     /* pills, badges */
+  --fs-label: 12px;     /* stat labels, table headers, nav group titles, hints */
+  --fs-sm: 12.5px;      /* table cells, descriptions, secondary text */
+  --fs-body: 13px;      /* body copy, nav items, buttons, card titles */
+  --fs-section: 14px;   /* modal and section headings */
+  --fs-md: 14px;
+  --fs-title: 15px;     /* page title in the top bar */
+  --fs-stat: 22px;      /* KPI numbers */
+  --fs-stat-text: 18px; /* KPI words ("Built-in", "Breached") */
+  --fs-code: 12px;
 
+  /* 4 px spacing scale */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -20,83 +28,110 @@
   --sp-8: 32px;
 
   --r-ctl: 6px;
-  --r-card: 10px;
+  --r-card: 8px;
   --r-pill: 999px;
 
-  --sidebar-w: 232px;
-  --topbar-h: 56px;
-  --content-max: 1440px;
+  --sidebar-w: 244px;
+  --topbar-h: 52px;
+  --content-max: 1480px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0f1115;
-  --surface: #161920;
-  --surface-2: #1c2028;
-  --surface-3: #232833;
-  --border: #262b35;
-  --border-strong: #343a46;
-  --text: #e6e8ec;
-  --text-muted: #9aa3b2;
-  --text-dim: #737c8c;
-  --accent: #6b93f5;
-  --accent-contrast: #0f1115;
-  --accent-soft: rgba(107, 147, 245, 0.14);
-  --ok: #3fb97b;
-  --ok-soft: rgba(63, 185, 123, 0.14);
-  --warn: #e2b340;
-  --warn-soft: rgba(226, 179, 64, 0.14);
-  --err: #ef6b63;
-  --err-soft: rgba(239, 107, 99, 0.14);
-  --tier-interactive: #6b93f5;
-  --tier-batch: #e2b340;
-  --tier-background: #a98bf0;
-  --chart-grid: #232833;
-  --chart-axis: #737c8c;
-  --series-1: #6b93f5;
-  --series-2: #e2b340;
-  --series-3: #a98bf0;
-  --series-4: #3fb97b;
-  --series-5: #ef6b63;
-  --series-6: #4cc3c9;
+  --bg: #09090b;
+  --sidebar-bg: #09090b;
+  --surface: #0f0f12;
+  --surface-2: #18181b;
+  --surface-3: #27272a;
+  --border: #232326;
+  --border-strong: #2f2f33;
+  --text: #fafafa;
+  --text-muted: #a1a1aa;
+  --text-dim: #71717a;
+
+  --primary-bg: #fafafa;
+  --primary-fg: #09090b;
+  --primary-hover: #e4e4e7;
+
+  /* "Accent" is neutral: selection, focus and active states use text colour, not a hue. */
+  --accent: #e4e4e7;
+  --accent-contrast: #09090b;
+  --accent-soft: rgba(250, 250, 250, 0.06);
+  --focus-ring: rgba(161, 161, 170, 0.55);
+  --bar: #a1a1aa;
+
+  --ok: #4ade80;
+  --ok-soft: rgba(74, 222, 128, 0.1);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.1);
+  --err: #f87171;
+  --err-soft: rgba(248, 113, 113, 0.1);
+
+  --tier-interactive: #60a5fa;
+  --tier-batch: #fbbf24;
+  --tier-background: #c084fc;
+
+  --chart-grid: #1f1f23;
+  --chart-axis: #71717a;
+  --series-1: #60a5fa;
+  --series-2: #fbbf24;
+  --series-3: #c084fc;
+  --series-4: #f472b6;
+  --series-5: #f87171;
+  --series-6: #a1a1aa;
+
+  --dot-grid: transparent;
   --shadow-card: none;
-  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border);
-  --scrim: rgba(5, 6, 8, 0.6);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--border-strong);
+  --scrim: rgba(0, 0, 0, 0.6);
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #f6f7f9;
+  --bg: #ffffff;
+  --sidebar-bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #f1f3f6;
-  --surface-3: #e8ebf0;
-  --border: #e3e6eb;
-  --border-strong: #cfd4dc;
-  --text: #14171c;
-  --text-muted: #555e6c;
-  --text-dim: #6f7886;
-  --accent: #2f6be0;
+  --surface-2: #f4f4f5;
+  --surface-3: #e4e4e7;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text: #09090b;
+  --text-muted: #52525b;
+  --text-dim: #71717a;
+
+  --primary-bg: #18181b;
+  --primary-fg: #ffffff;
+  --primary-hover: #27272a;
+
+  --accent: #18181b;
   --accent-contrast: #ffffff;
-  --accent-soft: rgba(47, 107, 224, 0.1);
-  --ok: #1e8e57;
-  --ok-soft: rgba(30, 142, 87, 0.1);
-  --warn: #9a6700;
-  --warn-soft: rgba(183, 121, 31, 0.12);
-  --err: #c93a33;
-  --err-soft: rgba(201, 58, 51, 0.1);
-  --tier-interactive: #2f6be0;
-  --tier-batch: #b7791f;
-  --tier-background: #7b55d1;
-  --chart-grid: #eceef2;
-  --chart-axis: #6f7886;
-  --series-1: #2f6be0;
-  --series-2: #b7791f;
-  --series-3: #7b55d1;
-  --series-4: #1e8e57;
-  --series-5: #c93a33;
-  --series-6: #0f8a91;
-  --shadow-card: 0 1px 2px rgba(20, 23, 28, 0.04);
-  --shadow-pop: 0 12px 32px rgba(20, 23, 28, 0.16), 0 0 0 1px var(--border);
-  --scrim: rgba(20, 23, 28, 0.35);
+  --accent-soft: rgba(9, 9, 11, 0.05);
+  --focus-ring: rgba(113, 113, 122, 0.45);
+  --bar: #52525b;
+
+  --ok: #16a34a;
+  --ok-soft: rgba(22, 163, 74, 0.08);
+  --warn: #b45309;
+  --warn-soft: rgba(217, 119, 6, 0.09);
+  --err: #dc2626;
+  --err-soft: rgba(220, 38, 38, 0.07);
+
+  --tier-interactive: #2563eb;
+  --tier-batch: #d97706;
+  --tier-background: #9333ea;
+
+  --chart-grid: #f0f0f2;
+  --chart-axis: #71717a;
+  --series-1: #2563eb;
+  --series-2: #d97706;
+  --series-3: #9333ea;
+  --series-4: #db2777;
+  --series-5: #dc2626;
+  --series-6: #52525b;
+
+  --dot-grid: transparent;
+  --shadow-card: none;
+  --shadow-pop: 0 12px 32px rgba(9, 9, 11, 0.12), 0 0 0 1px var(--border);
+  --scrim: rgba(9, 9, 11, 0.3);
 }
