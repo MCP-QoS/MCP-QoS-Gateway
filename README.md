@@ -53,11 +53,12 @@ cd MCP-QoS-Gateway
 pip install .
 ```
 
-Start the gateway (with the built-in demo server if no `--upstream` is given):
+Start the gateway (add `--demo` if you also want the bundled demo server):
 
 ```bash
 mcp-qos doctor                    # check Python, dependencies and free ports
 mcp-qos serve                     # gateway -> http://127.0.0.1:8010/mcp · console -> /ui/
+mcp-qos serve --demo              # gateway + bundled reference demo MCP server (:8001)
 mcp-qos status                    # health, upstreams, caps and per-tier latency
 mcp-qos config                    # effective settings and state-file paths
 ```
@@ -79,7 +80,7 @@ to turn it off, or `--admin-port 8011` to isolate it on a separate loopback port
 
 ### Put your own MCP servers behind the gateway
 
-With `--upstream` or `--upstream-stdio`, the demo server is not started:
+Connect one or more MCP servers behind the gateway (or add them later in `/ui/servers`):
 
 ```bash
 # Front an HTTP Streamable MCP server
