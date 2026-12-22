@@ -1,6 +1,11 @@
 # Changelog
 
-## [0.1.0b1] — Unreleased (first public beta)
+## [0.1.0b2] — Unreleased
+
+- **PyPI page:** the README logo and its links to docs, changelog, license and other files now use full
+  GitHub URLs, so they work on PyPI (they were broken on the 0.1.0b1 page). No code changes.
+
+## [0.1.0b1] — 2026-12-22 (first public beta)
 
 Product/research separation, stages 1–5 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
 
