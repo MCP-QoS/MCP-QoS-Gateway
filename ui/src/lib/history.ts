@@ -13,12 +13,15 @@ export interface Sample {
 let samples: Sample[] = []
 let last: State | null = null
 let lastError: string | null = null
+let lastUpdated: number | null = null
 let timer: number | null = null
 let maxAgeMs = 30 * 60_000
 const listeners = new Set<() => void>()
-let snapshot: { samples: Sample[]; last: State | null; lastError: string | null } = { samples, last, lastError }
+let snapshot: { samples: Sample[]; last: State | null; lastError: string | null; lastUpdated: number | null } = {
+  samples, last, lastError, lastUpdated,
+}
 
-function emit() { snapshot = { samples, last, lastError }; listeners.forEach(l => l()) }
+function emit() { snapshot = { samples, last, lastError, lastUpdated }; listeners.forEach(l => l()) }
 
 function toSample(s: State): Sample {
   const tiers: Sample['tiers'] = {}
@@ -42,7 +45,7 @@ function toSample(s: State): Sample {
 async function tick() {
   try {
     const s = await api.state(5)
-    last = s; lastError = null
+    last = s; lastError = null; lastUpdated = Date.now()
     samples = [...samples, toSample(s)].filter(x => x.t >= Date.now() - maxAgeMs)
   } catch (e) {
     lastError = e instanceof Error ? e.message : String(e)
