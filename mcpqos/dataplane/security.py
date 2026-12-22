@@ -171,10 +171,15 @@ def authenticate_agent(
     callers when strict auth is disabled, or (None, (http_status, reason)) on failure.
     """
     tok = (headers.get("x-agent-token") or headers.get("X-Agent-Token") or "").strip()
-    if not tok and not mcp_token():
-        tok = (_bearer(headers) or "").strip()
     strict = agent_auth_enabled() or bool(registry is not None and registry.require_auth)
     claimed = (claimed_name or "").strip()
+    if not tok and not mcp_token():
+        bearer = (_bearer(headers) or "").strip()
+        # `Authorization: Bearer` stands in for X-Agent-Token only when agent auth is on, or
+        # when it really is an agent token. Otherwise it belongs to something else (a client
+        # that always sends one) and must not turn an open gateway's reply into a 401.
+        if bearer and (strict or verify_agent_token(bearer, registry=registry)):
+            tok = bearer
 
     if not tok:
         if strict:
