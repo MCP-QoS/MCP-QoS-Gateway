@@ -240,7 +240,7 @@ def test_variant_factories_build_the_right_classes():
 
 def test_importing_variants_leaves_qpc_v1_untouched():
     assert v0._Probe.__name__ == "_Probe"
-    # The controller moved to mcpqos.control in 0.0.2 (old name kept as an alias of the same module).
+    # The controller moved to mcpqos.control in 0.1.0 (old name kept as an alias of the same module).
     assert v0._Probe.__module__ == "mcpqos.control.qpc_controller"
 
 
