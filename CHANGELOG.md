@@ -4,6 +4,13 @@
 
 Product/research separation, stages 1–5 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
 
+- **Security fixes (gateway review):**
+  - The OAuth callback page (`/ui/oauth/callback`, no login) escaped nothing, so a crafted link could run
+    script on the gateway origin and use the management API. Its text is now escaped, it sends a strict
+    nonce-based CSP, and console pages send a CSP that allows only the gateway's own scripts.
+  - A caller without a token could claim a protected agent's name through the 2026-07-28
+    `_meta["io.modelcontextprotocol/clientInfo"]` field; that field is now checked too.
+  - With agent auth off, an unrelated `Authorization: Bearer` header no longer turns calls into 401s.
 - **Docker:** the image installs only the runtime dependencies (`.[postgres]`) instead of the research
   stack, starts with `--demo` (as does `docker compose up`), and `.dockerignore` keeps research data,
   manuscripts and local environments out of the build context. The unused `deploy/Dockerfile` is removed.
