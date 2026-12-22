@@ -47,7 +47,7 @@ dev = ["mcp-qos[research]", "ruff>=0.5", "pytest>=8.0", "pytest-asyncio>=0.23", 
 
 [project.scripts]
 mcp-qos = "mcpqos.cli.main:main"
-mcpqos = "mcpqos.cli.main:main"       # pre-0.0.2 name, kept as an alias
+mcpqos = "mcpqos.cli.main:main"       # pre-0.1.0 name, kept as an alias
 
 [project.urls]
 Homepage = "https://github.com/MCP-QoS/MCP-QoS-Gateway"

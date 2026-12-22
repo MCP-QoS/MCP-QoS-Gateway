@@ -1,4 +1,4 @@
-"""Compatibility alias: `dataplane` moved to `mcpqos.dataplane` in 0.0.2.
+"""Compatibility alias: `dataplane` moved to `mcpqos.dataplane` in 0.1.0.
 
 Kept in the source repository so experiments, scripts and tests that use the old name keep
 working. Not shipped in the wheel. New code should import `mcpqos.dataplane`.

@@ -12,4 +12,4 @@ Research tooling (simulator, analysis, experiments, load generator, Research Lab
 source repository and is not part of the installed package. See
 docs/architecture/ADR-001-product-research-separation.md.
 """
-__version__ = "0.0.2.dev0"
+__version__ = "0.1.0b1"

@@ -1,9 +1,12 @@
 # Changelog
 
-## [Unreleased] — 0.0.2.dev0
+## [0.1.0b1] — Unreleased (first public beta)
 
 Product/research separation, stages 1–5 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
 
+- **Release metadata:** version `0.1.0b1` in `mcpqos/__init__.py` and `server.json`; `server.json` now passes
+  `serve` as a package argument so `uvx mcp-qos` starts the gateway; notes that said modules moved "in 0.0.2"
+  now say 0.1.0, since 0.0.2 was never released.
 - **Security fixes (gateway review):**
   - The OAuth callback page (`/ui/oauth/callback`, no login) escaped nothing, so a crafted link could run
     script on the gateway origin and use the management API. Its text is now escaped, it sends a strict

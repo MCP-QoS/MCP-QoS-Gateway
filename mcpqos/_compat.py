@@ -1,6 +1,6 @@
-"""Keep the pre-0.0.2 module names importable inside a source checkout.
+"""Keep the pre-0.1.0 module names importable inside a source checkout.
 
-Before 0.0.2 the gateway lived in top-level packages (`dataplane`, `trust`, `cli`,
+Before 0.1.0 the gateway lived in top-level packages (`dataplane`, `trust`, `cli`,
 `mcp_servers`, and four modules of `control`). Experiment harnesses, shell drivers and tests
 still use those names, e.g. `uvicorn dataplane.proxy:app` or `python -m control.qpc_controller`.
 

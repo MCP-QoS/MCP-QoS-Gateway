@@ -3,7 +3,7 @@
   "name": "io.github.MCP-QoS/mcp-qos-gateway",
   "title": "MCP-QoS Gateway",
   "description": "Adaptive QoS gateway, priority tiers, and trust scanning for multi-agent MCP tool servers.",
-  "version": "0.0.2.dev0",
+  "version": "0.1.0b1",
   "repository": {
     "url": "https://github.com/MCP-QoS/MCP-QoS-Gateway",
     "source": "github"
@@ -12,8 +12,14 @@
     {
       "registryType": "pypi",
       "identifier": "mcp-qos",
-      "version": "0.0.2.dev0",
+      "version": "0.1.0b1",
       "runtimeHint": "uvx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        }
+      ],
       "transport": {
         "type": "streamable-http",
         "url": "http://localhost:8010/mcp"
