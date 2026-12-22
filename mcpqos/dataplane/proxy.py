@@ -45,10 +45,14 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from mcpqos import __version__
-from mcpqos.dataplane import admin_guard, classifier, mcp_protocol, scheduler, security, tasks
+from mcpqos.dataplane import (
+    admin_guard, alerts, classifier, mcp_protocol, otel,
+    policies, scheduler, security, storage, tasks,
+)
+from mcpqos.dataplane.agent_registry import AgentRegistry
 from mcpqos.dataplane.assignments import AssignmentStore
 from mcpqos.dataplane.decomposer import Sample, TraceWriter
 from mcpqos.dataplane.scheduler import WFQAdmission
@@ -96,6 +100,11 @@ _STARTED_TS = time.time()
 # Multi-server gateway: real MCP servers registered at runtime (empty => legacy single-target
 # forwarding to MCP_SERVER_URL, so every experiment keeps working unchanged).
 _registry = UpstreamRegistry()
+_policies = policies.PolicyStore()
+_agents = AgentRegistry()
+_alerts = alerts.AlertEngine()
+_otel = otel.OtlpExporter()
+_history = storage.HistoryStore()
 
 # Agent connections seen (one entry per distinct client+version), with first/last-seen and a
 # handshake count. Persisted to disk so the "connected agents" list survives a proxy restart /
@@ -104,6 +113,7 @@ SESSIONS_PATH = os.environ.get(
     "MCPQOS_SESSIONS_PATH",
     os.path.join(os.path.expanduser("~"), ".mcpqos", "sessions.json"))
 _sessions: dict[str, dict] = {}
+_last_session_save: float = 0.0
 
 # Agent → tool assignments (authorization + tier binding). See dataplane/assignments.py.
 # No-op until an operator adds bindings / flips enforce, so existing experiments are unaffected.
@@ -175,19 +185,29 @@ def _save_sessions() -> None:
         pass
 
 
-def _record_session(client: str, version: str, tier: str) -> None:
+def _record_session(client: str, version: str, tier: str, *,
+                    verified: bool = False, protocol_version: str | None = None,
+                    force_save: bool = True) -> None:
+    global _last_session_save
     key = f"{client}@{version}"
     now = round(time.time(), 3)
     s = _sessions.get(key)
+    is_new = s is None
     if s is None:
         _sessions[key] = {"client": client, "version": version, "tier": tier,
+                          "verified": verified, "protocol_version": protocol_version,
                           "ts": now, "first_seen": now, "last_seen": now, "count": 1}
     else:
         s["last_seen"] = now
         s["ts"] = now
         s["tier"] = tier
+        s["verified"] = bool(verified or s.get("verified"))
+        if protocol_version:
+            s["protocol_version"] = protocol_version
         s["count"] = int(s.get("count", 1)) + 1
-    _save_sessions()
+    if force_save or is_new or (now - _last_session_save >= 15.0):
+        _last_session_save = now
+        _save_sessions()
 
 
 @asynccontextmanager
@@ -199,6 +219,15 @@ async def lifespan(app: FastAPI):
     _trace = TraceWriter()
     _load_sessions()  # restore the "connected agents" list from disk
     _assignments.load()  # restore agent→tool tier bindings from disk
+    _policies.load()
+    _agents.load()
+    _alerts.load()
+    _registry.credentials.load()
+    for bid, cap in _policies.configured_caps().items():
+        await _sched.set_capacity(bid, cap)
+    if _history.enabled and not _calls:
+        for row in reversed(_history.load_recent(limit=2000)):
+            _calls.append(row)
     # Restore previously-connected gateway upstreams so a restart / machine sleep doesn't wipe
     # them. Each is re-scanned on reconnect. Runs in the background so startup isn't blocked by
     # a slow/absent server. Enforce quarantine on restore under a guard/strict posture.
@@ -228,8 +257,25 @@ async def lifespan(app: FastAPI):
             except Exception:  # noqa: BLE001 -- a bad re-scan must not kill the loop
                 continue
 
-    asyncio.create_task(_restore())
-    asyncio.create_task(_rescan_loop())
+    async def _observability_loop():
+        while True:
+            await asyncio.sleep(5.0)
+            try:
+                if _otel.enabled:
+                    await _otel.flush_once()
+                _, newly = _alerts.evaluate(
+                    window_rows=list(_window),
+                    gates=_sched.snapshot(),
+                    upstreams=_registry.list_public(),
+                )
+                if newly:
+                    await _alerts.notify_webhook(newly)
+            except Exception:  # noqa: BLE001
+                continue
+
+    restore_task = asyncio.create_task(_restore())
+    rescan_task = asyncio.create_task(_rescan_loop())
+    obs_task = asyncio.create_task(_observability_loop())
     admin_srv = None
     admin_task = None
     admin_port = security.admin_port()
@@ -243,6 +289,8 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        for t in (restore_task, rescan_task, obs_task):
+            t.cancel()
         if admin_srv is not None:
             admin_srv.should_exit = True
         if admin_task is not None:
@@ -254,6 +302,8 @@ async def lifespan(app: FastAPI):
             await _client.aclose()
         if _trace is not None:
             _trace.close()
+        await _otel.aclose()
+        _history.close()
         await _tasks.aclose()
         await _registry.aclose()
 
@@ -319,23 +369,117 @@ async def list_upstreams() -> dict:
 @app.post("/control/upstreams", dependencies=_ADMIN)
 async def connect_upstream(request: Request) -> JSONResponse:
     """Connect a real MCP server at runtime: handshake -> discover tools -> trust-scan ->
-    register. Body: {name?, transport: 'http'|'stdio', target}. Under a 'guard'/'strict'
+    register. Body: {name?, transport: 'http'|'stdio', target, auth?}. Under a 'guard'/'strict'
     posture a server whose connect-time scan finds a CRITICAL is quarantined (tools withheld)."""
     from mcpqos.trust.policy import current_mode
     body = await request.json()
     transport = (body.get("transport") or "http").strip()
     target = (body.get("target") or "").strip()
     name = (body.get("name") or target).strip()
+    auth = body.get("auth") if isinstance(body.get("auth"), dict) else None
     if not target:
         return JSONResponse({"error": "target is required"}, status_code=400)
     enforce = current_mode() in ("guard", "strict")
-    up = await _registry.connect(name, transport, target, enforce_block=enforce)
+    try:
+        up = await _registry.connect(name, transport, target, auth=auth, enforce_block=enforce)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
     _trust_log.append({"ts": time.time(), "event": "upstream_connect", "server": up.name,
                        "transport": transport, "status": up.status,
                        "grade": (up.scorecard or {}).get("grade"),
                        "n_tools": len(up.tools), "detail": up.detail})
     code = 200 if up.status in ("ready", "quarantined") else 502
     return JSONResponse({"upstream": up.public(), "scorecard": up.scorecard}, status_code=code)
+
+
+@app.post("/control/upstreams/{up_id}/auth", dependencies=_ADMIN)
+async def configure_upstream_auth(up_id: str, request: Request) -> JSONResponse:
+    """Configure or rotate upstream credentials (`none|bearer|headers|oauth2`)."""
+    up = _registry.get(up_id) or _registry.get_by_name(up_id)
+    if up is None:
+        return JSONResponse({"error": "no such upstream"}, status_code=404)
+    body = await request.json()
+    ckey = _registry._cred_key(up) or up.target
+    try:
+        summary = _registry.credentials.configure(ckey, body)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    up.auth = summary
+    _trust_log.append({"ts": time.time(), "event": "upstream_auth_updated",
+                       "server": up.name, "auth_type": summary.get("auth_type")})
+    return JSONResponse({"upstream": up.public(), "auth": summary})
+
+
+@app.post("/control/upstreams/{up_id}/test", dependencies=_ADMIN)
+async def test_upstream_connection(up_id: str) -> JSONResponse:
+    """Verify upstream reachability and current credentials without disconnecting."""
+    up = _registry.get(up_id) or _registry.get_by_name(up_id)
+    if up is None:
+        return JSONResponse({"error": "no such upstream"}, status_code=404)
+    try:
+        res = await _registry.test_connection(up)
+        return JSONResponse(res)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"ok": False, "error": f"{type(e).__name__}: {e}"}, status_code=502)
+
+
+@app.post("/control/upstreams/{up_id}/oauth/start", dependencies=_ADMIN)
+async def start_upstream_oauth(up_id: str, request: Request) -> JSONResponse:
+    """Start OAuth 2.0 Authorization Code + PKCE for a registered HTTP upstream."""
+    up = _registry.get(up_id) or _registry.get_by_name(up_id)
+    if up is None:
+        return JSONResponse({"error": "no such upstream"}, status_code=404)
+    if up.transport != "http":
+        return JSONResponse({"error": "OAuth is only supported for HTTP upstreams"}, status_code=400)
+    body = await request.json() if (await request.body()) else {}
+    redirect_uri = (body.get("redirect_uri") or "").strip() if isinstance(body, dict) else ""
+    if not redirect_uri:
+        redirect_uri = str(request.base_url).rstrip("/") + "/ui/oauth/callback"
+    ckey = _registry._cred_key(up) or up.target
+    try:
+        res = await _registry.credentials.start_oauth_pkce(
+            ckey, up.target, redirect_uri, _registry._client()
+        )
+        return JSONResponse(res)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.get("/ui/oauth/callback", include_in_schema=False)
+async def oauth_callback(state: str = "", code: str = "", error: str = "") -> HTMLResponse:
+    """OAuth 2.0 PKCE callback URL; authenticates via high-entropy state token."""
+    if error:
+        return HTMLResponse(f"<h3>OAuth authorization failed</h3><p>{error}</p>", status_code=400)
+    if not state or not code:
+        return HTMLResponse("<h3>Missing state or authorization code</h3>", status_code=400)
+    try:
+        done = await _registry.credentials.complete_oauth_callback(state, code, _registry._client())
+        _registry.refresh_auth_summaries()
+        _trust_log.append({"ts": time.time(), "event": "upstream_oauth_authorized",
+                           "server": done["key"]})
+        return HTMLResponse(
+            "<html><body style='font-family:sans-serif;background:#0a0a0a;color:#f5f5f5;padding:32px'>"
+            "<h2>MCP-QoS Upstream Authorized</h2>"
+            "<p>Credentials stored securely on gateway. You may close this window and return to the console.</p>"
+            "<script>if(window.opener){window.opener.postMessage({type:'mcpqos-oauth-complete'},'*');}</script>"
+            "</body></html>"
+        )
+    except Exception as e:  # noqa: BLE001
+        return HTMLResponse(f"<h3>OAuth callback failed</h3><p>{e}</p>", status_code=400)
+
+
+@app.post("/control/oauth/exchange", dependencies=_ADMIN)
+async def oauth_exchange(request: Request) -> JSONResponse:
+    """Programmatic OAuth code exchange endpoint for authenticated admin tools."""
+    body = await request.json()
+    try:
+        res = await _registry.credentials.complete_oauth_callback(
+            str(body.get("state") or ""), str(body.get("code") or ""), _registry._client()
+        )
+        _registry.refresh_auth_summaries()
+        return JSONResponse(res)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"error": str(e)}, status_code=400)
 
 
 @app.post("/control/upstreams/disconnect", dependencies=_ADMIN)
@@ -486,18 +630,368 @@ async def control_config(request: Request) -> dict:
             await _sched.set_capacity(backend_id, int(cap))
     change = {k: body[k] for k in ("qos_enabled", "weights", "caps") if k in body}
     if change:
-        _config_events.append({"ts": time.time(), "event": "config", **change})
+        now = time.time()
+        last = _config_events[-1] if _config_events else None
+        same_keys = last is not None and {k: last.get(k) for k in ("qos_enabled", "weights", "caps") if k in last} == change
+        if same_keys:
+            last["ts"] = now
+            last["last_ts"] = now
+            last["repeat_count"] = int(last.get("repeat_count", 1)) + 1
+        else:
+            _config_events.append({"ts": now, "first_ts": now, "repeat_count": 1, "event": "config", **change})
     return {"applied": True, "qos_enabled": _qos_enabled,
             "weights": dict(scheduler.WEIGHTS), "gates": _sched.snapshot()}
 
 
 @app.get("/control/calls", dependencies=_ADMIN)
-async def recent_calls(limit: int = 200, since: float = 0.0) -> dict:
-    """The most recent tools/call records (newest first): agent (self-reported), tool, tier,
-    backend, upstream, latency split and outcome. Read-only; kept in memory (last 2,000)."""
-    rows = [c for c in list(_calls) if c["ts"] > since]
+async def recent_calls(
+    limit: int = 200,
+    since: float = 0.0,
+    agent: str = "",
+    tier: str = "",
+    backend: str = "",
+    tool: str = "",
+    trace_id: str = "",
+    ok: str = "",
+) -> dict:
+    """Most recent tools/call records (newest first) with correlation metadata & optional filters."""
+    source = list(_calls)
+    if _history.enabled and since > 0 and (not source or since < source[0].get("ts", since)):
+        persisted = _history.load_recent(limit=2000, since=since)
+        persisted.reverse()
+        source = persisted
+    rows = [c for c in source if c.get("ts", 0) > since]
+    if agent:
+        al = agent.lower()
+        rows = [c for c in rows if al in str(c.get("agent") or "").lower()]
+    if tier:
+        rows = [c for c in rows if c.get("tier") == tier]
+    if backend:
+        bl = backend.lower()
+        rows = [c for c in rows if bl in str(c.get("backend") or "").lower()]
+    if tool:
+        tl = tool.lower()
+        rows = [c for c in rows if tl in str(c.get("tool") or "").lower()]
+    if trace_id:
+        tid = trace_id.lower()
+        rows = [c for c in rows if tid in str(c.get("trace_id") or "").lower()]
+    if ok in ("true", "false"):
+        want_ok = ok == "true"
+        rows = [c for c in rows if bool(c.get("ok")) is want_ok]
     rows.reverse()
     return {"n": len(rows), "calls": rows[:max(1, min(limit, 2000))]}
+
+
+@app.get("/control/policies", dependencies=_ADMIN)
+async def get_policies() -> dict:
+    """Backend and per-tool QoS classification policies alongside live admission gates."""
+    return {
+        **_policies.snapshot(),
+        "effective_caps": _policies.configured_caps(),
+        "gates": _sched.snapshot(),
+        "upstreams": _registry.list_public(),
+    }
+
+
+@app.put("/control/policies/upstream/{upstream_name}", dependencies=_ADMIN)
+async def set_upstream_policy(upstream_name: str, request: Request) -> JSONResponse:
+    body = await request.json()
+    try:
+        saved = _policies.set_upstream_policy(upstream_name, body if isinstance(body, dict) else {})
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    if saved and saved.get("admission_cap"):
+        bid = saved.get("backend_id") or policies.default_backend_for_upstream(upstream_name)
+        await _sched.set_capacity(bid, int(saved["admission_cap"]))
+    _config_events.append({"ts": time.time(), "event": "policy_upstream",
+                           "upstream": upstream_name, "policy": saved})
+    return JSONResponse(await get_policies())
+
+
+@app.delete("/control/policies/upstream/{upstream_name}", dependencies=_ADMIN)
+async def delete_upstream_policy(upstream_name: str) -> dict:
+    _policies.delete_upstream_policy(upstream_name)
+    return await get_policies()
+
+
+@app.put("/control/policies/tool/{tool_name}", dependencies=_ADMIN)
+async def set_tool_policy(tool_name: str, request: Request) -> JSONResponse:
+    body = await request.json()
+    try:
+        saved = _policies.set_tool_policy(tool_name, body if isinstance(body, dict) else {})
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    if saved and saved.get("admission_cap") and saved.get("backend_id"):
+        await _sched.set_capacity(saved["backend_id"], int(saved["admission_cap"]))
+    _config_events.append({"ts": time.time(), "event": "policy_tool",
+                           "tool": tool_name, "policy": saved})
+    return JSONResponse(await get_policies())
+
+
+@app.delete("/control/policies/tool/{tool_name}", dependencies=_ADMIN)
+async def delete_tool_policy(tool_name: str) -> dict:
+    _policies.delete_tool_policy(tool_name)
+    return await get_policies()
+
+
+@app.get("/control/agents", dependencies=_ADMIN)
+async def list_registered_agents() -> dict:
+    """Verified agent identities + token metadata (no plaintext secrets), assignments, and sessions."""
+    return {
+        **_agents.snapshot(),
+        "env_auth_enabled": security.agent_auth_enabled(),
+        "assignments": _assignments.snapshot(),
+        "sessions": sorted(_sessions.values(), key=lambda s: s.get("last_seen", 0), reverse=True)[:100],
+    }
+
+
+@app.post("/control/agents", dependencies=_ADMIN)
+async def upsert_registered_agent(request: Request) -> JSONResponse:
+    body = await request.json()
+    aid = str(body.get("agent_id") or "").strip()
+    desc = str(body.get("description") or "")
+    dtier = body.get("default_tier")
+    try:
+        agent_rec = _agents.upsert_agent(aid, description=desc, default_tier=dtier)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    if dtier is not None:
+        defaults = dict(_assignments._agent_defaults)
+        if dtier in policies.VALID_TIERS:
+            defaults[aid] = dtier
+        else:
+            defaults.pop(aid, None)
+        _assignments.set_config(agent_defaults=defaults)
+    _trust_log.append({"ts": time.time(), "event": "agent_registered", "agent": aid})
+    return JSONResponse({"agent": agent_rec, **(await list_registered_agents())})
+
+
+@app.delete("/control/agents/{agent_id}", dependencies=_ADMIN)
+async def delete_registered_agent(agent_id: str) -> JSONResponse:
+    ok = _agents.delete_agent(agent_id)
+    if not ok:
+        return JSONResponse({"error": "no such agent"}, status_code=404)
+    return JSONResponse({"deleted": True, **(await list_registered_agents())})
+
+
+@app.post("/control/agents/config", dependencies=_ADMIN)
+async def set_agent_auth_config(request: Request) -> dict:
+    body = await request.json()
+    if "require_auth" in body:
+        _agents.set_require_auth(bool(body["require_auth"]))
+    _trust_log.append({"ts": time.time(), "event": "agent_auth_config",
+                       "require_auth": _agents.require_auth})
+    return await list_registered_agents()
+
+
+@app.post("/control/agents/{agent_id}/tokens", dependencies=_ADMIN)
+async def mint_registered_agent_token(agent_id: str, request: Request) -> JSONResponse:
+    body = await request.json() if (await request.body()) else {}
+    label = str(body.get("label") or "default")
+    ttl_hours = body.get("ttl_hours")
+    try:
+        minted = _agents.mint_token(agent_id, label=label, ttl_hours=ttl_hours)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    _trust_log.append({"ts": time.time(), "event": "agent_token_minted",
+                       "agent": agent_id, "label": label})
+    return JSONResponse(minted)
+
+
+@app.post("/control/agents/{agent_id}/tokens/{token_id}/revoke", dependencies=_ADMIN)
+async def revoke_registered_agent_token(agent_id: str, token_id: str) -> JSONResponse:
+    ok = _agents.revoke_token(agent_id, token_id)
+    if not ok:
+        return JSONResponse({"error": "token not found"}, status_code=404)
+    _trust_log.append({"ts": time.time(), "event": "agent_token_revoked",
+                       "agent": agent_id, "token_id": token_id})
+    return JSONResponse({"revoked": True, **(await list_registered_agents())})
+
+
+@app.get("/control/clients/onboarding", dependencies=_ADMIN)
+async def client_onboarding(request: Request) -> dict:
+    """Connection recipe & live verification state for Connect Clients wizard."""
+    base = str(request.base_url).rstrip("/")
+    rows = sorted(_sessions.values(), key=lambda s: s.get("last_seen", 0), reverse=True)
+    return {
+        "mcp_url": f"{base}/mcp",
+        "mcp_token_required": bool(security.mcp_token()),
+        "agent_auth_enabled": security.agent_auth_enabled() or _agents.require_auth,
+        "require_agent_auth": _agents.require_auth,
+        "registered_agents": [a["agent_id"] for a in _agents.snapshot()["agents"]],
+        "sessions": rows[:50],
+        "protocol_versions": {"modern": list(mcp_protocol.MODERN_VERSIONS),
+                              "legacy": list(mcp_protocol.LEGACY_VERSIONS)},
+        "capabilities_matrix": {
+            "tools/list": {"supported": True, "multi_upstream": True, "note": "Aggregated & namespaced across ready servers"},
+            "tools/call": {"supported": True, "multi_upstream": True, "note": "WFQ-scheduled, admission-gated & trust-inspected"},
+            "tasks": {"supported": True, "multi_upstream": False, "note": "Gateway task lifecycle (SEP-2663)"},
+            "resources": {"supported": False, "multi_upstream": False, "note": "Planned for P2 multi-upstream expansion"},
+            "prompts": {"supported": False, "multi_upstream": False, "note": "Planned for P2 multi-upstream expansion"},
+        },
+    }
+
+
+@app.get("/control/tools", dependencies=_ADMIN)
+async def tool_catalog() -> dict:
+    """Aggregated tool catalog enriched with owning upstream, policy classification, and trust summary."""
+    tools: list[dict] = []
+    if _registry.has_upstreams():
+        raw_tools = _registry.aggregated_catalog()
+    elif MCP_SERVER_URL:
+        try:
+            payload, _ = await _forward(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}).encode())
+            raw_tools = ((payload.get("result") or {}).get("tools") or []) if isinstance(payload, dict) else []
+        except Exception:
+            raw_tools = []
+    else:
+        raw_tools = []
+
+    ups_by_name = {u["name"]: u for u in _registry.list_public()}
+    for t in raw_tools:
+        if not isinstance(t, dict):
+            continue
+        name = str(t.get("name") or "")
+        up_name = t.get("_upstream")
+        real_name = name
+        if _registry.has_upstreams():
+            resolved = _registry.resolve(name)
+            if resolved is not None:
+                up_name = resolved[0].name
+                real_name = resolved[1]
+        base = classifier.classify({}, {"params": {"name": name, "arguments": {}}})
+        eff, src = _policies.resolve(base, upstream_name=up_name, real_tool=real_name, tool_meta=t)
+        up_info = ups_by_name.get(up_name or "")
+        findings = []
+        if up_name:
+            up_obj = _registry.get_by_name(up_name)
+            if up_obj and up_obj.scorecard:
+                findings = [f for f in (up_obj.scorecard.get("findings") or []) if f.get("tool") in (real_name, name)]
+        tools.append({
+            "name": name,
+            "real_name": real_name,
+            "upstream": up_name or ("legacy" if MCP_SERVER_URL else None),
+            "description": t.get("description") or "",
+            "inputSchema": t.get("inputSchema") or t.get("input_schema") or {},
+            "annotations": t.get("annotations") or {},
+            "classification": {
+                "backend_id": eff.backend_id,
+                "cost_class": eff.cost_class,
+                "effect_class": eff.effect_class,
+                "default_tier": eff.tier,
+                "policy_source": src,
+            },
+            "upstream_grade": (up_info or {}).get("grade"),
+            "findings": findings,
+        })
+    return {"n": len(tools), "tools": tools}
+
+
+@app.post("/control/tools/test", dependencies=_ADMIN)
+async def test_tool_execution(request: Request) -> JSONResponse:
+    """Execute a tool call through the live gateway QoS pipeline for Tool Explorer."""
+    body = await request.json()
+    tool_name = str(body.get("tool") or "").strip()
+    if not tool_name:
+        return JSONResponse({"error": "tool is required"}, status_code=400)
+    args = body.get("arguments") or {}
+    if not isinstance(args, dict):
+        return JSONResponse({"error": "arguments must be a JSON object"}, status_code=400)
+    tier = str(body.get("tier") or "interactive").strip().lower()
+    agent = str(body.get("agent") or "console-tester").strip() or "console-tester"
+    confirm = bool(body.get("confirm", False))
+
+    resolved_meta = _registry.resolve_with_meta(tool_name) if _registry.has_upstreams() else None
+    owner_name = resolved_meta[0].name if resolved_meta is not None else None
+    real_name = resolved_meta[1] if resolved_meta is not None else tool_name
+    tool_meta = resolved_meta[2] if resolved_meta is not None else None
+    base = classifier.classify({"x-agent-tier": tier}, {"params": {"name": tool_name, "arguments": args}})
+    eff, _ = _policies.resolve(base, explicit_header_tier=tier, upstream_name=owner_name,
+                               real_tool=real_name, tool_meta=tool_meta, args=args)
+    ann = (tool_meta or {}).get("annotations") if isinstance(tool_meta, dict) else {}
+    needs_confirm = eff.effect_class != "READ" or bool(isinstance(ann, dict) and ann.get("destructiveHint"))
+    if needs_confirm and not confirm:
+        return JSONResponse({
+            "error": "confirmation required for write/external/destructive tool test",
+            "requires_confirmation": True,
+            "effect_class": eff.effect_class,
+        }, status_code=409)
+
+    rpc_body = {"jsonrpc": "2.0", "id": f"test-{uuid.uuid4().hex[:8]}",
+                "method": "tools/call", "params": {"name": tool_name, "arguments": args}}
+    raw = json.dumps(rpc_body).encode("utf-8")
+    hdrs = {"x-agent-tier": tier, "x-agent-name": agent}
+    t0 = time.perf_counter_ns()
+    payload, status = await _tools_call(raw, rpc_body, hdrs, t0, t0, None, auth_agent=None)
+    latest_call = _calls[-1] if _calls else None
+    return JSONResponse({"response": payload, "trace": latest_call}, status_code=status)
+
+
+@app.get("/control/alerts", dependencies=_ADMIN)
+async def get_alerts() -> dict:
+    slo, newly = _alerts.evaluate(
+        window_rows=list(_window),
+        gates=_sched.snapshot(),
+        upstreams=_registry.list_public(),
+    )
+    if newly:
+        asyncio.create_task(_alerts.notify_webhook(newly))
+    return _alerts.snapshot(slo=slo)
+
+
+@app.put("/control/alerts/rules", dependencies=_ADMIN)
+async def update_alert_rules(request: Request) -> JSONResponse:
+    body = await request.json()
+    try:
+        rules = _alerts.update_rules(body if isinstance(body, dict) else {})
+    except PermissionError as e:
+        return JSONResponse({"error": str(e)}, status_code=403)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return JSONResponse({"rules": rules, **(await get_alerts())})
+
+
+@app.post("/control/alerts/{alert_id}/ack", dependencies=_ADMIN)
+async def acknowledge_alert(alert_id: str) -> JSONResponse:
+    ack = _alerts.acknowledge(alert_id)
+    if ack is None:
+        return JSONResponse({"error": "alert not found"}, status_code=404)
+    return JSONResponse({"alert": ack, **(await get_alerts())})
+
+
+@app.get("/control/observability", dependencies=_ADMIN)
+async def get_observability() -> dict:
+    return {"otel": _otel.status(), "history": _history.status()}
+
+
+@app.post("/control/observability", dependencies=_ADMIN)
+async def update_observability(request: Request) -> JSONResponse:
+    body = await request.json()
+    try:
+        if isinstance(body.get("otel"), dict):
+            oc = body["otel"]
+            _otel.configure(
+                endpoint=oc.get("endpoint"),
+                headers=oc.get("headers"),
+                service_name=oc.get("service_name"),
+            )
+        if isinstance(body.get("history"), dict):
+            hc = body["history"]
+            _history.configure(enabled=hc.get("enabled"), retention_hours=hc.get("retention_hours"))
+    except PermissionError as e:
+        return JSONResponse({"error": str(e)}, status_code=403)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return JSONResponse(await get_observability())
+
+
+@app.get("/control/metrics/history", dependencies=_ADMIN)
+async def metrics_history(since_hours: float = 24.0, bucket_s: float = 60.0) -> dict:
+    since = time.time() - max(0.1, since_hours) * 3600.0
+    return {
+        "history": _history.status(),
+        "buckets": _history.query_buckets(since=since, bucket_s=bucket_s),
+    }
 
 
 @app.get("/control/events", dependencies=_ADMIN)
@@ -535,7 +1029,7 @@ async def diagnostics() -> dict:
             "admin_loopback_allowed": os.environ.get("MCPQOS_ADMIN_LOOPBACK", "1") != "0",
             "admin_port": security.admin_port() or None,
             "mcp_token_set": bool(security.mcp_token()),
-            "agent_auth_enabled": security.agent_auth_enabled(),
+            "agent_auth_enabled": security.agent_auth_enabled() or _agents.require_auth,
             "stdio_allowlist": allow,
             "upstream_private_allowed": os.environ.get("MCPQOS_UPSTREAM_ALLOW_PRIVATE") == "1",
             "upstream_dns_recheck": security.dns_recheck_enabled(),
@@ -543,7 +1037,17 @@ async def diagnostics() -> dict:
             "extra_origins": len(_ALLOWED_ORIGINS),
         },
         "counts": {"upstreams": len(_registry.list_public()), "sessions": len(_sessions),
-                   "calls_recorded": len(_calls), "window_rows": len(_window)},
+                   "calls_recorded": len(_calls), "window_rows": len(_window),
+                   "registered_agents": len(_agents.snapshot()["agents"]),
+                   "upstream_policies": len(_policies.snapshot()["upstreams"]),
+                   "tool_overrides": len(_policies.snapshot()["tools"])},
+        "observability": {"otel": _otel.status(), "history": _history.status()},
+        "capabilities_matrix": {
+            "tools": {"list": True, "call": True, "multi_upstream": True},
+            "tasks": {"supported": True, "multi_upstream": False},
+            "resources": {"supported": False, "multi_upstream": False},
+            "prompts": {"supported": False, "multi_upstream": False},
+        },
         "controller": {"config_updates": len(_config_events), "last_update_ts": last},
         "legacy_target": MCP_SERVER_URL if (MCP_SERVER_URL and not _registry.has_upstreams()) else None,
     }
@@ -609,8 +1113,12 @@ async def _handle_initialize(req_id, body: dict, headers: dict,
     and let tools/list + tools/call flow through to the fronted server(s)."""
     info = (body.get("params") or {}).get("clientInfo") or {}
     agent = auth_agent or info.get("name") or "unknown"
-    _record_session(agent, info.get("version") or "",
-                    (headers.get("x-agent-tier") or "interactive").lower())
+    _record_session(
+        agent, info.get("version") or "",
+        (headers.get("x-agent-tier") or "interactive").lower(),
+        verified=bool(auth_agent),
+        protocol_version=(body.get("params") or {}).get("protocolVersion"),
+    )
     # Mint a Streamable-HTTP session id and remember which agent it belongs to, so a later
     # (stateless) tools/call carrying `mcp-session-id` can be attributed back to this client
     # and matched against the assignment table. Spec-compliant clients echo the header back.
@@ -681,7 +1189,9 @@ async def proxy(request: Request) -> JSONResponse:
         return JSONResponse(_rpc_err(req_id, -32001, mcp_refusal[1]),
                             status_code=mcp_refusal[0],
                             headers={"WWW-Authenticate": "Bearer"})
-    auth_agent, agent_refusal = security.authenticate_agent(hdrs, _claimed_agent_name(hdrs, body))
+    auth_agent, agent_refusal = security.authenticate_agent(
+        hdrs, _claimed_agent_name(hdrs, body), registry=_agents
+    )
     if agent_refusal is not None:
         return JSONResponse(_rpc_err(req_id, -32001, agent_refusal[1]),
                             status_code=agent_refusal[0])
@@ -804,14 +1314,35 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
                       auth_agent: str | None = None) -> tuple[dict, int]:
     """tools/call for both eras: the QoS algorithm is identical; `ctx` only adds trace fields."""
     req_id = body.get("id") if isinstance(body, dict) else None
-    # --- tools/call: the QoS-scheduled + (optionally) trust-gated hot path.
+    params = (body.get("params") or {}) if isinstance(body, dict) else {}
+    params_args = params.get("arguments") or {}
+    explicit_hdr_tier = (hdrs.get("x-agent-tier") or hdrs.get("X-Agent-Tier") or "").strip().lower()
+    explicit_header_tier = explicit_hdr_tier if explicit_hdr_tier in policies.VALID_TIERS else None
+
+    # --- tools/call: baseline classify + PolicyStore layering for arbitrary/namespaced servers.
     cls = classifier.classify(hdrs, body)
+    resolved_meta = _registry.resolve_with_meta(cls.tool) if _registry.has_upstreams() else None
+    cls, policy_source = _policies.resolve(
+        cls,
+        explicit_header_tier=explicit_header_tier,
+        upstream_name=resolved_meta[0].name if resolved_meta is not None else None,
+        real_tool=resolved_meta[1] if resolved_meta is not None else None,
+        tool_meta=resolved_meta[2] if resolved_meta is not None else None,
+        args=params_args if isinstance(params_args, dict) else {},
+    )
 
     # Agent → tool assignment layer. Authorization (allowlist, only bites under `enforce`) and
     # tier resolution: an operator-set binding overrides the client-declared header tier, so an
     # tier header is not trusted when a binding exists. With Stage 3 agent tokens enabled,
     # `auth_agent` is authenticated; otherwise the label is self-reported.
     agent = _caller_agent(hdrs, ctx, auth_agent=auth_agent)
+    identity_verified = bool(auth_agent)
+    if ctx is not None and ctx.modern and (auth_agent or ctx.reported_client_name):
+        _record_session(
+            agent, ctx.reported_client_version or "", cls.tier,
+            verified=identity_verified, protocol_version=ctx.protocol_version,
+            force_save=False,
+        )
     if not _assignments.is_allowed(agent, cls.tool):
         _trust_log.append({"ts": time.time(), "event": "assignment_block",
                            "agent": agent, "tool": cls.tool, "tier": cls.tier})
@@ -824,9 +1355,7 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
 
     if TRUST_ENABLED:
         from mcpqos.trust.gate import inspect_call
-        params = (body.get("params") or {}) if isinstance(body, dict) else {}
-        risk, decision = inspect_call(cls.tool, params.get("arguments") or {},
-                                      effect_class=cls.effect_class)
+        risk, decision = inspect_call(cls.tool, params_args, effect_class=cls.effect_class)
         _trust_log.append({"ts": time.time(), "event": "tools_call", "tool": cls.tool,
                            "tier": cls.tier, "risk": risk.label, "score": risk.score,
                            "action": decision.action, "signals": risk.signals})
@@ -834,6 +1363,12 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
             return _rpc_err(
                 req_id, -32001, f"blocked by MCP-QoS trust policy ({risk.label} risk)",
                 data={"risk": risk.as_dict(), "policy": decision.as_dict()}), 200
+
+    out_traceparent, trace_id, span_id = otel.make_traceparent(
+        ctx.trace_id if ctx else None,
+        ctx.parent_span_id if ctx else None,
+    )
+    fwd_traceparent = (ctx.traceparent if (ctx and ctx.traceparent) else out_traceparent) if (_otel.enabled or (ctx and ctx.traceparent)) else None
 
     queue_ms = 0.0
     gate = None
@@ -847,13 +1382,11 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
         in_flight = gate.in_flight
 
     t_dispatched = time.perf_counter_ns()
-    resolved = None
+    resolved = (resolved_meta[0], resolved_meta[1]) if resolved_meta is not None else None
     try:
-        # Route to the registered upstream that owns this tool; else legacy single target.
-        resolved = _registry.resolve(cls.tool) if _registry.has_upstreams() else None
         if resolved is not None:
             owner, real_name = resolved
-            payload, status = await _registry.forward(owner, body, real_name)
+            payload, status = await _registry.forward(owner, body, real_name, traceparent=fwd_traceparent)
         elif _registry.has_upstreams():
             payload, status = _rpc_err(req_id, -32601,
                                        f"no fronted server exposes tool {cls.tool!r}"), 200
@@ -893,12 +1426,36 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
     _window.append((time.time(), cls.tier, cls.backend_id,
                     total_ms, queue_ms, exec_ms, server_exec_ms, ok))
     err = payload.get("error") if isinstance(payload, dict) else None
-    _calls.append({"ts": time.time(), "agent": agent, "tool": cls.tool, "tier": cls.tier,
-                   "backend": cls.backend_id,
-                   "upstream": resolved[0].name if resolved is not None else None,
-                   "total_ms": round(total_ms, 3), "queue_ms": round(queue_ms, 3),
-                   "exec_ms": round(exec_ms, 3), "ok": ok, "status": status,
-                   "error": (err.get("message") if isinstance(err, dict) else None)})
+    session_id = (hdrs.get("mcp-session-id") or hdrs.get("Mcp-Session-Id") or "").strip() or None
+    call_rec = {
+        "ts": time.time(),
+        "agent": agent,
+        "identity_verified": identity_verified,
+        "tool": cls.tool,
+        "tier": cls.tier,
+        "backend": cls.backend_id,
+        "upstream": resolved[0].name if resolved is not None else None,
+        "total_ms": round(total_ms, 3),
+        "queue_ms": round(queue_ms, 3),
+        "exec_ms": round(exec_ms, 3),
+        "server_exec_ms": round(server_exec_ms, 3),
+        "ok": ok,
+        "status": status,
+        "error": (err.get("message") if isinstance(err, dict) else None),
+        "trace_id": ctx.trace_id if (ctx and ctx.trace_id) else trace_id,
+        "parent_span_id": ctx.parent_span_id if ctx else None,
+        "span_id": span_id,
+        "session_id": session_id,
+        "protocol_era": ctx.era if ctx else "legacy",
+        "cost_class": cls.cost_class,
+        "effect_class": cls.effect_class,
+        "policy_source": policy_source,
+    }
+    _calls.append(call_rec)
+    _history.record_call(call_rec)
+    start_wall_ns = int((call_rec["ts"] - total_ms / 1000.0) * 1e9)
+    end_wall_ns = int(call_rec["ts"] * 1e9)
+    _otel.record_call_span(call_rec, start_ns=start_wall_ns, end_ns=end_wall_ns)
 
     assert _trace is not None
     _trace.write(Sample(
