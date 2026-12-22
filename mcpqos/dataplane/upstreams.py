@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 import httpx
 
 from mcpqos.dataplane import admin_guard, security
+from mcpqos.dataplane.upstream_auth import CredentialStore
 from mcpqos.trust.scorecard import build_scorecard
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -96,6 +97,7 @@ class Upstream:
     fingerprint: str = ""
     last_scan_ts: float = 0.0
     drift: bool = False            # True once a post-connect tool-definition change is seen
+    auth: dict = field(default_factory=lambda: {"auth_type": "none", "configured": False, "status": "none", "has_secret": False})
 
     # transport internals (not serialized)
     _proc: asyncio.subprocess.Process | None = None
@@ -115,6 +117,7 @@ class Upstream:
             "n_findings": len((self.scorecard or {}).get("findings", [])),
             "detail": self.detail, "added_ts": self.added_ts,
             "last_scan_ts": self.last_scan_ts, "drift": self.drift,
+            "auth": self.auth,
         }
 
 
@@ -207,14 +210,26 @@ class _StdioConn:
 class UpstreamRegistry:
     """Holds the fronted servers, routes tools -> owning server, aggregates tools/list."""
 
-    def __init__(self) -> None:
+    def __init__(self, credentials: CredentialStore | None = None) -> None:
         self._ups: dict[str, Upstream] = {}
         # exposed tool name -> (upstream id, real tool name). Namespacing means the name an
         # agent sees may differ from the name the owning server knows, so we always keep both.
         self._route: dict[str, tuple[str, str]] = {}
         self._exposed: list[dict] = []     # aggregated tool dicts (as agents see them)
+        self._exposed_by_name: dict[str, dict] = {}
         self._conns: dict[str, _StdioConn] = {}
         self._http: httpx.AsyncClient | None = None
+        self.credentials: CredentialStore = credentials or CredentialStore()
+
+    @staticmethod
+    def _cred_key(up: Upstream | None) -> str | None:
+        if up is None:
+            return None
+        return (up.name or up.target or "").strip() or None
+
+    def refresh_auth_summaries(self) -> None:
+        for up in self._ups.values():
+            up.auth = self.credentials.public_summary(self._cred_key(up))
 
     @staticmethod
     def _slug(name: str) -> str:
@@ -228,6 +243,7 @@ class UpstreamRegistry:
         with a same-named tool never collide and every call still routes to the right one."""
         self._route = {}
         self._exposed = []
+        self._exposed_by_name = {}
         first_owner: dict[str, str] = {}   # real tool name -> the upstream id that owns the bare name
         for uid, u in self._ups.items():
             if u.status != "ready":
@@ -243,7 +259,9 @@ class UpstreamRegistry:
                     first_owner.setdefault(real, uid)
                 td = dict(t)
                 td["name"] = exposed
+                td["_upstream"] = u.name
                 self._exposed.append(td)
+                self._exposed_by_name[exposed] = td
                 self._route[exposed] = (uid, real)
 
     def _client(self) -> httpx.AsyncClient:
@@ -291,14 +309,30 @@ class UpstreamRegistry:
         return n
 
     def list_public(self) -> list[dict]:
+        self.refresh_auth_summaries()
         return [u.public() for u in self._ups.values()]
 
     def get(self, up_id: str) -> Upstream | None:
         return self._ups.get(up_id)
 
+    def get_by_name(self, name: str) -> Upstream | None:
+        needle = (name or "").strip()
+        for up in self._ups.values():
+            if up.name == needle or up.id == needle:
+                return up
+        return None
+
     def aggregated_tools(self) -> list[dict]:
-        """Every tool from every READY upstream, namespaced so names never collide."""
-        return self._exposed
+        """Every tool from every READY upstream, namespaced so names never collide. Strips internal keys."""
+        out: list[dict] = []
+        for t in self._exposed:
+            clean = {k: v for k, v in t.items() if k != "_upstream"}
+            out.append(clean)
+        return out
+
+    def aggregated_catalog(self) -> list[dict]:
+        """Tools with owning upstream metadata for Tool Explorer."""
+        return [dict(t) for t in self._exposed]
 
     def resolve(self, exposed_tool: str) -> tuple[Upstream, str] | None:
         """Map the tool name an agent called back to (owning upstream, real tool name)."""
@@ -309,7 +343,18 @@ class UpstreamRegistry:
         up = self._ups.get(uid)
         return (up, real) if up else None
 
+    def resolve_with_meta(self, exposed_tool: str) -> tuple[Upstream, str, dict | None] | None:
+        entry = self._route.get(exposed_tool)
+        if not entry:
+            return None
+        uid, real = entry
+        up = self._ups.get(uid)
+        if not up:
+            return None
+        return up, real, self._exposed_by_name.get(exposed_tool)
+
     async def connect(self, name: str, transport: str, target: str, *,
+                      auth: dict | None = None,
                       enforce_block: bool = False) -> Upstream:
         """Handshake + discover tools + trust-scan at connect time, then register.
 
@@ -324,6 +369,9 @@ class UpstreamRegistry:
 
         up = Upstream(id=f"up_{next(_ids)}", name=name or target,
                       transport=transport, target=target)
+        if auth is not None and transport == "http":
+            self.credentials.configure(self._cred_key(up) or target, auth)
+        up.auth = self.credentials.public_summary(self._cred_key(up))
         self._ups[up.id] = up
         try:
             if transport == "stdio":
@@ -347,6 +395,21 @@ class UpstreamRegistry:
         self._rebuild_routes()
         self._persist()
         return up
+
+    async def test_connection(self, up: Upstream) -> dict:
+        """Probe upstream reachability and credentials without mutating registration."""
+        t0 = time.perf_counter()
+        if up.transport == "http":
+            await asyncio.to_thread(admin_guard.check_http_upstream, up.target)
+            tools = await self._http_handshake(up.target, up)
+        else:
+            tools = await self._refetch_tools(up)
+        return {
+            "ok": True,
+            "n_tools": len(tools),
+            "latency_ms": round((time.perf_counter() - t0) * 1000, 2),
+            "auth": self.credentials.public_summary(self._cred_key(up)),
+        }
 
     def _score(self, up: Upstream, *, enforce_block: bool, phase: str,
                extra_findings=None) -> None:
@@ -415,35 +478,57 @@ class UpstreamRegistry:
             self._persist()
         return events
 
-    async def _http_rpc(self, url: str, payload: dict, up: Upstream | None) -> tuple[dict, int]:
-        """One MCP Streamable-HTTP round-trip: send the right Accept header, carry the
-        mcp-session-id (captured from the server on the first response), and parse JSON or SSE."""
+    async def _http_rpc(self, url: str, payload: dict, up: Upstream | None,
+                        traceparent: str | None = None) -> tuple[dict, int]:
+        """One MCP Streamable-HTTP round-trip: inject upstream auth headers, send the right
+        Accept header, carry mcp-session-id + optional traceparent, and parse JSON or SSE."""
         await security.recheck_upstream_url(url)
-        headers = {"content-type": "application/json",
+        client = self._client()
+        ckey = self._cred_key(up)
+        auth_headers = await self.credentials.headers_for(ckey, client) if ckey else {}
+        headers = {**auth_headers,
+                   "content-type": "application/json",
                    "accept": "application/json, text/event-stream"}
         if up is not None and up._session_id:
             headers["mcp-session-id"] = up._session_id
-        resp = await self._client().post(url, json=payload, headers=headers)
+        if traceparent:
+            headers["traceparent"] = traceparent
+        resp = await client.post(url, json=payload, headers=headers)
+        if resp.status_code == 401 and ckey:
+            try:
+                auth_headers = await self.credentials.headers_for(ckey, client, force_refresh=True)
+            except Exception:
+                auth_headers = {}
+            if auth_headers:
+                headers = {**headers, **auth_headers}
+                resp = await client.post(url, json=payload, headers=headers)
         security.check_http_response_size(resp)
         if up is not None:
             sid = resp.headers.get("mcp-session-id")
             if sid:
                 up._session_id = sid
+        if resp.status_code in (401, 403):
+            raise PermissionError(f"upstream rejected credentials (HTTP {resp.status_code})")
         return _parse_mcp_http(resp), resp.status_code
 
     async def _http_handshake(self, url: str, up: Upstream | None = None) -> list[dict]:
-        await self._http_rpc(url, {
+        _, init_status = await self._http_rpc(url, {
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {},
                        "clientInfo": {"name": "mcp-qos-gateway", "version": "1"}}}, up)
+        if init_status >= 400:
+            raise RuntimeError(f"upstream initialize returned HTTP {init_status}")
         # Streamable-HTTP servers expect the initialized notification before tools/list.
         await self._http_rpc(url, {"jsonrpc": "2.0", "method": "notifications/initialized",
                                    "params": {}}, up)
-        msg, _ = await self._http_rpc(url, {"jsonrpc": "2.0", "id": 2,
-                                            "method": "tools/list", "params": {}}, up)
+        msg, list_status = await self._http_rpc(url, {"jsonrpc": "2.0", "id": 2,
+                                                      "method": "tools/list", "params": {}}, up)
+        if list_status >= 400:
+            raise RuntimeError(f"upstream tools/list returned HTTP {list_status}")
         return (msg.get("result") or {}).get("tools", []) or []
 
-    async def forward(self, up: Upstream, body: dict, real_name: str) -> tuple[dict, int]:
+    async def forward(self, up: Upstream, body: dict, real_name: str,
+                      traceparent: str | None = None) -> tuple[dict, int]:
         """Forward a tools/call to the owning upstream, using the server's *real* tool name
         (which may differ from the namespaced name the agent called). Returns (payload, status)."""
         cid = body.get("id")
@@ -451,7 +536,7 @@ class UpstreamRegistry:
         if up.transport == "http":
             msg, status = await self._http_rpc(up.target, {
                 "jsonrpc": "2.0", "id": cid, "method": "tools/call",
-                "params": {"name": real_name, "arguments": args}}, up)
+                "params": {"name": real_name, "arguments": args}}, up, traceparent=traceparent)
             if "id" not in msg:
                 msg["id"] = cid
             return msg, status
