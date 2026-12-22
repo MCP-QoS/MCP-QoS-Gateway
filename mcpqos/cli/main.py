@@ -1,7 +1,7 @@
 """
 mcp-qos — the MCP-QoS command-line interface (`mcpqos` is the same command).
 
-    mcp-qos serve                          # gateway + QPC controller (+ demo server if no upstream)
+    mcp-qos serve                          # gateway + QPC controller (add --demo for demo server)
     mcp-qos serve --upstream URL           # put your own MCP server behind the gateway
     mcp-qos status                         # health, upstreams, caps of a running gateway
     mcp-qos config                         # effective configuration
@@ -173,8 +173,8 @@ def _admin(method: str, base: str, path: str, body: dict | None = None, timeout:
 
 
 def cmd_serve(args) -> int:
-    """Start the gateway: MCP-QoS proxy + QPC controller (unless --no-controller), plus the
-    reference demo server when no upstream is given on the command line."""
+    """Start the gateway: MCP-QoS proxy + QPC controller (unless --no-controller). The bundled
+    reference demo server is started only when --demo is passed."""
     try:
         specs = parse_upstream_specs(args.upstream, args.upstream_name, args.upstream_stdio)
         caps = parse_caps(args.cap)
@@ -201,7 +201,7 @@ def cmd_serve(args) -> int:
     if args.api_stub:
         env["API_STUB_URL"] = f"http://127.0.0.1:{API_PORT}/call"
     procs: list[subprocess.Popen] = []
-    demo = not specs   # unchanged default: with no --upstream the demo server is the target
+    demo = bool(args.demo)
 
     def spawn(name, argv, extra_env=None):
         e = {**env, **(extra_env or {})}
@@ -247,7 +247,8 @@ def cmd_serve(args) -> int:
               local + ["mcpqos.mcp_servers.reference_server:app", "--port", str(SERVER_PORT)])
         time.sleep(1.0)
     gw_env = {"QOS_ENABLED": "1" if args.qos else "0",
-              "MCP_SERVER_URL": f"http://127.0.0.1:{SERVER_PORT}/mcp"}
+              "MCP_SERVER_URL": (f"http://127.0.0.1:{SERVER_PORT}/mcp" if demo
+                                 else os.environ.get("MCP_SERVER_URL", ""))}
     if admin_port:
         gw_env["MCPQOS_ADMIN_PORT"] = str(admin_port)
     spawn(f"gateway          :{port}", u + ["mcpqos.dataplane.proxy:app", "--port", str(port)],
@@ -303,7 +304,8 @@ def cmd_serve(args) -> int:
     console = ("off (MCPQOS_UI=0)" if os.environ.get("MCPQOS_UI", "1") == "0"
                else f"http://{console_host}:{console_port}/ui/")
     target = (f"{n_up} upstream server(s), {n_tools} tools" if n_up
-              else ("demo MCP server (no upstream given)" if demo else "no upstream ready"))
+              else ("demo MCP server (--demo)" if demo
+                    else "no upstream configured (connect in console, --upstream, or --demo)"))
     ctl = ("QPC on (searching for each backend's limit)" if args.controller
            else ("off: fixed caps" if caps else "off: no caps set"))
     print(f"\n  MCP endpoint:  {GREEN}{endpoint}{RST}")
@@ -597,11 +599,13 @@ def main(argv=None) -> int:
 
     sub.add_parser("doctor", help="check your environment is ready").set_defaults(func=cmd_doctor)
 
-    s = sub.add_parser("serve", help="start the gateway (with the demo server if no --upstream)")
+    s = sub.add_parser("serve", help="start the gateway (add --demo for the reference demo server)")
     s.add_argument("--host", default="127.0.0.1", help="address the MCP endpoint listens on")
     s.add_argument("--port", type=int, default=PROXY_PORT, help=f"gateway port (default {PROXY_PORT})")
     s.add_argument("--admin-port", type=int, default=None, metavar="PORT",
                    help="serve /control/* and /ui/ on a separate loopback-only port")
+    s.add_argument("--demo", action="store_true",
+                   help="also start the bundled reference demo MCP server")
     s.add_argument("--upstream", action="append", default=[], metavar="URL",
                    help="HTTP MCP server to put behind the gateway (repeatable)")
     s.add_argument("--upstream-stdio", action="append", default=[], metavar="COMMAND",
