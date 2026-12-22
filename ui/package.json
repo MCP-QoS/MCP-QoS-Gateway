@@ -1,0 +1,25 @@
+{
+  "name": "mcp-qos-console",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "MCP-QoS product console, served by the gateway at /ui/ (built into mcpqos/ui/static)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "1.23.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.30.4"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "typescript": "5.9.3",
+    "vite": "5.4.21"
+  }
+}

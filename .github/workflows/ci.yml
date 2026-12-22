@@ -33,7 +33,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt || pip install fastapi "uvicorn[standard]" httpx numpy scipy matplotlib simpy
       - name: Byte-compile all modules
-        run: python -m compileall -q cli dataplane control simulator analysis load_generator experiments backends mcp_servers trust
+        run: python -m compileall -q mcpqos cli dataplane control simulator analysis load_generator experiments backends mcp_servers trust
       - name: Import core packages
         run: |
           python - <<'PY'
@@ -46,7 +46,7 @@ jobs:
               importlib.import_module(m); print("ok:", m)
           PY
       - name: CLI smoke (mcpqos doctor)
-        run: pip install -e . && mcpqos version && mcpqos doctor || true
+        run: pip install -e . && mcp-qos version && mcpqos version && mcp-qos doctor || true
 
   tests:
     name: Unit tests (all modules)

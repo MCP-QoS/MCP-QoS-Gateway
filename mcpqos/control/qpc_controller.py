@@ -46,8 +46,8 @@ from pathlib import Path
 
 import httpx
 
-from control import optimizer
-from control.estimator import Estimator
+from mcpqos.control import optimizer
+from mcpqos.control.estimator import Estimator
 
 
 # Knee-detection tolerance: settle when a level's throughput drops below this fraction of the
@@ -241,7 +241,7 @@ def run(proxy: str, interval: float, epsilon: float, dwell: int, budget_cap: int
             # update, but we need to pre-populate xput_by_cap. Store temporarily and
             # merge when the estimator first sees this backend.
             if name not in est.backends:
-                from control.estimator import BackendEstimate
+                from mcpqos.control.estimator import BackendEstimate
                 est.backends[name] = BackendEstimate()
             est.backends[name].xput_by_cap = {int(k): v for k, v in x_data.items()}
 

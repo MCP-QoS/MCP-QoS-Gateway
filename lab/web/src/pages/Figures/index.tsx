@@ -76,6 +76,21 @@ function Markdown({ md }: { md: string }) {
 }
 
 // ── Page ────────────────────────────────────────────────────────────────────────
+/** A figure preview that shows a placeholder instead of a broken-image icon. */
+function FigureImage({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = React.useState(false)
+  if (failed) {
+    return (
+      <div className="w-full flex items-center justify-center text-xs"
+           style={{ height: 180, color: '#6b7280', background: '#f3f4f6' }}>
+        Preview unavailable ({alt}.png could not be loaded)
+      </div>
+    )
+  }
+  return <img src={src} alt={alt} className="w-full object-contain" style={{ maxHeight: 260 }}
+              onError={() => setFailed(true)} />
+}
+
 export function Figures() {
   const [figs, setFigs] = useState<FigureInfo[]>([])
   const [statsMd, setStatsMd] = useState('')
@@ -134,7 +149,7 @@ export function Figures() {
             {figs.map(f => (
               <div key={f.name} className="rounded-xl border overflow-hidden" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 <a href={f.pdf ?? f.png} target="_blank" rel="noreferrer" className="block" style={{ background: '#ffffff' }}>
-                  <img src={f.png} alt={f.name} className="w-full object-contain" style={{ maxHeight: 260 }} />
+                  <FigureImage src={f.png} alt={f.name} />
                 </a>
                 <div className="flex items-center justify-between px-3 py-2 border-t" style={{ borderColor: 'var(--border)' }}>
                   <div className="flex flex-col">

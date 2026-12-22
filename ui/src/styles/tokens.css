@@ -1,0 +1,102 @@
+/* MCP-QoS console design tokens. Components use only these variables (docs/ui/DESIGN_SPEC.md). */
+
+:root {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --fs-label: 11px;
+  --fs-sm: 12px;
+  --fs-body: 13px;
+  --fs-md: 15px;
+  --fs-title: 18px;
+  --fs-stat: 28px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  --r-ctl: 6px;
+  --r-card: 10px;
+  --r-pill: 999px;
+
+  --sidebar-w: 232px;
+  --topbar-h: 56px;
+  --content-max: 1440px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --surface: #161920;
+  --surface-2: #1c2028;
+  --surface-3: #232833;
+  --border: #262b35;
+  --border-strong: #343a46;
+  --text: #e6e8ec;
+  --text-muted: #9aa3b2;
+  --text-dim: #737c8c;
+  --accent: #6b93f5;
+  --accent-contrast: #0f1115;
+  --accent-soft: rgba(107, 147, 245, 0.14);
+  --ok: #3fb97b;
+  --ok-soft: rgba(63, 185, 123, 0.14);
+  --warn: #e2b340;
+  --warn-soft: rgba(226, 179, 64, 0.14);
+  --err: #ef6b63;
+  --err-soft: rgba(239, 107, 99, 0.14);
+  --tier-interactive: #6b93f5;
+  --tier-batch: #e2b340;
+  --tier-background: #a98bf0;
+  --chart-grid: #232833;
+  --chart-axis: #737c8c;
+  --series-1: #6b93f5;
+  --series-2: #e2b340;
+  --series-3: #a98bf0;
+  --series-4: #3fb97b;
+  --series-5: #ef6b63;
+  --series-6: #4cc3c9;
+  --shadow-card: none;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border);
+  --scrim: rgba(5, 6, 8, 0.6);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --surface-3: #e8ebf0;
+  --border: #e3e6eb;
+  --border-strong: #cfd4dc;
+  --text: #14171c;
+  --text-muted: #555e6c;
+  --text-dim: #6f7886;
+  --accent: #2f6be0;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(47, 107, 224, 0.1);
+  --ok: #1e8e57;
+  --ok-soft: rgba(30, 142, 87, 0.1);
+  --warn: #9a6700;
+  --warn-soft: rgba(183, 121, 31, 0.12);
+  --err: #c93a33;
+  --err-soft: rgba(201, 58, 51, 0.1);
+  --tier-interactive: #2f6be0;
+  --tier-batch: #b7791f;
+  --tier-background: #7b55d1;
+  --chart-grid: #eceef2;
+  --chart-axis: #6f7886;
+  --series-1: #2f6be0;
+  --series-2: #b7791f;
+  --series-3: #7b55d1;
+  --series-4: #1e8e57;
+  --series-5: #c93a33;
+  --series-6: #0f8a91;
+  --shadow-card: 0 1px 2px rgba(20, 23, 28, 0.04);
+  --shadow-pop: 0 12px 32px rgba(20, 23, 28, 0.16), 0 0 0 1px var(--border);
+  --scrim: rgba(20, 23, 28, 0.35);
+}

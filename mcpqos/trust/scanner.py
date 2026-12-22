@@ -20,9 +20,9 @@ from __future__ import annotations
 import asyncio
 import json
 
-from trust.poison import SEV_RANK
-from trust.registry import ToolRegistry
-from trust.scorecard import Scorecard, build_scorecard
+from mcpqos.trust.poison import SEV_RANK
+from mcpqos.trust.registry import ToolRegistry
+from mcpqos.trust.scorecard import Scorecard, build_scorecard
 
 PROTOCOL_VERSION = "2024-11-05"
 

@@ -32,8 +32,8 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from dataplane import admin_guard
-from trust.scorecard import build_scorecard
+from mcpqos.dataplane import admin_guard, security
+from mcpqos.trust.scorecard import build_scorecard
 
 PROTOCOL_VERSION = "2024-11-05"
 _ids = itertools.count(1)
@@ -145,6 +145,15 @@ class _StdioConn:
             line = await proc.stdout.readline()
             if not line:
                 break
+            cap = security.max_response_bytes()
+            if cap > 0 and len(line) > cap:
+                err = security.ResponseTooLargeError(
+                    f"stdio upstream response size {len(line)} exceeds limit {cap}")
+                for fid, fut in list(self.up._pending.items()):
+                    if not fut.done():
+                        fut.set_exception(err)
+                        self.up._pending.pop(fid, None)
+                continue
             try:
                 msg = json.loads(line)
             except json.JSONDecodeError:
@@ -240,7 +249,8 @@ class UpstreamRegistry:
     def _client(self) -> httpx.AsyncClient:
         if self._http is None:
             self._http = httpx.AsyncClient(timeout=httpx.Timeout(30.0),
-                                           limits=httpx.Limits(max_connections=256))
+                                           limits=httpx.Limits(max_connections=256),
+                                           follow_redirects=False)
         return self._http
 
     def has_upstreams(self) -> bool:
@@ -390,7 +400,7 @@ class UpstreamRegistry:
             if changed:
                 up.drift = True
                 up.fingerprint = new_fp
-                from trust.poison import Finding
+                from mcpqos.trust.poison import Finding
                 drift_finding = [Finding(
                     "rugpull.tools_changed", "critical",
                     "Server's tool definitions changed after connect (possible rug-pull).",
@@ -408,11 +418,13 @@ class UpstreamRegistry:
     async def _http_rpc(self, url: str, payload: dict, up: Upstream | None) -> tuple[dict, int]:
         """One MCP Streamable-HTTP round-trip: send the right Accept header, carry the
         mcp-session-id (captured from the server on the first response), and parse JSON or SSE."""
+        await security.recheck_upstream_url(url)
         headers = {"content-type": "application/json",
                    "accept": "application/json, text/event-stream"}
         if up is not None and up._session_id:
             headers["mcp-session-id"] = up._session_id
         resp = await self._client().post(url, json=payload, headers=headers)
+        security.check_http_response_size(resp)
         if up is not None:
             sid = resp.headers.get("mcp-session-id")
             if sid:

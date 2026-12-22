@@ -243,14 +243,12 @@ export function Dashboard() {
               <span className="text-xs text-text font-mono">Admission Nodes</span>
             </div>
           </div>
-          <div className="flex flex-col gap-2">
-            <div className="flex justify-between text-[10px]">
+          <div className="flex flex-col gap-1 text-[10px]">
+            <div className="flex justify-between">
               <span className="text-muted">Node Memory Load</span>
-              <span className="text-text font-semibold font-mono">42.8%</span>
+              <span className="text-muted font-mono">not measured</span>
             </div>
-            <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden">
-              <div className="h-full bg-controller rounded-full" style={{ width: '42.8%' }} />
-            </div>
+            <span className="text-muted">The gateway does not report host resources.</span>
           </div>
         </div>
       </div>

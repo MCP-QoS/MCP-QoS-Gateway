@@ -70,6 +70,7 @@ results/figures/
 # Lab web (React) build artifacts
 lab/web/node_modules/
 lab/web/dist/
+ui/node_modules/
 lab/web/*.tsbuildinfo
 lab/web/vite.config.js
 lab/web/vite.config.d.ts

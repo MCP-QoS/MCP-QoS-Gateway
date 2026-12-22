@@ -1,8 +1,9 @@
-name: Release (PyPI)
+name: Release (PyPI & MCP Registry)
 
-# On a version tag (e.g. v0.0.1): builds the wheel + sdist and attaches them to the GitHub
-# release. Publishing to PyPI runs only when this workflow is started by hand
-# (Actions -> Release -> Run workflow), so tagging a release never publishes a package.
+# Runs the test suite and console UI build, then builds the wheel + sdist and attaches them
+# to a GitHub release on version tags (e.g. v0.0.2). Publishing to PyPI and the MCP Registry
+# runs only when this workflow is started manually (Actions -> Release -> Run workflow), so
+# tagging never publishes automatically.
 #
 # ONE-TIME SETUP (PyPI trusted publishing — no API token stored in the repo):
 #   PyPI -> your account -> Publishing -> Add a pending publisher:
@@ -11,11 +12,6 @@ name: Release (PyPI)
 #     Repository        : MCP-QoS-Gateway
 #     Workflow name     : release.yml
 #     Environment       : pypi
-#   Then run this workflow by hand from the Actions tab.
-#
-# Prefer an API token instead? Add a repo secret PYPI_API_TOKEN and set
-# `with: password: ${{ secrets.PYPI_API_TOKEN }}` on the publish step (and drop the
-# id-token permission + environment).
 
 on:
   push:
@@ -23,16 +19,39 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    name: Build distributions
+  test:
+    name: Test suite
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - run: python -m pytest tests/ -q
+
+  build:
+    name: Build UI and distributions
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20", cache: "npm", cache-dependency-path: "ui/package-lock.json" }
+      - name: Build product console
+        run: npm --prefix ui ci && npm --prefix ui run build
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
       - run: python -m pip install --upgrade build
       - run: python -m build            # -> dist/*.whl and dist/*.tar.gz
-      - run: python -m pip install dist/*.whl && mcpqos version   # sanity: the wheel installs & runs
+      - name: Verify wheel contents and clean install
+        run: |
+          python -m zipfile -l dist/*.whl | grep "mcpqos/ui/static/index.html"
+          python -m venv /tmp/verify-venv
+          /tmp/verify-venv/bin/pip install dist/*.whl
+          /tmp/verify-venv/bin/mcp-qos version
+          /tmp/verify-venv/bin/mcpqos version
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist/ }
 
@@ -50,6 +69,24 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: dist, path: dist/ }
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-registry:
+    name: Publish to MCP Registry
+    needs: publish-pypi
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write        # OIDC — org namespace verification via GitHub OIDC
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar -xz mcp-publisher
+          sudo mv mcp-publisher /usr/local/bin/
+      - name: Login and publish server.json
+        run: |
+          mcp-publisher login github-oidc
+          mcp-publisher publish
 
   github-release:
     name: Attach dists to the GitHub release

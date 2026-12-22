@@ -126,6 +126,10 @@ export function Compare() {
           <p className="text-[10px]" style={{ color: 'var(--muted)' }}>
             Compare multiple scheduling algorithms under identical client-load profiles.
           </p>
+          <p className="text-[10px] font-semibold mt-0.5" style={{ color: '#f87171' }}>
+            Illustrative values typed into this page, not measurements. "RL Controller" is not
+            implemented in MCP-QoS. Measured comparisons are in results/ and the paper figures.
+          </p>
         </div>
         <button
           onClick={() => setPaperMode(!paperMode)}

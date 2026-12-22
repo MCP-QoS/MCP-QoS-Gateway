@@ -234,6 +234,9 @@ export function Replay() {
           <p className="text-[10px]" style={{ color: 'var(--muted)' }}>
             Visualize request flows through the QoS pipeline frame-by-frame
           </p>
+          <p className="text-[10px] font-semibold mt-0.5" style={{ color: '#fbbf24' }}>
+            Synthetic traces: generated randomly in the browser, not recorded from a gateway.
+          </p>
         </div>
 
         {/* Scenario selector */}

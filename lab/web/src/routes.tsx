@@ -23,28 +23,53 @@ const Loader = () => (
   </div>
 )
 
-const page = (C: React.LazyExoticComponent<any>) => (
-  <Suspense fallback={<Loader />}><C /></Suspense>
-)
+export const PRODUCT_PATHS = ['/gateway', '/security', '/settings'] as const
+export const RESEARCH_PATHS = [
+  '/', '/twin', '/experiments', '/sandbox', '/workflow',
+  '/traces', '/metrics', '/compare', '/notebook', '/figures', '/replay',
+] as const
+
+function ResearchBoundary({ children }: { children: React.ReactNode }) {
+  const [enabled, setEnabled] = React.useState<boolean | null>(null)
+  React.useEffect(() => {
+    fetch('/api/boundaries').then(r => (r.ok ? r.json() : null))
+      .then(d => setEnabled(typeof d?.research_enabled === 'boolean' ? d.research_enabled : true))
+      .catch(() => setEnabled(true))
+  }, [])
+  if (enabled === false) {
+    return (
+      <div className="p-6 text-sm" style={{ color: 'var(--text-muted)' }}>
+        <h2 className="text-base font-semibold mb-1" style={{ color: 'var(--text)' }}>Research features disabled</h2>
+        <p>This Lab instance is running in product-only boundary mode (<code>MCPQOS_LAB_RESEARCH=0</code>).</p>
+      </div>
+    )
+  }
+  return <>{children}</>
+}
+
+const page = (C: React.LazyExoticComponent<any>, boundary: 'product' | 'research' = 'research') => {
+  const el = <Suspense fallback={<Loader />}><C /></Suspense>
+  return boundary === 'research' ? <ResearchBoundary>{el}</ResearchBoundary> : el
+}
 
 export const router = createBrowserRouter([
   {
     element: <AppShell />,
     children: [
-      { path: '/',            element: page(Dashboard) },
-      { path: '/twin',        element: page(DigitalTwin) },
-      { path: '/experiments', element: page(Experiments) },
-      { path: '/sandbox',     element: page(Sandbox) },
-      { path: '/workflow',    element: page(WorkflowStudio) },
-      { path: '/gateway',     element: page(Gateway) },
-      { path: '/security',    element: page(Security) },
-      { path: '/traces',      element: page(TraceExplorer) },
-      { path: '/metrics',     element: page(Metrics) },
-      { path: '/compare',     element: page(Compare) },
-      { path: '/notebook',    element: page(Notebook) },
-      { path: '/figures',     element: page(Figures) },
-      { path: '/replay',      element: page(Replay) },
-      { path: '/settings',    element: page(Settings) },
+      { path: '/',            element: page(Dashboard, 'research') },
+      { path: '/twin',        element: page(DigitalTwin, 'research') },
+      { path: '/experiments', element: page(Experiments, 'research') },
+      { path: '/sandbox',     element: page(Sandbox, 'research') },
+      { path: '/workflow',    element: page(WorkflowStudio, 'research') },
+      { path: '/gateway',     element: page(Gateway, 'product') },
+      { path: '/security',    element: page(Security, 'product') },
+      { path: '/traces',      element: page(TraceExplorer, 'research') },
+      { path: '/metrics',     element: page(Metrics, 'research') },
+      { path: '/compare',     element: page(Compare, 'research') },
+      { path: '/notebook',    element: page(Notebook, 'research') },
+      { path: '/figures',     element: page(Figures, 'research') },
+      { path: '/replay',      element: page(Replay, 'research') },
+      { path: '/settings',    element: page(Settings, 'product') },
     ],
   },
 ])

@@ -47,12 +47,13 @@ import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from dataplane import admin_guard, classifier, mcp_protocol, scheduler, tasks
-from dataplane.assignments import AssignmentStore
-from dataplane.decomposer import Sample, TraceWriter
-from dataplane.scheduler import WFQAdmission
-from dataplane.token_bucket import TokenBucket
-from dataplane.upstreams import UpstreamRegistry
+from mcpqos import __version__
+from mcpqos.dataplane import admin_guard, classifier, mcp_protocol, scheduler, security, tasks
+from mcpqos.dataplane.assignments import AssignmentStore
+from mcpqos.dataplane.decomposer import Sample, TraceWriter
+from mcpqos.dataplane.scheduler import WFQAdmission
+from mcpqos.dataplane.token_bucket import TokenBucket
+from mcpqos.dataplane.upstreams import UpstreamRegistry
 
 MCP_SERVER_URL = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp")
 TOKEN_BUCKET_ENABLED = os.environ.get("TOKEN_BUCKET_ENABLED", "0") == "1"
@@ -85,6 +86,13 @@ _tasks = tasks.TaskStore()   # Tasks extension; policy-neutral (MCPQOS_TASKS=off
 # under the GIL; /control/state aggregates the last `window_s` seconds on demand.
 _window: deque[tuple] = deque(maxlen=50_000)
 
+# The same calls with their tool, agent and upstream, for the console's Live Traces view
+# (`/control/calls`). Separate from `_window` so the controller's telemetry shape is unchanged.
+_calls: deque[dict] = deque(maxlen=2_000)
+# Changes made through /control/config (by the QPC controller, the CLI or the console).
+_config_events: deque[dict] = deque(maxlen=500)
+_STARTED_TS = time.time()
+
 # Multi-server gateway: real MCP servers registered at runtime (empty => legacy single-target
 # forwarding to MCP_SERVER_URL, so every experiment keeps working unchanged).
 _registry = UpstreamRegistry()
@@ -107,12 +115,14 @@ _assignments = AssignmentStore()
 _agent_by_session: dict[str, str] = {}
 
 
-def _caller_agent(headers: dict, ctx: mcp_protocol.MCPRequestContext | None = None) -> str:
-    """Best-effort, SELF-REPORTED label of the agent making this call — not an authenticated
-    identity (any client can send any of these). Explicit `X-Agent-Name` wins (works for any
-    client, incl. the load generator). Modern requests then use `_meta.clientInfo.name`; legacy
-    requests map the `mcp-session-id` minted at initialize back to the client name (a modern
-    request's session id is ignored, per spec). Else 'unknown'."""
+def _caller_agent(headers: dict, ctx: mcp_protocol.MCPRequestContext | None = None,
+                  auth_agent: str | None = None) -> str:
+    """Agent label for this call. When Stage 3 agent authentication is enabled
+    (MCPQOS_AGENT_TOKENS / MCPQOS_AGENT_SIGNING_KEY), `auth_agent` is verified from the
+    token and cannot be spoofed. Otherwise falls back to self-reported `X-Agent-Name`,
+    `_meta.clientInfo.name`, or legacy `mcp-session-id`."""
+    if auth_agent:
+        return auth_agent
     name = (headers.get("x-agent-name") or headers.get("X-Agent-Name") or "").strip()
     if name:
         return name
@@ -120,6 +130,28 @@ def _caller_agent(headers: dict, ctx: mcp_protocol.MCPRequestContext | None = No
         return ctx.reported_client_name or "unknown"
     sid = headers.get("mcp-session-id") or headers.get("Mcp-Session-Id") or ""
     return _agent_by_session.get(sid, "unknown")
+
+
+def _claimed_agent_name(headers: dict, body) -> str | None:
+    """Extract the client's self-reported agent name from headers or JSON-RPC params."""
+    name = (headers.get("x-agent-name") or headers.get("X-Agent-Name") or "").strip()
+    if name:
+        return name
+    if not isinstance(body, dict):
+        return None
+    params = body.get("params") or {}
+    if not isinstance(params, dict):
+        return None
+    if body.get("method") == "initialize":
+        info = params.get("clientInfo") or {}
+        if isinstance(info, dict):
+            return (info.get("name") or "").strip() or None
+    meta = params.get("_meta") or {}
+    if isinstance(meta, dict):
+        info = meta.get("clientInfo") or {}
+        if isinstance(info, dict):
+            return (info.get("name") or "").strip() or None
+    return None
 
 
 def _load_sessions() -> None:
@@ -161,14 +193,16 @@ def _record_session(client: str, version: str, tier: str) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _client, _trace
-    _client = httpx.AsyncClient(timeout=httpx.Timeout(30.0), limits=httpx.Limits(max_connections=512))
+    _client = httpx.AsyncClient(timeout=httpx.Timeout(30.0),
+                                limits=httpx.Limits(max_connections=512),
+                                follow_redirects=False)
     _trace = TraceWriter()
     _load_sessions()  # restore the "connected agents" list from disk
     _assignments.load()  # restore agent→tool tier bindings from disk
     # Restore previously-connected gateway upstreams so a restart / machine sleep doesn't wipe
     # them. Each is re-scanned on reconnect. Runs in the background so startup isn't blocked by
     # a slow/absent server. Enforce quarantine on restore under a guard/strict posture.
-    from trust.policy import current_mode
+    from mcpqos.trust.policy import current_mode
 
     async def _restore():
         try:
@@ -196,9 +230,26 @@ async def lifespan(app: FastAPI):
 
     asyncio.create_task(_restore())
     asyncio.create_task(_rescan_loop())
+    admin_srv = None
+    admin_task = None
+    admin_port = security.admin_port()
+    if admin_port > 0:
+        import uvicorn
+        cfg = uvicorn.Config(admin_app, host="127.0.0.1", port=admin_port,
+                             log_level="warning", access_log=False)
+        admin_srv = uvicorn.Server(cfg)
+        admin_srv.install_signal_handlers = lambda: None
+        admin_task = asyncio.create_task(admin_srv.serve())
     try:
         yield
     finally:
+        if admin_srv is not None:
+            admin_srv.should_exit = True
+        if admin_task is not None:
+            try:
+                await asyncio.wait_for(admin_task, timeout=3.0)
+            except Exception:  # noqa: BLE001
+                admin_task.cancel()
         if _client is not None:
             await _client.aclose()
         if _trace is not None:
@@ -207,7 +258,23 @@ async def lifespan(app: FastAPI):
         await _registry.aclose()
 
 
-app = FastAPI(title="mcp-qos-proxy", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="mcp-qos-proxy", version=__version__, lifespan=lifespan)  # single version source
+admin_app = FastAPI(title="mcp-qos-admin", version=__version__)
+
+
+@app.middleware("http")
+async def _split_listener_guard(request: Request, call_next):
+    if security.admin_port() > 0 and (
+        request.url.path.startswith("/control")
+        or request.url.path == "/trust/state"
+        or request.url.path == "/ui"
+        or request.url.path.startswith("/ui/")
+    ):
+        return JSONResponse(
+            {"error": "management API and console are served on the separate loopback listener"},
+            status_code=404,
+        )
+    return await call_next(request)
 
 
 def _require_admin(request: Request) -> None:
@@ -233,7 +300,7 @@ async def healthz() -> dict:
 async def trust_state(limit: int = 100) -> dict:
     """Recent trust decisions (risk-gated calls + tools/list scan summaries). Observability
     only; empty unless TRUST_ENABLED. Powers the Lab security view and `mcpqos scan` context."""
-    from trust.policy import current_mode
+    from mcpqos.trust.policy import current_mode
     rows = list(_trust_log)[-limit:]
     blocked = sum(1 for r in rows if r.get("action") == "block")
     reviewed = sum(1 for r in rows if r.get("action") == "review")
@@ -246,7 +313,7 @@ async def trust_state(limit: int = 100) -> dict:
 async def list_upstreams() -> dict:
     """Registered MCP servers the gateway fronts (name, transport, status, grade, tools)."""
     return {"upstreams": _registry.list_public(),
-            "legacy_target": MCP_SERVER_URL if not _registry.has_upstreams() else None}
+            "legacy_target": MCP_SERVER_URL if (MCP_SERVER_URL and not _registry.has_upstreams()) else None}
 
 
 @app.post("/control/upstreams", dependencies=_ADMIN)
@@ -254,7 +321,7 @@ async def connect_upstream(request: Request) -> JSONResponse:
     """Connect a real MCP server at runtime: handshake -> discover tools -> trust-scan ->
     register. Body: {name?, transport: 'http'|'stdio', target}. Under a 'guard'/'strict'
     posture a server whose connect-time scan finds a CRITICAL is quarantined (tools withheld)."""
-    from trust.policy import current_mode
+    from mcpqos.trust.policy import current_mode
     body = await request.json()
     transport = (body.get("transport") or "http").strip()
     target = (body.get("target") or "").strip()
@@ -278,11 +345,20 @@ async def disconnect_upstream(request: Request) -> dict:
     return {"disconnected": ok, "upstreams": _registry.list_public()}
 
 
+@app.get("/control/upstreams/{up_id}", dependencies=_ADMIN)
+async def get_upstream(up_id: str) -> JSONResponse:
+    """One registered server with its full trust scorecard (every finding, by severity)."""
+    up = _registry.get(up_id)
+    if up is None:
+        return JSONResponse({"error": "no such upstream"}, status_code=404)
+    return JSONResponse({"upstream": up.public(), "scorecard": up.scorecard})
+
+
 @app.post("/control/rescan", dependencies=_ADMIN)
 async def rescan_upstreams() -> dict:
     """Re-fetch + re-scan every registered upstream now (manual rug-pull check). Returns any
     change events (e.g. tool-definition drift) plus the refreshed upstream list."""
-    from trust.policy import current_mode
+    from mcpqos.trust.policy import current_mode
     events = await _registry.rescan_all(enforce_block=current_mode() in ("guard", "strict"))
     for ev in events:
         _trust_log.append({"ts": time.time(), "event": "rescan", **ev})
@@ -408,8 +484,100 @@ async def control_config(request: Request) -> dict:
     if "caps" in body:
         for backend_id, cap in body["caps"].items():
             await _sched.set_capacity(backend_id, int(cap))
+    change = {k: body[k] for k in ("qos_enabled", "weights", "caps") if k in body}
+    if change:
+        _config_events.append({"ts": time.time(), "event": "config", **change})
     return {"applied": True, "qos_enabled": _qos_enabled,
             "weights": dict(scheduler.WEIGHTS), "gates": _sched.snapshot()}
+
+
+@app.get("/control/calls", dependencies=_ADMIN)
+async def recent_calls(limit: int = 200, since: float = 0.0) -> dict:
+    """The most recent tools/call records (newest first): agent (self-reported), tool, tier,
+    backend, upstream, latency split and outcome. Read-only; kept in memory (last 2,000)."""
+    rows = [c for c in list(_calls) if c["ts"] > since]
+    rows.reverse()
+    return {"n": len(rows), "calls": rows[:max(1, min(limit, 2000))]}
+
+
+@app.get("/control/events", dependencies=_ADMIN)
+async def recent_events(limit: int = 100) -> dict:
+    """Gateway events, newest first: upstream connects and rescans, assignment changes,
+    tools/list scans, configuration changes (caps, weights, QoS on/off). Per-call trust
+    decisions are left out (see /trust/state)."""
+    trust = [e for e in list(_trust_log) if e.get("event") != "tools_call"]
+    rows = sorted(trust + list(_config_events), key=lambda e: e.get("ts", 0), reverse=True)
+    return {"events": rows[:max(1, min(limit, 500))]}
+
+
+@app.get("/control/diagnostics", dependencies=_ADMIN)
+async def diagnostics() -> dict:
+    """What this gateway is running with. Secrets are reported as set/unset only, and stdio
+    programs by name only (no paths)."""
+    import platform
+    import sys as _sys
+
+    from mcpqos.trust.policy import current_mode
+    allow = [os.path.basename(p.strip()) for p in
+             os.environ.get("MCPQOS_STDIO_ALLOWLIST", "").split(",") if p.strip()]
+    last = _config_events[-1]["ts"] if _config_events else None
+    return {
+        "version": __version__, "started_ts": _STARTED_TS,
+        "uptime_s": round(time.time() - _STARTED_TS, 1),
+        "python": platform.python_version(), "platform": f"{platform.system()} {platform.machine()}",
+        "executable_is_venv": _sys.prefix != getattr(_sys, "base_prefix", _sys.prefix),
+        "qos_enabled": _qos_enabled, "trust_enabled": TRUST_ENABLED, "trust_mode": current_mode(),
+        "token_bucket": TOKEN_BUCKET_ENABLED, "tasks_mode": tasks.TASK_MODE,
+        "protocol_versions": {"modern": list(mcp_protocol.MODERN_VERSIONS),
+                              "legacy": list(mcp_protocol.LEGACY_VERSIONS)},
+        "security": {
+            "admin_token_set": bool(admin_guard.admin_token()),
+            "admin_loopback_allowed": os.environ.get("MCPQOS_ADMIN_LOOPBACK", "1") != "0",
+            "admin_port": security.admin_port() or None,
+            "mcp_token_set": bool(security.mcp_token()),
+            "agent_auth_enabled": security.agent_auth_enabled(),
+            "stdio_allowlist": allow,
+            "upstream_private_allowed": os.environ.get("MCPQOS_UPSTREAM_ALLOW_PRIVATE") == "1",
+            "upstream_dns_recheck": security.dns_recheck_enabled(),
+            "max_response_bytes": security.max_response_bytes(),
+            "extra_origins": len(_ALLOWED_ORIGINS),
+        },
+        "counts": {"upstreams": len(_registry.list_public()), "sessions": len(_sessions),
+                   "calls_recorded": len(_calls), "window_rows": len(_window)},
+        "controller": {"config_updates": len(_config_events), "last_update_ts": last},
+        "legacy_target": MCP_SERVER_URL if (MCP_SERVER_URL and not _registry.has_upstreams()) else None,
+    }
+
+
+# ------------------------------------------------------------------------ product console
+# The console (mcpqos/ui/static, built from ui/) is static files only; every number it shows
+# comes from the guarded /control/* and /trust/state routes above. MCPQOS_UI=0 turns it off.
+UI_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui", "static")
+_UI_HEADERS = {"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
+               "Referrer-Policy": "no-referrer"}
+
+
+@app.get("/ui", include_in_schema=False)
+async def ui_root():
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/ui/")
+
+
+@app.get("/ui/{path:path}", include_in_schema=False)
+async def ui_files(path: str):
+    from fastapi.responses import FileResponse, HTMLResponse
+    if os.environ.get("MCPQOS_UI", "1") == "0":
+        return HTMLResponse("The MCP-QoS console is turned off (MCPQOS_UI=0).", status_code=404)
+    index = os.path.join(UI_DIR, "index.html")
+    if not os.path.isfile(index):
+        return HTMLResponse("The MCP-QoS console is not built. In a source checkout run "
+                            "<code>npm --prefix ui ci && npm --prefix ui run build</code>.",
+                            status_code=404)
+    if path:
+        candidate = os.path.normpath(os.path.join(UI_DIR, path))
+        if candidate.startswith(UI_DIR + os.sep) and os.path.isfile(candidate):
+            return FileResponse(candidate, headers={**_UI_HEADERS, "Cache-Control": "no-cache"})
+    return FileResponse(index, headers={**_UI_HEADERS, "Cache-Control": "no-cache"})
 
 
 def _rpc_ok(req_id, result) -> dict:
@@ -426,18 +594,21 @@ def _rpc_err(req_id, code: int, message: str, data=None) -> dict:
 async def _forward(raw: bytes) -> tuple[dict, int]:
     """Forward a raw JSON-RPC body to the upstream MCP server and return (payload, status)."""
     assert _client is not None
+    await security.recheck_upstream_url(MCP_SERVER_URL)
     resp = await _client.post(MCP_SERVER_URL, content=raw,
                               headers={"content-type": "application/json"})
+    security.check_http_response_size(resp)
     return resp.json(), resp.status_code
 
 
-async def _handle_initialize(req_id, body: dict, headers: dict) -> JSONResponse:
+async def _handle_initialize(req_id, body: dict, headers: dict,
+                             auth_agent: str | None = None) -> JSONResponse:
     """Answer the MCP handshake as the agent-facing server. Real clients (Claude Code,
     Cursor, Claude Desktop via mcp-remote) send this first; the base research proxy only
     understood tools/call, so agents could not connect. We advertise the tool capability
     and let tools/list + tools/call flow through to the fronted server(s)."""
     info = (body.get("params") or {}).get("clientInfo") or {}
-    agent = info.get("name") or "unknown"
+    agent = auth_agent or info.get("name") or "unknown"
     _record_session(agent, info.get("version") or "",
                     (headers.get("x-agent-tier") or "interactive").lower())
     # Mint a Streamable-HTTP session id and remember which agent it belongs to, so a later
@@ -470,12 +641,15 @@ async def _tools_list_payload(req_id, raw: bytes) -> tuple[dict, int]:
     if _registry.has_upstreams():
         payload = _rpc_ok(req_id, {"tools": _registry.aggregated_tools()})
         status = 200
+    elif not MCP_SERVER_URL:
+        payload = _rpc_ok(req_id, {"tools": []})
+        status = 200
     else:
         payload, status = await _forward(raw)
     if not TRUST_ENABLED or not isinstance(payload, dict) or "result" not in payload:
         return payload, status
 
-    from trust.gate import inspect_tools_list
+    from mcpqos.trust.gate import inspect_tools_list
     tools = payload["result"].get("tools", []) or []
     tool_dicts = [t if isinstance(t, dict) else {"name": t} for t in tools]
     findings, exposed = inspect_tools_list(MCP_SERVER_URL, tool_dicts)
@@ -501,16 +675,26 @@ async def proxy(request: Request) -> JSONResponse:
     if not mcp_protocol.origin_allowed(hdrs.get("origin"), _ALLOWED_ORIGINS):
         return JSONResponse(_rpc_err(None, mcp_protocol.INVALID_REQUEST, "Origin not allowed"),
                             status_code=403)
+    req_id = body.get("id") if isinstance(body, dict) else None
+    mcp_refusal = security.check_mcp_auth(hdrs)
+    if mcp_refusal is not None:
+        return JSONResponse(_rpc_err(req_id, -32001, mcp_refusal[1]),
+                            status_code=mcp_refusal[0],
+                            headers={"WWW-Authenticate": "Bearer"})
+    auth_agent, agent_refusal = security.authenticate_agent(hdrs, _claimed_agent_name(hdrs, body))
+    if agent_refusal is not None:
+        return JSONResponse(_rpc_err(req_id, -32001, agent_refusal[1]),
+                            status_code=agent_refusal[0])
+
     if mcp_protocol.is_modern(hdrs, body):
-        return await _proxy_modern(raw, body, hdrs, t_received, t_parsed)
+        return await _proxy_modern(raw, body, hdrs, t_received, t_parsed, auth_agent)
 
     # --- Legacy era (initialize/session; header-less calls). Unchanged behavior.
     method = body.get("method") if isinstance(body, dict) else None
-    req_id = body.get("id") if isinstance(body, dict) else None
     if req_id is None and method:            # a notification (no id) — ack and stop.
         return JSONResponse({}, status_code=202)
     if method == "initialize":
-        return await _handle_initialize(req_id, body, hdrs)
+        return await _handle_initialize(req_id, body, hdrs, auth_agent=auth_agent)
     if method == "ping":
         return JSONResponse(_rpc_ok(req_id, {}))
     if method == "tools/list":
@@ -518,7 +702,8 @@ async def proxy(request: Request) -> JSONResponse:
     if method not in (None, "tools/call"):   # unknown method — pass through untouched.
         payload, status = await _forward(raw)
         return JSONResponse(payload, status_code=status)
-    payload, status = await _tools_call(raw, body, hdrs, t_received, t_parsed, None)
+    payload, status = await _tools_call(raw, body, hdrs, t_received, t_parsed, None,
+                                        auth_agent=auth_agent)
     return JSONResponse(payload, status_code=status)
 
 
@@ -539,7 +724,8 @@ def _complete(payload: dict) -> dict:
     return payload
 
 
-async def _proxy_modern(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: int) -> JSONResponse:
+async def _proxy_modern(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: int,
+                        auth_agent: str | None = None) -> JSONResponse:
     """2026-07-28 path: validate, then serve statelessly. No session is read, minted or echoed."""
     req_id = body.get("id") if isinstance(body, dict) else None
     try:
@@ -571,10 +757,12 @@ async def _proxy_modern(raw: bytes, body, hdrs: dict, t_received: int, t_parsed:
         if _tasks.should_materialize(ctx.client_capabilities):
             # Same hot path, run in the background; only result delivery changes.
             task = _tasks.create(
-                owner=_caller_agent(hdrs, ctx),
-                runner=lambda: _tools_call(raw, body, hdrs, t_received, t_parsed, ctx))
+                owner=_caller_agent(hdrs, ctx, auth_agent=auth_agent),
+                runner=lambda: _tools_call(raw, body, hdrs, t_received, t_parsed, ctx,
+                                           auth_agent=auth_agent))
             return JSONResponse(_rpc_ok(req_id, task.create_result()))
-        payload, status = await _tools_call(raw, body, hdrs, t_received, t_parsed, ctx)
+        payload, status = await _tools_call(raw, body, hdrs, t_received, t_parsed, ctx,
+                                            auth_agent=auth_agent)
         return JSONResponse(_complete(payload), status_code=status)
     if ctx.method in ("tasks/get", "tasks/cancel", "tasks/update"):
         return _handle_task_request(ctx, body)
@@ -612,7 +800,8 @@ def _handle_task_request(ctx: mcp_protocol.MCPRequestContext, body: dict) -> JSO
 
 
 async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: int,
-                      ctx: mcp_protocol.MCPRequestContext | None) -> tuple[dict, int]:
+                      ctx: mcp_protocol.MCPRequestContext | None,
+                      auth_agent: str | None = None) -> tuple[dict, int]:
     """tools/call for both eras: the QoS algorithm is identical; `ctx` only adds trace fields."""
     req_id = body.get("id") if isinstance(body, dict) else None
     # --- tools/call: the QoS-scheduled + (optionally) trust-gated hot path.
@@ -620,9 +809,9 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
 
     # Agent → tool assignment layer. Authorization (allowlist, only bites under `enforce`) and
     # tier resolution: an operator-set binding overrides the client-declared header tier, so an
-    # tier header is not trusted when a binding exists. The agent label itself is self-reported
-    # (not authenticated). No-op with no bindings (falls back to `cls.tier`).
-    agent = _caller_agent(hdrs, ctx)
+    # tier header is not trusted when a binding exists. With Stage 3 agent tokens enabled,
+    # `auth_agent` is authenticated; otherwise the label is self-reported.
+    agent = _caller_agent(hdrs, ctx, auth_agent=auth_agent)
     if not _assignments.is_allowed(agent, cls.tool):
         _trust_log.append({"ts": time.time(), "event": "assignment_block",
                            "agent": agent, "tool": cls.tool, "tier": cls.tier})
@@ -634,7 +823,7 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
         cls = dataclasses.replace(cls, tier=eff_tier)
 
     if TRUST_ENABLED:
-        from trust.gate import inspect_call
+        from mcpqos.trust.gate import inspect_call
         params = (body.get("params") or {}) if isinstance(body, dict) else {}
         risk, decision = inspect_call(cls.tool, params.get("arguments") or {},
                                       effect_class=cls.effect_class)
@@ -658,6 +847,7 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
         in_flight = gate.in_flight
 
     t_dispatched = time.perf_counter_ns()
+    resolved = None
     try:
         # Route to the registered upstream that owns this tool; else legacy single target.
         resolved = _registry.resolve(cls.tool) if _registry.has_upstreams() else None
@@ -667,11 +857,13 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
         elif _registry.has_upstreams():
             payload, status = _rpc_err(req_id, -32601,
                                        f"no fronted server exposes tool {cls.tool!r}"), 200
+        elif not MCP_SERVER_URL:
+            payload, status = _rpc_err(
+                req_id, -32601,
+                "no upstream server configured (connect one in /ui/servers, pass --upstream, "
+                "or start with --demo)"), 200
         else:
-            assert _client is not None
-            resp = await _client.post(MCP_SERVER_URL, content=raw,
-                                      headers={"content-type": "application/json"})
-            payload, status = resp.json(), resp.status_code
+            payload, status = await _forward(raw)
     except Exception as e:  # noqa: BLE001 -- upstream timeout/connect/decode failure
         # Record the failure instead of letting it escape as a bare 500: a call that times
         # out under overload is exactly the outcome the telemetry (ok_frac, p99) and the
@@ -700,6 +892,13 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
 
     _window.append((time.time(), cls.tier, cls.backend_id,
                     total_ms, queue_ms, exec_ms, server_exec_ms, ok))
+    err = payload.get("error") if isinstance(payload, dict) else None
+    _calls.append({"ts": time.time(), "agent": agent, "tool": cls.tool, "tier": cls.tier,
+                   "backend": cls.backend_id,
+                   "upstream": resolved[0].name if resolved is not None else None,
+                   "total_ms": round(total_ms, 3), "queue_ms": round(queue_ms, 3),
+                   "exec_ms": round(exec_ms, 3), "ok": ok, "status": status,
+                   "error": (err.get("message") if isinstance(err, dict) else None)})
 
     assert _trace is not None
     _trace.write(Sample(
@@ -717,3 +916,8 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
         in_flight=in_flight,
     ))
     return payload, status
+
+
+for _r in app.routes:
+    if getattr(_r, "path", None) != "/mcp":
+        admin_app.router.routes.append(_r)

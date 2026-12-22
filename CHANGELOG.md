@@ -1,5 +1,59 @@
 # Changelog
 
+## [Unreleased] — 0.0.2.dev0
+
+Product/research separation, stages 1–5 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
+
+- **`mcp-qos serve` starts only the gateway:** the bundled demo MCP server is now started only when
+  `--demo` is passed.
+- **Explicit `lab/` boundaries:** `lab/server.py` and `lab/web` separate product-facing routes
+  (`product_router`, `product_app`) from research-only routes (`research_router`, gated by
+  `MCPQOS_LAB_RESEARCH`).
+- **Security hardening (Stage 3, opt-in):**
+  - **S1:** optional per-agent identity authentication via `MCPQOS_AGENT_TOKENS` or HMAC-SHA256
+    `MCPQOS_AGENT_SIGNING_KEY` (`X-Agent-Token`, plus `mcp-qos token <agent>` to mint tokens); rejects
+    mismatched self-reported `X-Agent-Name` / `clientInfo.name` claims with 403.
+  - **S2:** optional `/mcp` bearer token (`MCPQOS_MCP_TOKEN`).
+  - **S5:** DNS re-check before HTTP upstream RPCs (`MCPQOS_UPSTREAM_DNS_RECHECK=1`) and upstream reply
+    size cap (`MCPQOS_MAX_RESPONSE_BYTES`, default 10 MiB) on HTTP and stdio upstreams.
+  - **Separate management listener:** `mcp-qos serve --admin-port PORT` / `MCPQOS_ADMIN_PORT` serves
+    `/control/*`, `/trust/state`, and `/ui/` exclusively on `127.0.0.1:PORT` and hides them from the
+    public gateway port.
+- **Release & packaging (Stage 5):** rewrote `README.md` for product users (keeping research in its own
+  section, with the MCP Registry ownership marker), added `server.json`, and updated
+  `.github/workflows/release.yml` to run tests, build the UI, publish to PyPI via OIDC, and publish to
+  the MCP Registry via `mcp-publisher login github-oidc` on manual workflow dispatch.
+- **Product console (Stage 4):** new React 18 / TypeScript / Vite console in `ui/`, built into
+  `mcpqos/ui/static/` and served by the gateway at `/ui/` (`MCPQOS_UI=0` disables it). Includes
+  Dashboard, Connected Servers (with tool/scorecard drawer, connect and remove dialogs), Agents & Tiers
+  (sessions, defaults, agent-tool tier matrix and enforcement), Admission Control, Security & Trust,
+  Live Traces (filter, search, detail drawer, JSONL export), Metrics, Settings (light/dark/system
+  theme persisted in `localStorage`, refresh controls, tier weights, session management token) and
+  Diagnostics. Kept completely separate from `lab/` with no research routes.
+- **Gateway console API:** read-only admin-guarded endpoints `/control/calls`, `/control/events`,
+  `/control/diagnostics` (secrets reported as set/unset only; stdio allowlist basenames only) and
+  `/control/upstreams/{id}`. `mcp-qos serve` now prints the console URL in its start-up summary.
+- **Tests:** added `tests/test_console_api.py` (9 tests covering console endpoints, SPA serving,
+  path traversal, `MCPQOS_UI=0` and cross-site origin guards; 567 passed in total).
+- The installed package is now one namespace, `mcpqos` (`mcpqos.dataplane`, `mcpqos.control`, `mcpqos.trust`,
+  `mcpqos.mcp_servers`, `mcpqos.cli`). The wheel no longer installs `cli`, `analysis`, `control`, `trust` and other
+  generic top-level modules. In the repository the old names are aliases of the same modules, so experiments,
+  `scripts/run_e*.sh`, `uvicorn dataplane.proxy:app` and `python -m control.qpc_controller` work unchanged.
+  The moved controller, estimator, optimizer, queueing model and scheduler differ from 0.0.1 only in import lines.
+- `pip install mcp-qos` needs only FastAPI, Uvicorn and HTTPX. New extras: `postgres`, `research`, `lab`, `dev`.
+- New command name `mcp-qos`; `mcpqos` still works. New: `serve --port`, `serve --upstream URL`,
+  `serve --upstream-stdio COMMAND` (no shell, allowlisted), `serve --upstream-name`, `serve --cap BACKEND=N`,
+  `mcp-qos status`, `mcp-qos config`. `serve` prints a start-up summary and no longer prints a log line per request.
+  Without `--upstream` it still starts the demo server.
+- One version source (`mcpqos.__version__`): the CLI, the gateway's MCP `serverInfo` (was `0.4.0`) and the Lab
+  footer (was `v0.5.0`) all report it.
+- Research Lab: figure previews fixed (the API listed `/results/figures/…`, files are served at `/paper/figures/…`)
+  with a placeholder when an image fails; the Dashboard's constant "Node Memory Load 42.8%" removed; Replay labelled
+  as synthetic; Compare labelled as illustrative (its "RL Controller" does not exist); Settings no longer suggests
+  settings that do not exist.
+- Docs: repository audit, feature classification and ADR-001 under `docs/architecture/`; test report under
+  `docs/release/`.
+
 
 ## [0.0.1] — 2026-12-21
 
