@@ -35,9 +35,14 @@ identical for both eras.
 from __future__ import annotations
 
 import asyncio
+import base64
 import dataclasses
+import hashlib
+import html
 import json
 import os
+import re
+import secrets
 import time
 import uuid
 from collections import deque
@@ -158,9 +163,13 @@ def _claimed_agent_name(headers: dict, body) -> str | None:
             return (info.get("name") or "").strip() or None
     meta = params.get("_meta") or {}
     if isinstance(meta, dict):
-        info = meta.get("clientInfo") or {}
-        if isinstance(info, dict):
-            return (info.get("name") or "").strip() or None
+        # 2026-07-28 clients send it under the namespaced key; older ones under `clientInfo`.
+        # Both must be checked, or a caller could claim a protected agent's name unverified.
+        for key in (mcp_protocol.META_CLIENT_INFO, "clientInfo"):
+            info = meta.get(key) or {}
+            name = info.get("name") if isinstance(info, dict) else None
+            if isinstance(name, str) and name.strip():
+                return name.strip()
     return None
 
 
@@ -445,27 +454,40 @@ async def start_upstream_oauth(up_id: str, request: Request) -> JSONResponse:
         return JSONResponse({"error": str(e)}, status_code=400)
 
 
+def _oauth_page(title: str, detail: str, status_code: int, *, notify_opener: bool = False) -> HTMLResponse:
+    """Callback page. This route needs no login, so every value from the query string or an
+    exception is HTML-escaped, and a strict CSP allows only the one inline script (by nonce)."""
+    nonce = secrets.token_urlsafe(16)
+    script = ""
+    if notify_opener:
+        script = (f"<script nonce='{nonce}'>if(window.opener){{window.opener.postMessage("
+                  "{type:'mcpqos-oauth-complete'},window.location.origin);}</script>")
+    body = ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>MCP-QoS</title></head>"
+            "<body style='font-family:sans-serif;padding:32px'>"
+            f"<h2>{html.escape(title)}</h2><p>{html.escape(detail)}</p>{script}</body></html>")
+    csp = (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; "
+           "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+    return HTMLResponse(body, status_code=status_code,
+                        headers={**_UI_HEADERS, "Content-Security-Policy": csp, "Cache-Control": "no-store"})
+
+
 @app.get("/ui/oauth/callback", include_in_schema=False)
 async def oauth_callback(state: str = "", code: str = "", error: str = "") -> HTMLResponse:
     """OAuth 2.0 PKCE callback URL; authenticates via high-entropy state token."""
     if error:
-        return HTMLResponse(f"<h3>OAuth authorization failed</h3><p>{error}</p>", status_code=400)
+        return _oauth_page("OAuth authorization failed", error, 400)
     if not state or not code:
-        return HTMLResponse("<h3>Missing state or authorization code</h3>", status_code=400)
+        return _oauth_page("OAuth authorization failed", "Missing state or authorization code.", 400)
     try:
         done = await _registry.credentials.complete_oauth_callback(state, code, _registry._client())
         _registry.refresh_auth_summaries()
         _trust_log.append({"ts": time.time(), "event": "upstream_oauth_authorized",
                            "server": done["key"]})
-        return HTMLResponse(
-            "<html><body style='font-family:sans-serif;background:#0a0a0a;color:#f5f5f5;padding:32px'>"
-            "<h2>MCP-QoS Upstream Authorized</h2>"
-            "<p>Credentials stored securely on gateway. You may close this window and return to the console.</p>"
-            "<script>if(window.opener){window.opener.postMessage({type:'mcpqos-oauth-complete'},'*');}</script>"
-            "</body></html>"
-        )
+        return _oauth_page("MCP-QoS: Upstream Authorized",
+                           "Credentials are stored on the gateway. You can close this window "
+                           "and return to the console.", 200, notify_opener=True)
     except Exception as e:  # noqa: BLE001
-        return HTMLResponse(f"<h3>OAuth callback failed</h3><p>{e}</p>", status_code=400)
+        return _oauth_page("OAuth callback failed", str(e), 400)
 
 
 @app.post("/control/oauth/exchange", dependencies=_ADMIN)
@@ -1059,6 +1081,35 @@ async def diagnostics() -> dict:
 UI_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui", "static")
 _UI_HEADERS = {"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
                "Referrer-Policy": "no-referrer"}
+_INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S | re.I)
+_ui_csp_cache: tuple[float, str] | None = None
+
+
+def _ui_csp() -> str:
+    """Content-Security-Policy for the console. Scripts may come only from the gateway itself,
+    plus the inline theme script in index.html, allowed by its hash (recomputed when the file
+    changes, so a rebuilt console keeps working)."""
+    global _ui_csp_cache
+    index = os.path.join(UI_DIR, "index.html")
+    try:
+        mtime = os.path.getmtime(index)
+    except OSError:
+        mtime = -1.0
+    if _ui_csp_cache is None or _ui_csp_cache[0] != mtime:
+        hashes = []
+        try:
+            with open(index, encoding="utf-8") as fh:
+                for block in _INLINE_SCRIPT.findall(fh.read()):
+                    digest = base64.b64encode(hashlib.sha256(block.encode("utf-8")).digest()).decode()
+                    hashes.append(f"'sha256-{digest}'")
+        except OSError:
+            pass
+        csp = ("default-src 'self'; script-src 'self' " + " ".join(hashes) + "; "
+               "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; "
+               "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
+               "frame-ancestors 'none'")
+        _ui_csp_cache = (mtime, csp)
+    return _ui_csp_cache[1]
 
 
 @app.get("/ui", include_in_schema=False)
@@ -1080,8 +1131,10 @@ async def ui_files(path: str):
     if path:
         candidate = os.path.normpath(os.path.join(UI_DIR, path))
         if candidate.startswith(UI_DIR + os.sep) and os.path.isfile(candidate):
-            return FileResponse(candidate, headers={**_UI_HEADERS, "Cache-Control": "no-cache"})
-    return FileResponse(index, headers={**_UI_HEADERS, "Cache-Control": "no-cache"})
+            return FileResponse(candidate, headers={**_UI_HEADERS, "Cache-Control": "no-cache",
+                                                    "Content-Security-Policy": _ui_csp()})
+    return FileResponse(index, headers={**_UI_HEADERS, "Cache-Control": "no-cache",
+                                        "Content-Security-Policy": _ui_csp()})
 
 
 def _rpc_ok(req_id, result) -> dict:
