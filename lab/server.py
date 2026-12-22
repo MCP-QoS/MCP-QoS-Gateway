@@ -29,7 +29,7 @@ import time
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -144,26 +144,48 @@ def _tail_jsonl(rel_path: str) -> dict | None:
 
 
 # ---------------------------------------------------------------------------
-# App
+# Explicit application & feature boundaries: product-facing vs research-only
 # ---------------------------------------------------------------------------
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    task = asyncio.create_task(_poll_telemetry())
-    try:
-        yield
-    finally:
-        task.cancel()
-        _kill_all()
+product_router = APIRouter(tags=["product"])
+research_router = APIRouter(tags=["research"])
+
+PRODUCT_ROUTES = (
+    "/api/version",
+    "/api/boundaries",
+    "/api/control/config",
+    "/api/trust/state",
+    "/api/scan",
+    "/api/gateway/upstreams",
+    "/api/gateway/connect",
+    "/api/gateway/disconnect",
+    "/api/gateway/rescan",
+    "/api/gateway/sessions",
+    "/api/gateway/assignments",
+    "/api/gateway/assignments/config",
+    "/api/agents/discover",
+    "/api/mcp/servers",
+    "/api/mcp/connect",
+    "/api/mcp/disconnect",
+)
+
+RESEARCH_ROUTES = (
+    "/ws/telemetry",
+    "/api/stack/start",
+    "/api/stack/stop",
+    "/api/load/start",
+    "/api/load/stop",
+    "/api/controller/start",
+    "/api/controller/stop",
+    "/api/inject/capacity",
+    "/ws/experiment/{name}",
+    "/api/traces",
+    "/api/results",
+    "/api/figures",
+)
 
 
-app = FastAPI(title="mcp-qos-research-lab", version="0.1.0", lifespan=lifespan)
-# The lab starts processes and forwards to the gateway's control API, so it answers only
-# local requests and refuses web pages from other sites (see dataplane/admin_guard.py).
-app.add_middleware(LocalOnlyMiddleware)
-
-
-@app.websocket("/ws/telemetry")
+@research_router.websocket("/ws/telemetry")
 async def ws_telemetry(ws: WebSocket) -> None:
     await ws.accept()
     _ws_clients.add(ws)
@@ -178,7 +200,7 @@ async def ws_telemetry(ws: WebSocket) -> None:
 
 # --- stack orchestration ----------------------------------------------------
 
-@app.post("/api/stack/start")
+@research_router.post("/api/stack/start")
 async def stack_start(request: Request) -> dict:
     """Start stub + server + proxy (simulated-latency backends by default: zero deps).
     Body: {"qos": bool, "api_concurrency": int}"""
@@ -200,7 +222,7 @@ async def stack_start(request: Request) -> dict:
     return {"started": True}
 
 
-@app.post("/api/stack/stop")
+@research_router.post("/api/stack/stop")
 async def stack_stop() -> dict:
     _kill_all()
     return {"stopped": True}
@@ -208,7 +230,7 @@ async def stack_stop() -> dict:
 
 # --- load generation ----------------------------------------------------------
 
-@app.post("/api/load/start")
+@research_router.post("/api/load/start")
 async def load_start(request: Request) -> dict:
     """Mixed-tier closed-loop load. Body: {interactive, batch, background} plus optional
     experiment knobs {duration, seed, pattern in steady|ramp|burst}."""
@@ -230,7 +252,7 @@ async def load_start(request: Request) -> dict:
             "seed": body.get("seed")}
 
 
-@app.post("/api/load/stop")
+@research_router.post("/api/load/stop")
 async def load_stop() -> dict:
     _kill("load")
     return {"stopped": True}
@@ -238,7 +260,7 @@ async def load_stop() -> dict:
 
 # --- controller ---------------------------------------------------------------
 
-@app.post("/api/controller/start")
+@research_router.post("/api/controller/start")
 async def controller_start() -> dict:
     try:
         os.remove(os.path.join(ROOT, "results", "qpc_lab.jsonl"))
@@ -250,7 +272,7 @@ async def controller_start() -> dict:
     return {"started": True}
 
 
-@app.post("/api/controller/stop")
+@research_router.post("/api/controller/stop")
 async def controller_stop() -> dict:
     _kill("controller")
     return {"stopped": True}
@@ -258,7 +280,7 @@ async def controller_stop() -> dict:
 
 # --- control actions & failure injection --------------------------------------
 
-@app.post("/api/control/config")
+@product_router.post("/api/control/config")
 async def control_config(request: Request) -> JSONResponse:
     """Forward {qos_enabled, weights, caps} to the proxy."""
     body = await request.json()
@@ -267,7 +289,7 @@ async def control_config(request: Request) -> JSONResponse:
         return JSONResponse(r.json(), status_code=r.status_code)
 
 
-@app.post("/api/inject/capacity")
+@research_router.post("/api/inject/capacity")
 async def inject_capacity(request: Request) -> JSONResponse:
     """The capacity-shift injector: resize the API stub's concurrency live."""
     body = await request.json()
@@ -290,7 +312,7 @@ EXPERIMENTS = {
 _exp_proc: subprocess.Popen | None = None
 
 
-@app.websocket("/ws/experiment/{name}")
+@research_router.websocket("/ws/experiment/{name}")
 async def ws_experiment(ws: WebSocket, name: str) -> None:
     """Run one experiment, streaming stdout lines to the client. One at a time."""
     global _exp_proc
@@ -337,7 +359,7 @@ async def ws_experiment(ws: WebSocket, name: str) -> None:
             pass
 
 
-@app.get("/api/traces")
+@research_router.get("/api/traces")
 async def traces(n: int = 60) -> dict:
     """Tail of the proxy's per-request latency decomposition (CN5) — drives the trace
     waterfall (serialize / queue / exec / parse / overhead per request)."""
@@ -358,14 +380,24 @@ async def traces(n: int = 60) -> dict:
     return {"traces": out}
 
 
-@app.get("/api/version")
+@product_router.get("/api/version")
 async def version() -> dict:
     """The package version, so the UI never shows a hard-coded one."""
     from mcpqos import __version__
     return {"version": __version__}
 
 
-@app.get("/api/results")
+@product_router.get("/api/boundaries")
+async def boundaries(request: Request) -> dict:
+    """Explicit product vs. research route boundaries and active feature state."""
+    return {
+        "research_enabled": bool(getattr(request.app.state, "research_enabled", True)),
+        "product_routes": list(PRODUCT_ROUTES),
+        "research_routes": list(RESEARCH_ROUTES),
+    }
+
+
+@research_router.get("/api/results")
 async def results() -> dict:
     """Saved experiment metadata, newest first (the research-notebook view)."""
     out = []
@@ -380,7 +412,7 @@ async def results() -> dict:
     return {"results": out}
 
 
-@app.get("/api/figures")
+@research_router.get("/api/figures")
 async def figures() -> dict:
     """Generated publication figures + the evaluation stats table (the paper artifacts).
 
@@ -415,7 +447,7 @@ async def figures() -> dict:
 _MCP_SERVERS: list[dict] = []
 
 
-@app.get("/api/trust/state")
+@product_router.get("/api/trust/state")
 async def trust_state(limit: int = 100) -> dict:
     """Live trust decisions from the proxy (scan summaries + risk-gated calls). Degrades to a
     clear 'proxy offline' shape if the stack isn't running, so the UI never shows fake data."""
@@ -440,7 +472,7 @@ def _stdio_refusal(source: str, target: str) -> JSONResponse | None:
     return None
 
 
-@app.post("/api/scan")
+@product_router.post("/api/scan")
 async def scan_server(request: Request) -> JSONResponse:
     """Run the real trust scanner against an MCP server and return its A–F Scorecard.
 
@@ -467,7 +499,7 @@ async def scan_server(request: Request) -> JSONResponse:
                              "source": source, "target": target}, status_code=502)
 
 
-@app.get("/api/gateway/upstreams")
+@product_router.get("/api/gateway/upstreams")
 async def gateway_upstreams() -> dict:
     """Live upstreams the proxy is fronting (the real multi-server gateway view)."""
     try:
@@ -477,7 +509,7 @@ async def gateway_upstreams() -> dict:
         return {"upstreams": [], "legacy_target": None, "proxy_online": False}
 
 
-@app.post("/api/gateway/connect")
+@product_router.post("/api/gateway/connect")
 async def gateway_connect(request: Request) -> JSONResponse:
     """Connect a real MCP server through the proxy: handshake + connect-time trust scan +
     register. Body: {name?, transport: 'http'|'stdio', target}."""
@@ -490,7 +522,7 @@ async def gateway_connect(request: Request) -> JSONResponse:
         return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
 
 
-@app.post("/api/gateway/disconnect")
+@product_router.post("/api/gateway/disconnect")
 async def gateway_disconnect(request: Request) -> JSONResponse:
     body = await request.json()
     try:
@@ -501,7 +533,7 @@ async def gateway_disconnect(request: Request) -> JSONResponse:
         return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
 
 
-@app.post("/api/gateway/rescan")
+@product_router.post("/api/gateway/rescan")
 async def gateway_rescan() -> JSONResponse:
     """Trigger an immediate rug-pull re-scan of every registered upstream on the proxy."""
     try:
@@ -512,7 +544,7 @@ async def gateway_rescan() -> JSONResponse:
         return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
 
 
-@app.get("/api/gateway/sessions")
+@product_router.get("/api/gateway/sessions")
 async def gateway_sessions() -> dict:
     """Recent agent connections (MCP initialize handshakes) seen by the proxy."""
     try:
@@ -522,7 +554,7 @@ async def gateway_sessions() -> dict:
         return {"n": 0, "recent": [], "proxy_online": False}
 
 
-@app.get("/api/gateway/assignments")
+@product_router.get("/api/gateway/assignments")
 async def gateway_assignments() -> dict:
     """The agent→tool tier-binding table + the live agent/tool universe for the matrix UI."""
     try:
@@ -533,7 +565,7 @@ async def gateway_assignments() -> dict:
                 "agents": [], "tools": [], "servers": [], "proxy_online": False}
 
 
-@app.post("/api/gateway/assignments")
+@product_router.post("/api/gateway/assignments")
 async def gateway_set_assignment(request: Request) -> JSONResponse:
     """Upsert/clear one agent→tool tier binding on the proxy."""
     body = await request.json()
@@ -545,7 +577,7 @@ async def gateway_set_assignment(request: Request) -> JSONResponse:
         return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
 
 
-@app.post("/api/gateway/assignments/config")
+@product_router.post("/api/gateway/assignments/config")
 async def gateway_assignment_config(request: Request) -> JSONResponse:
     """Set assignment enforce/agent-default config on the proxy."""
     body = await request.json()
@@ -557,7 +589,7 @@ async def gateway_assignment_config(request: Request) -> JSONResponse:
         return JSONResponse({"error": f"proxy unreachable: {e}"}, status_code=502)
 
 
-@app.get("/api/agents/discover")
+@product_router.get("/api/agents/discover")
 async def agents_discover(include_empty: bool = False) -> dict:
     """Discover AI agents installed on this machine and the MCP servers they're configured to
     trust (read-only parse of their config files)."""
@@ -568,13 +600,13 @@ async def agents_discover(include_empty: bool = False) -> dict:
         return {"agents": [], "error": f"{type(e).__name__}: {e}"}
 
 
-@app.get("/api/mcp/servers")
+@product_router.get("/api/mcp/servers")
 async def mcp_servers() -> dict:
     """Servers the operator has guarded/scanned from the Security page this session."""
     return {"servers": _MCP_SERVERS}
 
 
-@app.post("/api/mcp/connect")
+@product_router.post("/api/mcp/connect")
 async def mcp_connect(request: Request) -> JSONResponse:
     """Register + scan an MCP server so it shows up as a guarded server with a live grade.
 
@@ -604,7 +636,7 @@ async def mcp_connect(request: Request) -> JSONResponse:
     return JSONResponse({"connected": entry, "scorecard": d})
 
 
-@app.post("/api/mcp/disconnect")
+@product_router.post("/api/mcp/disconnect")
 async def mcp_disconnect(request: Request) -> dict:
     body = await request.json()
     name = (body.get("name") or "").strip()
@@ -612,25 +644,15 @@ async def mcp_disconnect(request: Request) -> dict:
     return {"servers": _MCP_SERVERS}
 
 
-# --- serve generated paper artifacts (figures PNG/PDF + tables) --------------
+# --- app factory with explicit product/research feature boundaries ----------
 PAPER_DIR = os.path.join(ROOT, "results", "figures")
-if os.path.isdir(PAPER_DIR):
-    app.mount("/paper/figures", StaticFiles(directory=PAPER_DIR), name="paper")
-
-
-# --- serve the built React frontend (lab/web) --------------------------------
-# The React app is the frontend. In dev, run Vite (`make lab-web`, :5175) which proxies
-# /api and /ws here. In production, `make lab-build` emits lab/web/dist and this server
-# serves it at / — so http://127.0.0.1:8100/ is the React app. All /api and /ws routes are
-# registered above, so the SPA catch-all below never shadows them.
 WEB_DIST = os.path.join(ROOT, "lab", "web", "dist")
-if os.path.isdir(os.path.join(WEB_DIST, "assets")):
-    app.mount("/assets", StaticFiles(directory=os.path.join(WEB_DIST, "assets")), name="assets")
 
 
-@app.get("/{full_path:path}")
 async def spa(full_path: str):
     """Serve the built SPA (client-side routing → index.html), or a build hint if absent."""
+    if full_path.startswith("api/") or full_path == "api" or full_path.startswith("ws/"):
+        return JSONResponse({"error": "not found"}, status_code=404)
     if full_path:  # a real file at dist root (favicon, vite.svg, …)
         candidate = os.path.normpath(os.path.join(WEB_DIST, full_path))
         if candidate.startswith(WEB_DIST) and os.path.isfile(candidate):
@@ -642,3 +664,44 @@ async def spa(full_path: str):
         {"error": "frontend not built",
          "hint": "dev: `make lab-web` (Vite on :5175). prod: `make lab-build`, then reload here."},
         status_code=503)
+
+
+def create_app(include_research: bool | None = None) -> FastAPI:
+    """Build the Lab FastAPI application with explicit product vs. research boundaries.
+
+    When `include_research` is False (or `MCPQOS_LAB_RESEARCH=0`), only product-facing
+    routes (`product_router`) are mounted; research-only stack orchestration, load
+    generators, experiments, traces, and publication figures (`research_router`) are omitted.
+    """
+    research = (os.environ.get("MCPQOS_LAB_RESEARCH", "1") != "0"
+                if include_research is None else bool(include_research))
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        task = asyncio.create_task(_poll_telemetry()) if research else None
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+            _kill_all()
+
+    inst = FastAPI(title="mcp-qos-research-lab" if research else "mcp-qos-lab-product",
+                   version="0.1.0", lifespan=lifespan)
+    inst.state.research_enabled = research
+    # The lab starts processes and forwards to the gateway's control API, so it answers only
+    # local requests and refuses web pages from other sites (see dataplane/admin_guard.py).
+    inst.add_middleware(LocalOnlyMiddleware)
+    inst.include_router(product_router)
+    if research:
+        inst.include_router(research_router)
+        if os.path.isdir(PAPER_DIR):
+            inst.mount("/paper/figures", StaticFiles(directory=PAPER_DIR), name="paper")
+    if os.path.isdir(os.path.join(WEB_DIST, "assets")):
+        inst.mount("/assets", StaticFiles(directory=os.path.join(WEB_DIST, "assets")), name="assets")
+    inst.add_api_route("/{full_path:path}", spa, methods=["GET"], include_in_schema=False)
+    return inst
+
+
+app = create_app()
+product_app = create_app(include_research=False)
