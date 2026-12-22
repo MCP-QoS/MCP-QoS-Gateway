@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { clock } from '../lib/format'
 
 export interface Series { key: string; label: string; color: string; points: [number, number | null][] }
@@ -22,9 +22,12 @@ function niceMax(v: number): number {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p
 }
 
-/** Multi-series time chart. Hover shows a crosshair with every series' value at that time;
- *  clicking a legend tile hides or shows that series. Gaps (null) break the line. */
-export function LineChart(props: { series: Series[]; height?: number; fmt?: (v: number) => string; unit?: string; yMax?: number; legend?: boolean; ariaLabel: string }) {
+/** Multi-series time chart with soft area fill, crosshair tooltip and interactive value-tile legend. */
+export function LineChart(props: {
+  series: Series[]; height?: number; fmt?: (v: number) => string; unit?: string
+  yMax?: number; legend?: boolean; area?: boolean; ariaLabel: string
+}) {
+  const gid = useId().replace(/:/g, '')
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [hover, setHover] = useState<number | null>(null)
@@ -46,16 +49,42 @@ export function LineChart(props: { series: Series[]; height?: number; fmt?: (v: 
   const iw = width - pad.l - pad.r, ih = h - pad.t - pad.b
   const x = (t: number) => pad.l + ((t - t0) / (t1 - t0)) * iw
   const y = (v: number) => pad.t + ih - (Math.min(v, ymax) / ymax) * ih
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * ymax)
+  const ticks = useMemo(() => {
+    const raw = [0, 0.25, 0.5, 0.75, 1].map(f => f * ymax)
+    const seen = new Set<string>()
+    return raw.filter(v => {
+      const label = fmt(v)
+      if (seen.has(label)) return false
+      seen.add(label)
+      return true
+    })
+  }, [ymax, fmt])
   const xticks = Math.max(2, Math.min(6, Math.floor(iw / 110)))
 
-  const path = (pts: [number, number | null][]) => {
+  const linePath = (pts: [number, number | null][]) => {
     let d = '', pen = false
     for (const [t, v] of pts) {
       if (v === null) { pen = false; continue }
       d += `${pen ? 'L' : 'M'}${x(t).toFixed(1)},${y(v).toFixed(1)}`
       pen = true
     }
+    return d
+  }
+
+  const areaPath = (pts: [number, number | null][]) => {
+    let d = '', seg: [number, number][] = []
+    const flush = () => {
+      if (seg.length < 2) { seg = []; return }
+      d += `M${seg[0][0].toFixed(1)},${(pad.t + ih).toFixed(1)}`
+      for (const [px, py] of seg) d += `L${px.toFixed(1)},${py.toFixed(1)}`
+      d += `L${seg[seg.length - 1][0].toFixed(1)},${(pad.t + ih).toFixed(1)}Z`
+      seg = []
+    }
+    for (const [t, v] of pts) {
+      if (v === null) flush()
+      else seg.push([x(t), y(v)])
+    }
+    flush()
     return d
   }
 
@@ -68,6 +97,14 @@ export function LineChart(props: { series: Series[]; height?: number; fmt?: (v: 
       <svg height={h} role="img" aria-label={props.ariaLabel}
            onMouseMove={e => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); setHover(e.clientX - r.left) }}
            onMouseLeave={() => setHover(null)}>
+        <defs>
+          {visible.map((s, idx) => (
+            <linearGradient key={s.key} id={`${gid}-${idx}`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor={s.color} stopOpacity="0.08" />
+              <stop offset="100%" stopColor={s.color} stopOpacity="0.0" />
+            </linearGradient>
+          ))}
+        </defs>
         {ticks.map(v => (
           <g key={v}>
             <line className="grid-line" x1={pad.l} x2={width - pad.r} y1={y(v)} y2={y(v)} />
@@ -77,13 +114,17 @@ export function LineChart(props: { series: Series[]; height?: number; fmt?: (v: 
         {Array.from({ length: xticks }, (_, i) => t0 + ((t1 - t0) * i) / (xticks - 1)).map((t, i) => (
           <text key={t} className="axis-text" x={x(t)} y={h - 6} textAnchor={i === 0 ? 'start' : i === xticks - 1 ? 'end' : 'middle'}>{clock(t)}</text>
         ))}
+        {props.area !== false && visible.map((s, idx) => {
+          const ap = areaPath(s.points)
+          return ap ? <path key={`a-${s.key}`} d={ap} fill={`url(#${gid}-${idx})`} /> : null
+        })}
         {visible.map(s => (
-          <path key={s.key} d={path(s.points)} fill="none" stroke={s.color} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
+          <path key={s.key} d={linePath(s.points)} fill="none" stroke={s.color} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {hoverT !== null && hoverT !== undefined && (
           <g>
             <line className="crosshair" x1={x(hoverT)} x2={x(hoverT)} y1={pad.t} y2={pad.t + ih} />
-            {visible.map(s => { const v = valueAt(s, hoverT); return v === null ? null : <circle key={s.key} cx={x(hoverT)} cy={y(v)} r={3} fill={s.color} /> })}
+            {visible.map(s => { const v = valueAt(s, hoverT); return v === null ? null : <circle key={s.key} cx={x(hoverT)} cy={y(v)} r={3.2} fill={s.color} stroke="var(--surface)" strokeWidth={1.5} /> })}
           </g>
         )}
       </svg>
@@ -111,10 +152,87 @@ export function LineChart(props: { series: Series[]; height?: number; fmt?: (v: 
   )
 }
 
-/** Small area line for stat tiles. */
-export function Sparkline({ values, color = 'var(--accent)' }: { values: (number | null)[]; color?: string }) {
+/** Stacked bar chart across time samples for tier traffic distribution. */
+export function StackedBarChart(props: {
+  series: Series[]; height?: number; fmt?: (v: number) => string; unit?: string; ariaLabel: string
+}) {
   const [ref, width] = useWidth<HTMLDivElement>()
-  const h = 34
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null)
+  const h = props.height ?? 200
+  const pad = { l: 42, r: 8, t: 8, b: 22 }
+  const bucketCount = Math.max(1, props.series[0]?.points.length ?? 0)
+  const sliceStart = Math.max(0, bucketCount - 36)
+  const times = (props.series[0]?.points ?? []).slice(sliceStart).map(p => p[0])
+  const totals = times.map((_, idx) => props.series.reduce((sum, s) => sum + (s.points[sliceStart + idx]?.[1] ?? 0), 0))
+  const ymax = niceMax(Math.max(1, ...totals) * 1.1)
+  const iw = width - pad.l - pad.r, ih = h - pad.t - pad.b
+  const fmt = props.fmt ?? ((v: number) => (ymax >= 10 || Number.isInteger(v) ? v.toFixed(0) : v.toFixed(1)))
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * ymax)
+  const barSlot = iw / Math.max(1, times.length)
+  const barW = Math.max(3, Math.min(18, barSlot * 0.68))
+
+  return (
+    <div className="chart" ref={ref}>
+      <svg height={h} role="img" aria-label={props.ariaLabel} onMouseLeave={() => setHoverIdx(null)}>
+        {ticks.map(v => {
+          const py = pad.t + ih - (v / ymax) * ih
+          return (
+            <g key={v}>
+              <line className="grid-line" x1={pad.l} x2={width - pad.r} y1={py} y2={py} />
+              <text className="axis-text" x={pad.l - 6} y={py + 3} textAnchor="end">{fmt(v)}</text>
+            </g>
+          )
+        })}
+        {times.map((t, idx) => {
+          let acc = 0
+          const bx = pad.l + idx * barSlot + (barSlot - barW) / 2
+          return (
+            <g key={t} onMouseEnter={() => setHoverIdx(idx)}>
+              <rect x={pad.l + idx * barSlot} y={pad.t} width={barSlot} height={ih} fill="transparent" />
+              {props.series.map(s => {
+                const v = s.points[sliceStart + idx]?.[1] ?? 0
+                if (v <= 0) return null
+                const bh = (v / ymax) * ih
+                const by = pad.t + ih - ((acc + v) / ymax) * ih
+                acc += v
+                return <rect key={s.key} x={bx} y={by} width={barW} height={Math.max(1, bh)} rx={1.5} fill={s.color} opacity={hoverIdx === null || hoverIdx === idx ? 0.92 : 0.45} />
+              })}
+            </g>
+          )
+        })}
+        {times.length > 1 && [0, Math.floor((times.length - 1) / 2), times.length - 1].map((idx, k) => (
+          <text key={`${times[idx]}-${k}`} className="axis-text" x={pad.l + idx * barSlot + barSlot / 2} y={h - 6}
+                textAnchor={k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}>{clock(times[idx])}</text>
+        ))}
+      </svg>
+      {hoverIdx !== null && times[hoverIdx] !== undefined && (
+        <div className="chart-tip" style={{ left: Math.min(Math.max(0, pad.l + hoverIdx * barSlot + 12), width - 170), top: 8 }}>
+          <div className="t">{clock(times[hoverIdx])}</div>
+          {props.series.map(s => {
+            const v = s.points[sliceStart + hoverIdx]?.[1] ?? 0
+            return <div className="r" key={s.key}><span className="row" style={{ gap: 6 }}><span className="dot" style={{ color: s.color }} />{s.label}</span><span className="num">{fmt(v)}{props.unit ? ` ${props.unit}` : ''}</span></div>
+          })}
+        </div>
+      )}
+      <div className="legend">
+        {props.series.map(s => {
+          const latest = s.points.at(-1)?.[1] ?? 0
+          return (
+            <div key={s.key} className="legend-tile" style={{ ['--c' as string]: s.color, cursor: 'default' }}>
+              <span className="n">{s.label}</span>
+              <span className="v">{fmt(latest)}{props.unit && <small>{props.unit}</small>}</span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** Small area line for stat tiles. */
+export function Sparkline({ values, color = 'var(--text-muted)' }: { values: (number | null)[]; color?: string }) {
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const h = 32
   const vals = values.map(v => v ?? 0)
   if (vals.length < 2) return <div ref={ref} style={{ height: h }} />
   const max = Math.max(...vals) || 1
@@ -123,7 +241,7 @@ export function Sparkline({ values, color = 'var(--accent)' }: { values: (number
   return (
     <div ref={ref}>
       <svg width="100%" height={h} aria-hidden>
-        <path d={`${line}L${width},${h}L0,${h}Z`} fill={color} opacity={0.1} />
+        <path d={`${line}L${width},${h}L0,${h}Z`} fill={color} opacity={0.12} />
         <path d={line} fill="none" stroke={color} strokeWidth={1.5} />
       </svg>
     </div>
