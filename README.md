@@ -2,8 +2,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-white.png">
-  <img src="assets/logo-black.png" alt="MCP-QoS" width="120"/>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MCP-QoS/MCP-QoS-Gateway/main/assets/logo-white.png">
+  <img src="https://raw.githubusercontent.com/MCP-QoS/MCP-QoS-Gateway/main/assets/logo-black.png" alt="MCP-QoS" width="120"/>
 </picture>
 
 # MCP-QoS
@@ -16,9 +16,9 @@ It fronts one or more HTTP or stdio MCP servers, queues `tools/call` requests by
 definitions for prompt injection and rug-pull drift.
 
 [![CI](https://github.com/MCP-QoS/MCP-QoS-Gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/MCP-QoS/MCP-QoS-Gateway/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.1.0b1%20beta-orange)](CHANGELOG.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
+[![Version](https://img.shields.io/badge/version-0.1.0b1%20beta-orange)](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/pyproject.toml)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28%20%2B%20legacy-6E56CF)](https://modelcontextprotocol.io)
 
 [Quick start](#quick-start) · [Web console](#web-console) · [Connecting clients & servers](#connecting-clients-and-servers) · [Tiers & admission](#tiers-and-admission-control) · [Trust & security](#trust-and-security) · [Research](#research-and-benchmarks)
@@ -132,7 +132,7 @@ mcp-qos scan http://localhost:9000/mcp --fail-under B
 mcp-qos agents --scan
 ```
 
-Enable per-call risk scoring and poisoning quarantine on the gateway with `TRUST_ENABLED=1 TRUST_MODE=guard mcp-qos serve` (`monitor | guard | strict`). See [docs/15](docs/15-trust-and-security.md) and [SECURITY.md](SECURITY.md).
+Enable per-call risk scoring and poisoning quarantine on the gateway with `TRUST_ENABLED=1 TRUST_MODE=guard mcp-qos serve` (`monitor | guard | strict`). See [docs/15](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/15-trust-and-security.md) and [SECURITY.md](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/SECURITY.md).
 
 ### Deployment hardening options (opt-in)
 
@@ -186,7 +186,7 @@ mcpqos lab                        # Research Lab UI -> http://127.0.0.1:8100
 | Latency-gradient limiter | 91 ms / 100% | 332 ms / 96.2% | 136 ms / 99.5% | 277 ms / 93.0% |
 | **QPC (online probe)** | **86 ms / 100%** | 371 ms / 95.7% | **73 ms / 100%** | 390 ms / 92.1% |
 
-<sub>Interactive p99 / share of calls within 150 ms. When you know the backend's safe cap, a fixed cap pays zero probing warm-up. Full analysis, caveats, and E17–E21 guarded-probe evaluations: [results index](results/README.md), [experiments index](experiments/README.md), and [docs/README.md](docs/README.md).</sub>
+<sub>Interactive p99 / share of calls within 150 ms. When you know the backend's safe cap, a fixed cap pays zero probing warm-up. Full analysis, caveats, and E17–E21 guarded-probe evaluations: [results index](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/results/README.md), [experiments index](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/experiments/README.md), and [docs/README.md](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/README.md).</sub>
 
 ## Repository layout
 
@@ -211,10 +211,10 @@ docs/           architecture ADRs, design specs, protocols, and test reports
 
 ## Documentation
 
-- [Documentation index](docs/README.md) · [Architecture (ADR-001)](docs/architecture/ADR-001-product-research-separation.md) · [Console design spec](docs/ui/DESIGN_SPEC.md) · [Test report](docs/release/TEST_REPORT.md)
-- [Data plane](docs/04-data-plane.md) · [Control plane](docs/05-control-plane.md) · [Trust & security](docs/15-trust-and-security.md) · [Related work](docs/14-related-work.md)
+- [Documentation index](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/README.md) · [Architecture (ADR-001)](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/architecture/ADR-001-product-research-separation.md) · [Console design spec](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/ui/DESIGN_SPEC.md) · [Test report](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/release/TEST_REPORT.md)
+- [Data plane](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/04-data-plane.md) · [Control plane](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/05-control-plane.md) · [Trust & security](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/15-trust-and-security.md) · [Related work](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/docs/14-related-work.md)
 
 ## Contributing & Citation
 
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-Citation metadata is in [`CITATION.cff`](CITATION.cff). Licensed under [MIT](LICENSE).
+Issues and pull requests are welcome; see [CONTRIBUTING.md](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/CODE_OF_CONDUCT.md).
+Citation metadata is in [`CITATION.cff`](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/CITATION.cff). Licensed under [MIT](https://github.com/MCP-QoS/MCP-QoS-Gateway/blob/main/LICENSE).
