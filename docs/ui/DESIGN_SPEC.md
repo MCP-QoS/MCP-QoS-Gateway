@@ -19,31 +19,33 @@ the calmer one: colour is reserved for status and for the three QoS tiers.
 
 All colours are CSS variables in `ui/src/styles/tokens.css`; components never use literal colours.
 
-| Token | Dark | Light | Use |
+| Token | Dark (True Black) | Light | Use |
 |---|---|---|---|
-| `--bg` | `#0f1115` | `#f6f7f9` | page |
-| `--surface` | `#161920` | `#ffffff` | cards, sidebar |
-| `--surface-2` | `#1c2028` | `#f1f3f6` | inputs, table headers, hover |
-| `--border` | `#262b35` | `#e3e6eb` | card and table borders |
-| `--border-strong` | `#343a46` | `#cfd4dc` | inputs, focus-adjacent |
-| `--text` | `#e6e8ec` | `#14171c` | primary text |
-| `--text-muted` | `#9aa3b2` | `#555e6c` | secondary text |
-| `--text-dim` | `#6b7383` | `#7d8694` | labels, disabled (still ≥ 4.5:1 on surface for 12 px+ text in light; dim text is never used for essential data) |
-| `--accent` | `#6b93f5` | `#2f6be0` | primary action, focus ring, links |
-| `--ok` / `--warn` / `--err` | `#3fb97b` / `#e2b340` / `#ef6b63` | `#1e8e57` / `#9a6700` / `#c93a33` | status |
-| `--tier-interactive` / `--tier-batch` / `--tier-background` | `#6b93f5` / `#e2b340` / `#a98bf0` | `#2f6be0` / `#b7791f` / `#7b55d1` | the three tiers, everywhere |
+| `--bg` | `#09090b` | `#fafafa` | page canvas |
+| `--sidebar-bg` | `#050505` | `#ffffff` | navigation rail |
+| `--surface` | `#111113` | `#ffffff` | cards, dialogs, drawers |
+| `--surface-2` | `#18181b` | `#f4f4f5` | inputs, table headers, hover |
+| `--border` | `#262629` | `#e4e4e7` | card and table borders |
+| `--border-strong` | `#36363b` | `#d4d4d8` | inputs, focus-adjacent |
+| `--text` | `#f5f5f5` | `#09090b` | primary text |
+| `--text-muted` | `#a1a1aa` | `#52525b` | secondary text |
+| `--text-dim` | `#71717a` | `#71717a` | labels, disabled |
+| `--primary-bg` / `--primary-fg` | `#f5f5f5` / `#09090b` | `#09090b` / `#ffffff` | monochrome primary CTA |
+| `--ok` / `--warn` / `--err` | `#34d399` / `#fbbf24` / `#f87171` | `#15803d` / `#b45309` / `#b91c1c` | status |
+| `--tier-interactive` / `--tier-batch` / `--tier-background` | `#2dd4bf` / `#f59e0b` / `#a78bfa` | `#0d9488` / `#b45309` / `#6d28d9` | the three tiers, everywhere |
 
-Each status colour has a `-soft` background variant (12 % alpha) for pills and banners.
+Each status colour has a `-soft` background variant (10–12 % alpha) for pills and banners.
 
-## 3. Type, spacing, shape
+## 3. Brand, Type, Spacing, Shape
 
+- Brand: official MCP-QoS isometric cube (`assets/logo-black.png` on light, `assets/logo-white.png` on dark, stored in `ui/public/` and served under `/ui/`).
 - Sans: Inter, then the system UI stack. Mono: JetBrains Mono, SF Mono, ui-monospace (numbers,
   identifiers, URLs, log rows). Numbers use tabular figures.
-- Scale: 11 (labels, uppercase 0.06em), 12 (table, secondary), 13 (body), 15 (card values), 18 (page
-  title), 28 (stat value).
+- Scale: 11 (labels, uppercase), 12 (table, secondary), 13 (body), 15 (card values), 16 (page
+  title), 26 (stat value).
 - Spacing on a 4 px grid: 4, 8, 12, 16, 20, 24, 32.
-- Radius: 6 controls, 10 cards, 999 pills. Borders 1 px. No shadows in dark mode; one soft shadow on
-  cards in light mode; modals and menus get an elevation shadow in both.
+- Radius: 6 controls, 8 cards, 999 pills. Borders 1 px. Minimal hairline surfaces in dark mode; soft
+  elevation shadow on cards in light mode; modals and drawers get elevation shadows in both.
 
 ## 4. Components
 
