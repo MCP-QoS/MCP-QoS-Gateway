@@ -313,7 +313,7 @@ async def trust_state(limit: int = 100) -> dict:
 async def list_upstreams() -> dict:
     """Registered MCP servers the gateway fronts (name, transport, status, grade, tools)."""
     return {"upstreams": _registry.list_public(),
-            "legacy_target": MCP_SERVER_URL if not _registry.has_upstreams() else None}
+            "legacy_target": MCP_SERVER_URL if (MCP_SERVER_URL and not _registry.has_upstreams()) else None}
 
 
 @app.post("/control/upstreams", dependencies=_ADMIN)
@@ -545,7 +545,7 @@ async def diagnostics() -> dict:
         "counts": {"upstreams": len(_registry.list_public()), "sessions": len(_sessions),
                    "calls_recorded": len(_calls), "window_rows": len(_window)},
         "controller": {"config_updates": len(_config_events), "last_update_ts": last},
-        "legacy_target": MCP_SERVER_URL if not _registry.has_upstreams() else None,
+        "legacy_target": MCP_SERVER_URL if (MCP_SERVER_URL and not _registry.has_upstreams()) else None,
     }
 
 
@@ -640,6 +640,9 @@ async def _tools_list_payload(req_id, raw: bytes) -> tuple[dict, int]:
     critical tools under a strict posture."""
     if _registry.has_upstreams():
         payload = _rpc_ok(req_id, {"tools": _registry.aggregated_tools()})
+        status = 200
+    elif not MCP_SERVER_URL:
+        payload = _rpc_ok(req_id, {"tools": []})
         status = 200
     else:
         payload, status = await _forward(raw)
@@ -854,6 +857,11 @@ async def _tools_call(raw: bytes, body, hdrs: dict, t_received: int, t_parsed: i
         elif _registry.has_upstreams():
             payload, status = _rpc_err(req_id, -32601,
                                        f"no fronted server exposes tool {cls.tool!r}"), 200
+        elif not MCP_SERVER_URL:
+            payload, status = _rpc_err(
+                req_id, -32601,
+                "no upstream server configured (connect one in /ui/servers, pass --upstream, "
+                "or start with --demo)"), 200
         else:
             payload, status = await _forward(raw)
     except Exception as e:  # noqa: BLE001 -- upstream timeout/connect/decode failure
