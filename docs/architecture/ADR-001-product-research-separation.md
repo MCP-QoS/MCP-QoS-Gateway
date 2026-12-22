@@ -142,8 +142,11 @@ cannot be reached by typing a URL into the product console.
   modules. `tests/test_product_packaging.py` checks that the controller, estimator, optimizer,
   queueing model, scheduler, classifier, admin guard, assignments and token bucket differ from
   commit `82b9cc7` only in import lines.
-- `serve` default unchanged: with no `--upstream` the demo server still starts. With `--upstream`
-  or `--upstream-stdio` it is not started (a new option, so no existing invocation changes).
+- `serve` default updated: `mcp-qos serve` now starts only the gateway (+ QPC controller unless
+  `--no-controller`). Passing `--demo` starts the bundled reference demo server (`:8001`).
+- `lab/server.py` and `lab/web` boundaries: separated product-facing routes (`product_router` /
+  `product_app`) from research-only routes (`research_router` / `/paper/figures`, gated by
+  `MCPQOS_LAB_RESEARCH`), preserving all `lab/` paths and workflows.
 - One test expectation changed: `tests/test_probe_variants.py` checked the controller class's
   module name, which is now `mcpqos.control.qpc_controller`.
 - **Stage 3 (security hardening, opt-in):** added `mcpqos/dataplane/security.py` and wired S1
