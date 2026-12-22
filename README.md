@@ -42,7 +42,7 @@ moves that queue into the gateway, where urgent calls go first.
 Requires Python 3.11+. The gateway package (`mcpqos`) installs only FastAPI, Uvicorn, and HTTPX:
 
 ```bash
-# Install from PyPI (once published) or run directly with uvx:
+# Install from PyPI (currently a beta; pip picks it up while no final release exists) or run with uvx:
 pip install mcp-qos
 # or run without installing:
 uvx mcp-qos serve
