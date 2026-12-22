@@ -1,16 +1,6 @@
-# MCP-QoS: Frequently Asked Questions (FAQ)
+# Frequently asked questions
 
-## Introduction
-This page provides answers to frequently asked questions about the design, implementation, evaluation, and operations of the MCP-QoS framework.
-
----
-
-## Purpose
-Operating and research validation of closed-loop QoS frameworks involves intersecting concepts from software engineering, control theory, and queueing mathematics. This FAQ exists to provide clear, grounded answers to common questions raised by developers, operators, and academic reviewers.
-
----
-
-## Explanation
+Short answers about the design, evaluation and operation of MCP-QoS. Numbers link back to the gates in [07 — Experiments and gates](07-experiments-and-gates.md).
 
 ### 1. General Architecture & Design
 
@@ -147,7 +137,7 @@ make smoke
 #### Q37: What is the purpose of the doctor subcommand?
 It runs a system diagnostics check:
 ```bash
-mcpqos doctor
+mcp-qos doctor
 ```
 
 #### Q38: How do I run Postgres for experiments?
@@ -165,28 +155,3 @@ Because in ablation tests, runs with admission capping passed SLOs, while schedu
 
 #### Q40: If an opaque limiter matches WFQ given the same cap, why is QPC needed?
 Because an opaque limiter requires you to configure the correct cap in advance. In mismatched or shifting environments, static caps fail. QPC is required because it discovers the cap online without manual tuning.
-
----
-
-## Examples
-
-### Accessing the FAQ
-This FAQ page is indexed in the main wiki pages. To query specific error resolutions described here, consult [Troubleshooting](Troubleshooting.md).
-
----
-
-## Notes
-> [!NOTE]
-> All latency evaluations, figures, and FAQ thresholds are grounded in measurements compiled from physical database pools and API stubs, and exclude initial warmup times.
-
----
-
-## Related Pages
-* [Troubleshooting](Troubleshooting.md) — Steps to resolve issues.
-* [Theory](Theory.md) — Queueing network equations.
-* [Experiments](Experiments.md) — Verification logs.
-
----
-
-## Navigation Footer
-[<- Previous Page: Roadmap](Roadmap.md) | [Home](Home.md) | [Next Page: Glossary](Glossary.md)

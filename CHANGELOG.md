@@ -4,6 +4,13 @@
 
 Product/research separation, stages 1–5 ([ADR-001](docs/architecture/ADR-001-product-research-separation.md)).
 
+- **Docker:** the image installs only the runtime dependencies (`.[postgres]`) instead of the research
+  stack, starts with `--demo` (as does `docker compose up`), and `.dockerignore` keeps research data,
+  manuscripts and local environments out of the build context. The unused `deploy/Dockerfile` is removed.
+- **Docs:** `wiki/` is retired. Its still-useful content now lives in `docs/`: new
+  [CLI reference](docs/cli-reference.md), [HTTP API](docs/http-api.md), [Deployment](docs/deployment.md)
+  and [FAQ](docs/faq.md) pages, written against the current CLI.
+- **Console:** the browser tab and home-screen icons use the MCP-QoS logo.
 - **`mcp-qos serve` starts only the gateway:** the bundled demo MCP server is now started only when
   `--demo` is passed.
 - **Explicit `lab/` boundaries:** `lab/server.py` and `lab/web` separate product-facing routes

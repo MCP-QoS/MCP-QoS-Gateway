@@ -35,6 +35,9 @@ nav:
   - Home: README.md
   - Overview: 01-overview.md
   - Getting started: 03-getting-started.md
+  - CLI reference: cli-reference.md
+  - HTTP API: http-api.md
+  - Deployment: deployment.md
   - Architecture: 02-architecture.md
   - Data plane: 04-data-plane.md
   - Control plane: 05-control-plane.md
@@ -59,4 +62,5 @@ nav:
       - E19 recorded agents: 23-e19-recorded-agents-under-qos.md
       - E20 Netflix's limiter: 24-e20-durations-and-production-limiter.md
       - E21 guarded probe: 25-e21-guarded-probe.md
+  - FAQ: faq.md
   - Glossary: glossary.md
