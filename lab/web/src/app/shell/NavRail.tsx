@@ -10,6 +10,7 @@ import {
 const navSections = [
   {
     title: 'Operate',
+    boundary: 'research' as const,
     items: [
       { to: '/',           icon: LayoutDashboard, label: 'Dashboard' },
       { to: '/twin',       icon: Network,         label: 'Digital Twin' },
@@ -21,6 +22,7 @@ const navSections = [
   },
   {
     title: 'Secure',
+    boundary: 'product' as const,
     items: [
       { to: '/gateway',    icon: Server,          label: 'Gateway' },
       { to: '/security',   icon: ShieldCheck,     label: 'Security' },
@@ -28,6 +30,7 @@ const navSections = [
   },
   {
     title: 'Analyze',
+    boundary: 'research' as const,
     items: [
       { to: '/traces',     icon: Activity,        label: 'Traces' },
       { to: '/metrics',    icon: BarChart3,       label: 'Metrics' },
@@ -36,6 +39,7 @@ const navSections = [
   },
   {
     title: 'Records',
+    boundary: 'research' as const,
     items: [
       { to: '/notebook',   icon: BookOpen,        label: 'Notebook' },
       { to: '/figures',    icon: ImageIcon,       label: 'Results' },
@@ -66,10 +70,15 @@ function NavItem({ to, icon: Icon, label }: { to: string; icon: typeof LayoutDas
 
 export function NavRail() {
   const [version, setVersion] = React.useState<string | null>(null)
+  const [researchEnabled, setResearchEnabled] = React.useState(true)
   React.useEffect(() => {
     fetch('/api/version').then(r => (r.ok ? r.json() : null))
       .then(d => setVersion(d?.version ?? null)).catch(() => setVersion(null))
+    fetch('/api/boundaries').then(r => (r.ok ? r.json() : null))
+      .then(d => { if (typeof d?.research_enabled === 'boolean') setResearchEnabled(d.research_enabled) })
+      .catch(() => {})
   }, [])
+  const visibleSections = navSections.filter(s => researchEnabled || s.boundary === 'product')
   return (
     <nav
       className="flex flex-col h-full border-r shrink-0 overflow-hidden"
@@ -94,7 +103,7 @@ export function NavRail() {
 
       {/* Nav sections */}
       <div className="flex-1 px-2.5 pb-2 overflow-y-auto overflow-x-hidden">
-        {navSections.map(section => (
+        {visibleSections.map(section => (
           <div key={section.title} className="mb-1.5">
             <div
               className="px-2 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider"
